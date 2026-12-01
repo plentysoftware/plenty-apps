@@ -176,9 +176,25 @@ def clickables(root):
     return result
 
 
+def scroll_down():
+    shell("input swipe 540 1700 540 700 400")
+    time.sleep(0.8)
+
+
 def explore(page_name, depth, path, done):
-    """Taps every row on this page, notes what it does, goes one level into the pages it opens."""
-    root = dump()
+    """Taps every row on this page (scrolling down to reach them all), notes what each does, and goes one level
+    into the pages it opens."""
+    for _ in range(8):
+        root = dump()
+        if explore_visible(page_name, depth, path, done, root) == "lost":
+            return
+        before = signature(dump())
+        scroll_down()
+        if signature(dump()) == before:
+            break
+
+
+def explore_visible(page_name, depth, path, done, root):
     before = signature(root)
     before_top = top()
     for name, _ in clickables(root):
@@ -201,11 +217,14 @@ def explore(page_name, depth, path, done):
             note(f"- {key}: **crashed**")
             launch()
             open_settings()
-            return
+            return "lost"
         if after_top[0] != PKG and after_top[0]:
             note(f"- {key}: opened another app ({after_top[0]})")
-            shell(f"am force-stop {after_top[0]}")
             back()
+            if top()[0] != PKG:
+                shell(f"am force-stop {after_top[0]}")
+                open_settings()
+                return "lost"
             continue
         if after_top != before_top or (after != before and len(set(after) ^ set(before)) > 3):
             shot(f"{key}")
