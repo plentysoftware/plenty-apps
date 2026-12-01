@@ -99,6 +99,7 @@ detekt {
 
 dependencies {
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.zxing.core)
     testImplementation(libs.junit)
     api(libs.kotlin.immutable.collections)
     implementation(libs.androidx.constraintlayout)

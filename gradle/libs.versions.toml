@@ -54,6 +54,8 @@ app-build-minimumSDK = "26"
 app-build-javaVersion = "VERSION_17"
 app-build-kotlinJVMTarget = "17"
 [libraries]
+# QR codes for Send once (Apache 2.0)
+zxing-core = { module = "com.google.zxing:core", version = "3.5.3" }
 junit = { module = "junit:junit", version.ref = "junit" }
 #Android X
 androidx-startup = { module = "androidx.startup:startup-runtime", version.ref = "androidx-startup" }

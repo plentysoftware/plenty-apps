@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plenty_send_once">Send once</string>
+    <string name="plenty_send_once_title">Send %1$s</string>
+    <string name="plenty_send_once_qr">QR code for %1$s</string>
+    <string name="plenty_send_once_hint">Ask them to point their phone\'s camera at this. Nothing goes through any server.</string>
+    <string name="plenty_send_once_too_big">This is too big for a QR code. Use Send another way: Bluetooth, Quick Share or LocalSend.</string>
+    <string name="plenty_send_another_way">Send another way</string>
+    <string name="plenty_done">Done</string>
+</resources>
