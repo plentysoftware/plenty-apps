@@ -1,0 +1,156 @@
+package family.plenty.connect
+
+import android.content.Context
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import java.io.File
+
+/**
+ * Sends what's on this phone (contacts, calls, texts...) to Plenty Connect, sending only what changed since
+ * last time, and telling the server about things deleted on the phone.
+ *
+ * The phone is the source for these, so on a conflict the phone's copy wins: it's sent again on top of the
+ * server's. Records are named "<this phone's id>.<the phone's own id>" so two phones never overwrite each
+ * other's call logs. Call from a background thread.
+ */
+class ConnectPush(context: Context, private val client: ConnectClient) {
+    private val dir = File(context.applicationContext.filesDir, "plenty_connect").apply { mkdirs() }
+    private val json = Json { ignoreUnknownKeys = true }
+
+    class Result(val sent: Int, val deleted: Int, val failed: Int)
+
+    /** [records]: the phone's own id → the record's data. [share]: who in the household can see them. */
+    fun push(collection: String, records: Map<String, JsonObject>, share: String = "private"): Result {
+        val device = client.deviceId ?: throw ConnectClient.ConnectException("not-joined", "This phone isn't connected to a Plenty Connect server.")
+        val prefix = device.take(12) + "."
+        val stateFile = File(dir, "$collection.json")
+        val state = load(stateFile)
+
+        val changes = ArrayList<JsonObject>()
+        records.forEach { (localId, data) ->
+            val id = prefix + localId.take(110)
+            val hash = ConnectProtocol.b64u(ConnectProtocol.sha256(data.toString().toByteArray()))
+            val known = state[id]
+            if (known == null || known.hash != hash || known.share != share) {
+                changes.add(change(collection, id, known?.rev ?: 0, share, data, deleted = false, hash = hash))
+            }
+        }
+        val present = records.keys.map { prefix + it.take(110) }.toSet()
+        state.keys.filter { it.startsWith(prefix) && it !in present }.forEach { id ->
+            changes.add(change(collection, id, state[id]!!.rev, null, null, deleted = true, hash = ""))
+        }
+
+        var sent = 0
+        var deleted = 0
+        var failed = 0
+        changes.chunked(BATCH).forEach { batch ->
+            val retry = ArrayList<JsonObject>()
+            send(batch, state, retry).let { sent += it.first; deleted += it.second; failed += it.third }
+            if (retry.isNotEmpty()) {
+                // the server had a newer copy: the phone's wins, sent again on top of it
+                send(retry, state, ArrayList()).let { sent += it.first; deleted += it.second; failed += it.third }
+            }
+            save(stateFile, state)
+        }
+        return Result(sent, deleted, failed)
+    }
+
+    /** Forget what was sent (after leaving a server), so joining another sends everything again. */
+    fun forget() {
+        dir.listFiles()?.forEach { it.delete() }
+    }
+
+    private fun send(batch: List<JsonObject>, state: MutableMap<String, Known>, retry: MutableList<JsonObject>): Triple<Int, Int, Int> {
+        val body = buildJsonObject { put("changes", JsonArray(batch.map { it.withoutLocal() })) }
+        val answer = client.call("POST", "/api/v1/sync", body).jsonObject
+        val results = answer["results"] as? JsonArray ?: return Triple(0, 0, batch.size)
+        var sent = 0
+        var deleted = 0
+        var failed = 0
+        results.forEachIndexed { index, element ->
+            val result = element.jsonObject
+            val change = batch[index]
+            val id = change["id"]!!.jsonPrimitive.content
+            val isDelete = change["deleted"]?.jsonPrimitive?.booleanOrNull == true
+            when {
+                result["ok"]?.jsonPrimitive?.booleanOrNull == true -> {
+                    val rev = result["rev"]?.jsonPrimitive?.longOrNull ?: 0
+                    if (isDelete) {
+                        state.remove(id)
+                        deleted++
+                    } else {
+                        state[id] = Known(rev, change["_hash"]!!.jsonPrimitive.content, change["share"]?.jsonPrimitive?.contentOrNull ?: "private")
+                        sent++
+                    }
+                }
+
+                result["conflict"]?.jsonPrimitive?.booleanOrNull == true -> {
+                    val current = result["current"] as? JsonObject
+                    val rev = current?.get("rev")?.jsonPrimitive?.longOrNull ?: 0
+                    if (isDelete && (current == null || current["deleted"]?.jsonPrimitive?.booleanOrNull == true)) {
+                        state.remove(id) // already gone
+                    } else {
+                        retry.add(JsonObject(change + ("base" to kotlinx.serialization.json.JsonPrimitive(rev))))
+                    }
+                }
+
+                else -> failed++
+            }
+        }
+        return Triple(sent, deleted, failed)
+    }
+
+    private fun change(c: String, id: String, base: Long, share: String?, data: JsonObject?, deleted: Boolean, hash: String) = buildJsonObject {
+        put("c", c)
+        put("id", id)
+        put("base", base)
+        if (share != null) put("share", share)
+        put("deleted", deleted)
+        if (data != null) put("data", data)
+        put("_hash", hash)
+    }
+
+    private fun JsonObject.withoutLocal() = JsonObject(this - "_hash")
+
+    private class Known(val rev: Long, val hash: String, val share: String)
+
+    private fun load(file: File): MutableMap<String, Known> {
+        if (!file.exists()) return HashMap()
+        return try {
+            val o = json.parseToJsonElement(file.readText()).jsonObject
+            o.mapValues { (_, v) ->
+                val k = v.jsonObject
+                Known(k["r"]?.jsonPrimitive?.longOrNull ?: 0, k["h"]?.jsonPrimitive?.contentOrNull ?: "", k["s"]?.jsonPrimitive?.contentOrNull ?: "private")
+            }.toMutableMap()
+        } catch (_: Exception) {
+            HashMap()
+        }
+    }
+
+    private fun save(file: File, state: Map<String, Known>) {
+        val o = buildJsonObject {
+            state.forEach { (id, k) ->
+                put(id, buildJsonObject {
+                    put("r", k.rev)
+                    put("h", k.hash)
+                    put("s", k.share)
+                })
+            }
+        }
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeText(o.toString())
+        tmp.renameTo(file)
+    }
+
+    private companion object {
+        const val BATCH = 500
+    }
+}

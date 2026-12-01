@@ -30,7 +30,22 @@
 
     <uses-permission android:name="org.fossify.android.permission.WRITE_GLOBAL_SETTINGS" />
 
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application android:supportsRtl="true">
+        <!-- Plenty Connect: the server's QR code holds a plentyconnect://join link; the phone's camera opens it here -->
+        <activity
+            android:name="family.plenty.connect.ConnectJoinActivity"
+            android:exported="true"
+            android:label="@string/plenty_connect">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="plentyconnect" android:host="join" />
+            </intent-filter>
+        </activity>
+
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

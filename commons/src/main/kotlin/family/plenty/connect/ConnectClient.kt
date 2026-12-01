@@ -35,6 +35,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
     val home: String? get() = prefs.getString(HOME, null)
     val away: String? get() = prefs.getString(AWAY, null)
     val lastWorked: String? get() = prefs.getString(LAST, null)
+    val deviceId: String? get() = prefs.getString(DEVICE, null)
 
     /** Join with what a QR code held. `name` is used if the code wasn't made for a particular person. */
     fun join(link: ConnectProtocol.JoinLink, deviceName: String, name: String?): JsonObject {

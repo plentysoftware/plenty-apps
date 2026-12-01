@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plenty Connect wording, shared by every Plenty app. -->
+<resources>
+    <string name="plenty_connect">Plenty Connect</string>
+    <string name="plenty_connect_desc">Your household\'s own server. Keeps your phones in step, and keeps a copy at home.</string>
+    <string name="plenty_connect_bad_link">That isn\'t a Plenty Connect join link. On the server\'s web page, open Phones and tap Add a phone for a new one.</string>
+    <string name="plenty_connect_already">Already connected to %1$s</string>
+    <string name="plenty_connect_already_text">To join a different server, leave this one first in Plenty Connect settings.</string>
+    <string name="plenty_connect_join_title">Join your Plenty Connect server</string>
+    <string name="plenty_connect_join_text">This phone will keep its data in step with your household\'s server. The server is yours: nothing goes anywhere else.</string>
+    <string name="plenty_connect_your_name">Your name</string>
+    <string name="plenty_connect_name_note">How the household sees you. Not needed if the code was made for you.</string>
+    <string name="plenty_connect_join">Join</string>
+    <string name="plenty_connect_failed">Couldn\'t join. Check the phone can reach the server and try again.</string>
+    <string name="plenty_connect_joined">Joined %1$s. Your data will start syncing now.</string>
+    <string name="plenty_connect_status">Status</string>
+    <string name="plenty_connect_not_set_up">Not set up</string>
+    <string name="plenty_connect_connected">Connected to %1$s</string>
+    <string name="plenty_connect_how">To join: on the server\'s web page, open Phones and tap Add a phone. Point this phone\'s camera at the QR code, or copy the link and paste it below.</string>
+    <string name="plenty_connect_paste">Paste a join link</string>
+    <string name="plenty_connect_you">You</string>
+    <string name="plenty_connect_home">At home</string>
+    <string name="plenty_connect_home_info">The address used on your home Wi-Fi. Tried first, for a couple of seconds.</string>
+    <string name="plenty_connect_away">Away from home</string>
+    <string name="plenty_connect_away_info">The address used anywhere else. Always https.</string>
+    <string name="plenty_connect_none">None set</string>
+    <string name="plenty_connect_last_sync">Last synced</string>
+    <string name="plenty_connect_never">Not yet</string>
+    <string name="plenty_connect_sync_now">Sync now</string>
+    <string name="plenty_connect_syncing">Syncing…</string>
+    <string name="plenty_connect_sync_done">Synced</string>
+    <string name="plenty_connect_what_label">What this app sends</string>
+    <string name="plenty_connect_leave">Leave this server</string>
+    <string name="plenty_connect_leave_confirm">This phone will stop syncing with %1$s. What\'s already on the server stays there until it\'s deleted on the server\'s web page.</string>
+    <string name="plenty_connect_recommended">Recommended</string>
+</resources>
