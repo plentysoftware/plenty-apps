@@ -321,7 +321,7 @@ object SharedPages {
             R.string.plenty_high_contrast, R.string.plenty_switch_marks, R.string.plenty_text_size,
             R.string.plenty_bold, R.string.plenty_spacing, R.string.plenty_big_touch, R.string.plenty_tab_labels,
             R.string.plenty_family_colours, R.string.plenty_roundness, R.string.plenty_density,
-            R.string.plenty_hide_screens, R.string.plenty_import_settings, R.string.plenty_reset_settings,
+            // not Actions that open a dialog (reset, import, app lock): recreating would close the dialog at once
         ).map { context.getString(it) }
 
     // ------------------------------------------------------------------ Privacy and security
