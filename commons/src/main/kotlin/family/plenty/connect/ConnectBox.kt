@@ -50,14 +50,16 @@ class ConnectBox private constructor(val header: String, private val reqKey: Byt
         fun fingerprint(serverKey: String): String = ConnectProtocol.b64u(ConnectProtocol.sha256(Base64.getUrlDecoder().decode(serverKey)))
 
         /** HKDF-SHA256 (RFC 5869), 32 bytes. */
-        fun hkdf(ikm: ByteArray, salt: ByteArray, info: String): ByteArray {
+        fun hkdf(ikm: ByteArray, salt: ByteArray, info: String): ByteArray = hkdf(ikm, salt, info.toByteArray())
+
+        fun hkdf(ikm: ByteArray, salt: ByteArray, info: ByteArray): ByteArray {
             val prk = Mac.getInstance("HmacSHA256").run {
                 init(SecretKeySpec(salt, "HmacSHA256"))
                 doFinal(ikm)
             }
             return Mac.getInstance("HmacSHA256").run {
                 init(SecretKeySpec(prk, "HmacSHA256"))
-                update(info.toByteArray())
+                update(info)
                 update(1)
                 doFinal()
             }
