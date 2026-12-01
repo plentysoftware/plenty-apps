@@ -37,6 +37,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
     val away: String? get() = prefs.getString(AWAY, null)
     val lastWorked: String? get() = prefs.getString(LAST, null)
     val deviceId: String? get() = prefs.getString(DEVICE, null)
+    val serverId: String? get() = prefs.getString(SERVER, null)
 
     /** The server's key for the encrypted link (SPKI, base64url), once known. */
     val boxKey: String? get() = prefs.getString(BOX, null)

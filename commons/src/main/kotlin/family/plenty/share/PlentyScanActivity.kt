@@ -28,7 +28,11 @@ class PlentyScanActivity : AppCompatActivity() {
             scan.launch(
                 ScanOptions()
                     .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                    .setPrompt(getString(if (purpose == JOIN) R.string.plenty_scan_join_prompt else R.string.plenty_scan_receive_prompt))
+                    .setPrompt(getString(when (purpose) {
+                        JOIN -> R.string.plenty_scan_join_prompt
+                        SIGNIN -> R.string.plenty_scan_signin_prompt
+                        else -> R.string.plenty_scan_receive_prompt
+                    }))
                     .setBeepEnabled(false)
                     .setOrientationLocked(false)
             )
@@ -40,6 +44,15 @@ class PlentyScanActivity : AppCompatActivity() {
     private fun handle(text: String) {
         val join = ConnectProtocol.parseJoinLink(text)
         when {
+            // the Plenty Connect app: a web page's sign-in code (plentyconnect://signin) goes to its own screen for it
+            purpose == SIGNIN -> if (text.startsWith("plentyconnect://signin")) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(text)).setPackage(packageName))
+                } catch (_: Exception) {
+                }
+            } else {
+                Toast.makeText(this, R.string.plenty_scan_not_signin, Toast.LENGTH_LONG).show()
+            }
             join != null -> startActivity(Intent(this, ConnectJoinActivity::class.java).putExtra(ConnectJoinActivity.EXTRA_LINK, text))
             purpose == JOIN -> Toast.makeText(this, R.string.plenty_scan_not_join, Toast.LENGTH_LONG).show()
             else -> startActivity(Intent(this, PlentyTransferActivity::class.java).putExtra(PlentyTransferActivity.EXTRA_RECEIVED, text))
@@ -49,6 +62,7 @@ class PlentyScanActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_PURPOSE = "plenty_scan_purpose"
         const val JOIN = "join"
+        const val SIGNIN = "signin"
         const val RECEIVE = "receive"
 
         fun start(context: Context, purpose: String) =
