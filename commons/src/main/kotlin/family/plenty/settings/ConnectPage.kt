@@ -36,6 +36,9 @@ object ConnectPage {
                 SettingsSection(
                     null, listOf(
                         SettingsRow.Note(s(R.string.plenty_connect_how)),
+                        SettingsRow.Action(s(R.string.plenty_connect_scan), s(R.string.plenty_connect_scan_info)) {
+                            family.plenty.share.PlentyScanActivity.start(activity, family.plenty.share.PlentyScanActivity.JOIN)
+                        },
                         SettingsRow.Action(s(R.string.plenty_connect_paste)) { pasteLink(activity) },
                     )
                 )
@@ -43,6 +46,9 @@ object ConnectPage {
         } else {
             rows.add(SettingsRow.Action(s(R.string.plenty_connect_status), value = { activity.getString(R.string.plenty_connect_connected, client.serverName ?: "") }) {})
             rows.add(SettingsRow.Action(s(R.string.plenty_connect_you), value = { client.personName ?: "" }) {})
+            rows.add(SettingsRow.Action(s(R.string.plenty_connect_encrypted), s(R.string.plenty_connect_encrypted_info), value = {
+                s(if (client.isEncrypted) R.string.plenty_connect_encrypted_yes else R.string.plenty_connect_encrypted_no)
+            }) {})
             rows.add(SettingsRow.Action(s(R.string.plenty_connect_home), s(R.string.plenty_connect_home_info), value = { client.home ?: s(R.string.plenty_connect_none) }) {})
             rows.add(SettingsRow.Action(s(R.string.plenty_connect_away), s(R.string.plenty_connect_away_info), value = { client.away ?: s(R.string.plenty_connect_none) }) {})
             rows.add(SettingsRow.Action(s(R.string.plenty_connect_last_sync), value = {

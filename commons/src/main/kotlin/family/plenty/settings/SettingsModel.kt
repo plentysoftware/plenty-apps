@@ -75,6 +75,15 @@ sealed class SettingsRow {
         override val visible: () -> Boolean = { true },
     ) : SettingsRow()
 
+    /** Anything else (a live preview, a picker): the view is built each time the page is drawn. */
+    class Custom(
+        override val title: String,
+        override val visible: () -> Boolean = { true },
+        val build: (Activity) -> android.view.View,
+    ) : SettingsRow() {
+        override val info: String? = null
+    }
+
     /** Just words, for a short note inside a card. */
     class Note(
         override val title: String,

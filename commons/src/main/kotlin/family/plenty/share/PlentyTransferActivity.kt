@@ -1,0 +1,242 @@
+package family.plenty.share
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import family.plenty.settings.PlentySettingsScreen
+import family.plenty.settings.SettingsPage
+import family.plenty.settings.SettingsRow
+import family.plenty.settings.SettingsSection
+import org.fossify.commons.R
+import org.fossify.commons.activities.BaseSimpleActivity
+import org.fossify.commons.dialogs.ConfirmationDialog
+import org.fossify.commons.extensions.getAlertDialogBuilder
+import org.fossify.commons.extensions.getProperTextColor
+import org.fossify.commons.extensions.setupDialogStuff
+import org.fossify.commons.extensions.toast
+import org.fossify.commons.helpers.ensureBackgroundThread
+
+/**
+ * Move your data, the same in every Plenty app: save everything to a folder or a cloud folder, share it to
+ * another app (Signal, email, Drive...), send it to a phone nearby with a QR code, or bring it in from a
+ * file or another phone's code. What's in "everything" comes from the app ([PlentyData.app]).
+ */
+class PlentyTransferActivity : BaseSimpleActivity() {
+    override fun getAppIconIDs() = arrayListOf<Int>()
+    override fun getAppLauncherName() = ""
+    override fun getRepositoryName() = null
+
+    private lateinit var screen: PlentySettingsScreen
+    private val source get() = PlentyData.app
+    private var pending: PlentyExport? = null
+    private var sender: PlentyLan.Sender? = null
+
+    private val saveTo = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
+        val export = pending ?: return@registerForActivityResult
+        pending = null
+        if (uri == null) return@registerForActivityResult
+        ensureBackgroundThread {
+            val problem = try {
+                contentResolver.openOutputStream(uri)!!.use { it.write(export.bytes) }
+                null
+            } catch (e: Exception) {
+                e.message ?: getString(R.string.plenty_move_failed)
+            }
+            runOnUiThread { toast(problem ?: getString(R.string.plenty_move_saved, export.fileName)) }
+        }
+    }
+
+    private val openFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importFrom(uri)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        screen = PlentySettingsScreen(this, { page() })
+        screen.onCreate()
+        if (savedInstanceState == null) intent.getStringExtra(EXTRA_RECEIVED)?.let { received(it) }
+        // a file opened with this app from elsewhere (Files, an email)
+        if (savedInstanceState == null && intent.action == Intent.ACTION_VIEW) intent.data?.let { importFrom(it) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        screen.onResume()
+    }
+
+    override fun onDestroy() {
+        sender?.stop()
+        super.onDestroy()
+    }
+
+    private fun s(id: Int) = getString(id)
+
+    private fun page(): SettingsPage {
+        val app = source?.appName ?: ""
+        return SettingsPage(
+            "move", s(R.string.plenty_move_data), R.drawable.plenty_ic_data, getString(R.string.plenty_move_desc, app), listOf(
+                SettingsSection(
+                    s(R.string.plenty_move_out), listOf(
+                        SettingsRow.Action(s(R.string.plenty_move_save), s(R.string.plenty_move_save_info)) { withExport { e ->
+                            pending = e
+                            try {
+                                saveTo.launch(e.fileName)
+                            } catch (_: Exception) {
+                                toast(R.string.system_service_disabled)
+                            }
+                        } },
+                        SettingsRow.Action(s(R.string.plenty_move_share), s(R.string.plenty_move_share_info)) { withExport { e -> shareFile(e) } },
+                        SettingsRow.Action(s(R.string.plenty_move_nearby), s(R.string.plenty_move_nearby_info)) { withExport { e -> sendNearby(e) } },
+                    )
+                ),
+                SettingsSection(
+                    s(R.string.plenty_move_in), listOf(
+                        SettingsRow.Action(s(R.string.plenty_move_from_file), s(R.string.plenty_move_from_file_info)) {
+                            try {
+                                openFile.launch(arrayOf("*/*"))
+                            } catch (_: Exception) {
+                                toast(R.string.system_service_disabled)
+                            }
+                        },
+                        SettingsRow.Action(s(R.string.plenty_move_scan), s(R.string.plenty_move_scan_info)) {
+                            PlentyScanActivity.start(this, PlentyScanActivity.RECEIVE)
+                        },
+                        SettingsRow.Note(s(R.string.plenty_move_note)),
+                    )
+                ),
+            )
+        )
+    }
+
+    private fun withExport(then: (PlentyExport) -> Unit) {
+        val app = source ?: return
+        toast(R.string.plenty_move_preparing)
+        ensureBackgroundThread {
+            val result = try {
+                app.export(this)
+            } catch (e: Exception) {
+                runOnUiThread { toast(e.message ?: s(R.string.plenty_move_failed)) }
+                return@ensureBackgroundThread
+            }
+            runOnUiThread { if (!isDestroyed) then(result) }
+        }
+    }
+
+    private fun shareFile(e: PlentyExport) {
+        val file = PlentyFileProvider.file(this, e.fileName).apply { writeBytes(e.bytes) }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = e.mimeType
+            putExtra(Intent.EXTRA_STREAM, PlentyFileProvider.uri(this@PlentyTransferActivity, file))
+            putExtra(Intent.EXTRA_SUBJECT, e.fileName)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(intent, e.fileName))
+    }
+
+    private fun sendNearby(e: PlentyExport) {
+        val app = source ?: return
+        val s = PlentyLan.send(packageName, app.appName, e.bytes) {
+            runOnUiThread { toast(R.string.plenty_move_nearby_done) }
+        }
+        if (s == null) {
+            toast(R.string.plenty_move_no_wifi)
+            return
+        }
+        sender = s
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, 0, pad, 0)
+        }
+        val qr: Bitmap? = SendOnce.qr(s.offer.link(), (260 * resources.displayMetrics.density).toInt())
+        box.addView(ImageView(this).apply {
+            setImageBitmap(qr)
+            adjustViewBounds = true
+            contentDescription = getString(R.string.plenty_move_nearby_qr)
+        })
+        box.addView(TextView(this).apply {
+            text = getString(R.string.plenty_move_nearby_hint, app.appName)
+            setTextColor(getProperTextColor())
+            setPadding(0, pad / 2, 0, 0)
+        })
+        getAlertDialogBuilder()
+            .setPositiveButton(R.string.plenty_done, null)
+            .setOnDismissListener {
+                s.stop()
+                if (sender == s) sender = null
+            }
+            .apply { setupDialogStuff(box, this, titleText = getString(R.string.plenty_move_nearby)) }
+    }
+
+    private fun received(text: String) {
+        val app = source
+        val offer = PlentyLan.parse(text)
+        if (offer != null) {
+            if (offer.app.isNotEmpty() && offer.app != packageName) {
+                toast(getString(R.string.plenty_move_other_app, offer.name.ifEmpty { offer.app }), android.widget.Toast.LENGTH_LONG)
+                return
+            }
+            ConfirmationDialog(this, getString(R.string.plenty_move_receive_confirm, offer.name.ifEmpty { app?.appName ?: "" }), 0, R.string.plenty_move_add, R.string.cancel) {
+                toast(R.string.plenty_move_receiving)
+                ensureBackgroundThread {
+                    val message = try {
+                        app?.import(this, PlentyLan.receive(offer), null) ?: s(R.string.plenty_move_failed)
+                    } catch (e: Exception) {
+                        e.message ?: s(R.string.plenty_move_failed)
+                    }
+                    runOnUiThread { done(message) }
+                }
+            }
+            return
+        }
+        ensureBackgroundThread {
+            val message = try {
+                app?.importText(this, text)
+            } catch (e: Exception) {
+                e.message
+            }
+            runOnUiThread { done(message ?: getString(R.string.plenty_move_not_understood, app?.appName ?: "")) }
+        }
+    }
+
+    private fun importFrom(uri: Uri) {
+        val app = source ?: return
+        toast(R.string.plenty_move_receiving)
+        ensureBackgroundThread {
+            val message = try {
+                val name = try {
+                    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+                } catch (_: Exception) {
+                    null
+                }
+                val bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                app.import(this, bytes, name)
+            } catch (e: Exception) {
+                e.message ?: s(R.string.plenty_move_failed)
+            }
+            runOnUiThread { done(message) }
+        }
+    }
+
+    private fun done(message: String) {
+        if (isDestroyed) return
+        AlertDialog.Builder(this).setMessage(message).setPositiveButton(R.string.plenty_got_it, null).show()
+    }
+
+    companion object {
+        const val EXTRA_RECEIVED = "plenty_received"
+
+        /** A row for an app's settings that opens Move your data. */
+        fun row(activity: android.app.Activity) = SettingsRow.Action(
+            activity.getString(R.string.plenty_move_data),
+            activity.getString(R.string.plenty_move_row_info),
+        ) { it.startActivity(Intent(it, PlentyTransferActivity::class.java)) }
+    }
+}

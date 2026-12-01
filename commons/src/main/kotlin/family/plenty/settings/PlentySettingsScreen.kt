@@ -88,7 +88,7 @@ class PlentySettingsScreen(
 
     private val textColor get() = activity.getProperTextColor()
     private val accent get() = activity.getProperPrimaryColor()
-    private val cardColor get() = activity.getBottomNavigationBackgroundColor()
+    private val cardColor get() = family.plenty.ui.PlentyUi.cardColor(activity)
     private val textSize get() = activity.getTextSize()
     private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
 
@@ -96,14 +96,13 @@ class PlentySettingsScreen(
         val card = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.plenty_card)
-            backgroundTintList = ColorStateList.valueOf(PlentyTheme.barColor(activity))
+            background = family.plenty.ui.PlentyUi.rounded(activity, PlentyTheme.shownBarColor(activity), 22)
             setPadding(dp(18), dp(18), dp(18), dp(18))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             isFocusable = true
             contentDescription = "${page.title}. ${page.description}"
         }
-        val onBar = PlentyTheme.onColor(PlentyTheme.barColor(activity))
+        val onBar = PlentyTheme.onColor(PlentyTheme.shownBarColor(activity))
         val icon = ImageView(activity).apply {
             setImageResource(page.icon)
             setBackgroundResource(R.drawable.plenty_round)
@@ -137,8 +136,7 @@ class PlentySettingsScreen(
     private fun card(rows: List<SettingsRow>): View {
         val card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.plenty_card)
-            backgroundTintList = ColorStateList.valueOf(cardColor)
+            background = family.plenty.ui.PlentyUi.rounded(activity, cardColor, 20, stroke = if (PlentyTheme.isSimple(activity) || PlentyTheme.highContrast(activity)) PlentyTheme.mix(textColor, activity.getProperBackgroundColor(), 0.7f) else 0)
             clipToOutline = true
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(if (rows.isEmpty()) 0 else 4)
@@ -164,17 +162,23 @@ class PlentySettingsScreen(
         text = value
         setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
         setTextColor(color)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
+        if (bold || PlentyTheme.bold(activity)) setTypeface(typeface, Typeface.BOLD)
+        if (PlentyTheme.spacing(activity)) {
+            letterSpacing = 0.05f
+            setLineSpacing(0f, 1.25f)
+        }
     }
 
     private fun row(row: SettingsRow): View {
         val line = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(56)
+            minimumHeight = dp(if (PlentyTheme.bigTouch(activity)) 64 else 56)
             setPadding(dp(16), dp(10), dp(8), dp(10))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
+
+        if (row is SettingsRow.Custom) return row.build(activity)
 
         if (row is SettingsRow.Note) {
             line.addView(text(row.title, textSize * 0.85f, textColor).apply { alpha = 0.8f })

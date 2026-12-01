@@ -15,23 +15,62 @@
 
     <!-- Make it yours -->
     <string name="plenty_make_it_yours">Make it yours</string>
-    <string name="plenty_make_it_yours_desc">Pick the app\'s colours and whether it\'s light or dark.</string>
+    <string name="plenty_make_it_yours_desc">Light or dark, the style, your colours and the app icon. Changes show straight away.</string>
+    <string name="plenty_preview">Preview</string>
+    <string name="plenty_preview_title">How it looks</string>
+    <string name="plenty_preview_card">Cards, lists and text</string>
+    <string name="plenty_preview_button">Button</string>
+    <string name="plenty_style">Style</string>
+    <string name="plenty_style_info">Plenty is the family look: coloured bars with curved corners, rounded cards and soft shadows. Simple is white with one colour of your choice, a band of it at the top, square corners and no shadows. In dark mode it\'s plain black. It also goes easier on an older phone.</string>
+    <string name="plenty_style_plenty">Plenty</string>
+    <string name="plenty_style_simple">Simple</string>
+    <string name="plenty_true_black">True black in dark mode</string>
+    <string name="plenty_true_black_summary">A pure black background in dark mode.</string>
+    <string name="plenty_true_black_info">For OLED screens: the background is pure black, so those pixels switch off. It saves battery and gives deeper contrast. On to start with. It shows when Light or dark is set to Dark, or to Follow phone while your phone is in dark mode.</string>
+    <string name="plenty_band">Colour band in dark mode</string>
+    <string name="plenty_band_summary">Off: dark mode is plain black. On: the coloured band stays at the top.</string>
+    <string name="plenty_band_info">In the Simple style, keep your top bar colour in dark mode, or make the whole screen black.</string>
+    <string name="plenty_icon_match">App icon matches the top bar</string>
+    <string name="plenty_icon_colour">App icon colour</string>
+    <string name="plenty_icon_info">Phones only take app icons that come with the app, so there\'s one for each of the ready-made top bar colours. With a colour of your own from the colour wheel, the icon uses the closest one. On some phones changing the icon closes the app for a moment, and you may need to put the icon back on your home screen.</string>
+    <string name="plenty_layout_label">Layout</string>
+    <string name="plenty_tab_labels">Names under the tabs</string>
+    <string name="plenty_tab_labels_info">Show the name under every tab in the bottom bar, or only under the open one.</string>
+    <string name="plenty_tab_labels_always">Always</string>
+    <string name="plenty_tab_labels_selected">Only the open tab</string>
     <string name="plenty_theme">Light or dark</string>
     <string name="plenty_theme_follow">Follow phone</string>
     <string name="plenty_theme_light">Light</string>
     <string name="plenty_theme_dark">Dark</string>
     <string name="plenty_theme_black">True black</string>
-    <string name="plenty_theme_info">Follow phone switches between light and dark when your phone does. True black uses pure black pages, which saves battery on most phone screens.</string>
-    <string name="plenty_bar_colour">Top bar colour</string>
-    <string name="plenty_bar_colour_info">The bar along the top of every screen. The app\'s icon uses this colour too.</string>
+    <string name="plenty_theme_info">Follow phone switches between light and dark when your phone does.</string>
+    <string name="plenty_bar_colour">Theme colour</string>
+    <string name="plenty_bar_colour_info">The top of each screen and the bottom bar. Text and icons on it turn white or black by themselves, so they stay readable. The app icon follows it unless you pick an icon colour.</string>
     <string name="plenty_accent_colour">Accent colour</string>
-    <string name="plenty_accent_colour_info">Used for buttons, switches, the selected tab and the logo. If a colour would be hard to read on the page, the app makes it a little darker or lighter so it stays clear. Your pick is kept.</string>
+    <string name="plenty_accent_colour_info">Buttons, links, ticks, switches and the open tab. Text on buttons switches between white and black by itself, so it stays readable. If a colour would be hard to see on the page, the app makes it a little darker or lighter. Your pick is kept.</string>
     <string name="plenty_colours_label">Colours</string>
-    <string name="plenty_reset_colours">Back to Plenty colours</string>
+    <string name="plenty_reset_colours">Back to the app\'s own colours</string>
 
     <!-- Accessibility -->
     <string name="plenty_accessibility">Accessibility</string>
-    <string name="plenty_accessibility_desc">Make things bigger, clearer and calmer.</string>
+    <string name="plenty_accessibility_desc">Make things bigger, clearer, easier to tap and calmer.</string>
+    <string name="plenty_seeing">Seeing</string>
+    <string name="plenty_moving">Moving and touching</string>
+    <string name="plenty_bold">Bold text</string>
+    <string name="plenty_bold_summary">Heavier letters everywhere, easier to read.</string>
+    <string name="plenty_bold_info">Makes the text in this app bold. Your phone\'s own bold text setting works too.</string>
+    <string name="plenty_spacing">Easier reading spacing</string>
+    <string name="plenty_spacing_summary">More space between letters and lines. Can help with dyslexia.</string>
+    <string name="plenty_spacing_info">Adds space between letters and between lines, as the WCAG text spacing guidance suggests.</string>
+    <string name="plenty_big_touch">Bigger buttons</string>
+    <string name="plenty_big_touch_summary">Every button, tab and row at least finger-sized.</string>
+    <string name="plenty_big_touch_info">Buttons, tabs, chips and rows get taller, so they\'re easier to hit.</string>
+    <string name="plenty_no_swiping">No swiping</string>
+    <string name="plenty_no_swiping_summary">Nothing happens by swiping; use the buttons instead.</string>
+    <string name="plenty_no_swiping_info">Turns off swipe actions (like swiping a message to archive it), so a slip of the finger can\'t change anything. Everything still has a button.</string>
+    <string name="plenty_long_messages">Messages stay longer</string>
+    <string name="plenty_long_messages_summary">Short messages at the bottom of the screen stay longer.</string>
+    <string name="plenty_long_messages_info">Messages like \"Saved\" or \"Backed up\" stay on screen for longer, so there\'s time to read them.</string>
     <string name="plenty_text_size">Text size</string>
     <string name="plenty_text_size_info">Changes the size of names, messages and lists in this app. For everything on your phone, change the font size in your phone\'s settings; this app follows that too.</string>
     <string name="plenty_text_small">Small</string>
@@ -40,10 +79,19 @@
     <string name="plenty_text_extra_large">Extra large</string>
     <string name="plenty_high_contrast">High contrast</string>
     <string name="plenty_high_contrast_info">Pure black and white pages and text, and accent colours strong enough to read easily.</string>
-    <string name="plenty_reduce_motion">Reduce motion</string>
+    <string name="plenty_reduce_motion">Less motion</string>
     <string name="plenty_reduce_motion_info">Lists appear straight away instead of sliding in. The app also does this when animations are turned off in your phone\'s settings.</string>
     <string name="plenty_switch_marks">Show ticks on switches</string>
     <string name="plenty_switch_marks_info">Puts a tick inside switches that are on, so you can tell on from off without relying on colour.</string>
     <string name="plenty_screen_reader_note">Screen readers (like TalkBack), bold text and bigger display size are set in your phone\'s settings. This app supports them.</string>
     <string name="plenty_phone_accessibility">Phone\'s accessibility settings</string>
+
+    <!-- Shared screen parts -->
+    <string name="plenty_clear_search">Clear search</string>
+    <string name="plenty_tab">Tab</string>
+    <string name="plenty_tab_n_of">%1$s, tab %2$d of %3$d</string>
+    <plurals name="plenty_badge">
+        <item quantity="one">%d new</item>
+        <item quantity="other">%d new</item>
+    </plurals>
 </resources>

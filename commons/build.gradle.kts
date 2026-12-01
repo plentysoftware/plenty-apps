@@ -100,6 +100,8 @@ detekt {
 dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.zxing.core)
+    // the QR code scanner (camera); Apache-2.0
+    implementation(libs.zxing.embedded) { isTransitive = false }
     testImplementation(libs.junit)
     api(libs.kotlin.immutable.collections)
     implementation(libs.androidx.constraintlayout)

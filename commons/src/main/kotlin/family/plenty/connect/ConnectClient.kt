@@ -37,6 +37,45 @@ class ConnectClient(context: Context, private val app: String, private val appVe
     val lastWorked: String? get() = prefs.getString(LAST, null)
     val deviceId: String? get() = prefs.getString(DEVICE, null)
 
+    /** The server's key for the encrypted link (SPKI, base64url), once known. */
+    val boxKey: String? get() = prefs.getString(BOX, null)
+
+    /**
+     * Fetches the server's key for the encrypted link and checks it: against the fingerprint from the QR code
+     * when there is one, and that it's the same server. Null for an older server that has no key.
+     */
+    private fun fetchBoxKey(addresses: List<String>, serverId: String?, fingerprint: String?): String? {
+        val raw = try {
+            sendRaw("GET", "/api/v1/box", null, addresses, signed = false, box = null)
+        } catch (e: ConnectException) {
+            if (e.status == 404 && fingerprint == null) return null
+            throw e
+        }
+        val o = json.parseToJsonElement(String(raw)).jsonObject
+        val key = o["key"]?.jsonPrimitive?.contentOrNull ?: return null
+        val id = o["serverId"]?.jsonPrimitive?.contentOrNull
+        if (serverId != null && id != serverId) throw ConnectException("box", "That isn't your Plenty Connect server. Check the address on its web page.")
+        if (fingerprint != null && ConnectBox.fingerprint(key) != fingerprint) {
+            throw ConnectException("box", "The server's key doesn't match the QR code, so this phone didn't send anything. Show a new QR code and try again.")
+        }
+        return key
+    }
+
+    /** A box for the next request, learning the server's key first if this phone joined before 0.2.0. */
+    private fun boxFor(addresses: List<String>): ConnectBox? {
+        var key = boxKey
+        if (key == null && System.currentTimeMillis() - prefs.getLong(BOX_TRIED, 0) > BOX_RETRY) {
+            prefs.edit().putLong(BOX_TRIED, System.currentTimeMillis()).apply()
+            key = try {
+                fetchBoxKey(addresses, prefs.getString(SERVER, null), null)
+            } catch (e: IOException) {
+                null
+            }
+            if (key != null) prefs.edit().putString(BOX, key).apply()
+        }
+        return key?.let { ConnectBox.forServer(it) }
+    }
+
     /** Join with what a QR code held. `name` is used if the code wasn't made for a particular person. */
     fun join(link: ConnectProtocol.JoinLink, deviceName: String, name: String?): JsonObject {
         val body = buildJsonObject {
@@ -49,7 +88,9 @@ class ConnectClient(context: Context, private val app: String, private val appVe
                 put("version", appVersion)
             })
         }
-        val out = send("POST", "/api/v1/join", json.encodeToString(JsonObject.serializer(), body).toByteArray(), ConnectProtocol.addressOrder(link.home, link.away, null), signed = false)
+        val order = ConnectProtocol.addressOrder(link.home, link.away, null)
+        val key = fetchBoxKey(order, link.serverId, link.keyFingerprint)
+        val out = send("POST", "/api/v1/join", json.encodeToString(JsonObject.serializer(), body).toByteArray(), order, signed = false, box = key?.let { ConnectBox.forServer(it) })
         val o = out.jsonObject
         val addresses = o["addresses"]?.jsonObject
         prefs.edit()
@@ -60,6 +101,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
             .putString(PERSON_NAME, o["person"]?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull)
             .putString(HOME, addresses?.get("home")?.jsonPrimitive?.contentOrNull ?: link.home)
             .putString(AWAY, addresses?.get("away")?.jsonPrimitive?.contentOrNull ?: link.away)
+            .putString(BOX, key)
             .apply()
         return o
     }
@@ -79,7 +121,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
     fun call(method: String, path: String, body: JsonElement? = null): JsonElement {
         if (!isJoined) throw ConnectException("not-joined", "This phone isn't connected to a Plenty Connect server.")
         val bytes = body?.let { json.encodeToString(JsonElement.serializer(), it).toByteArray() }
-        val answer = send(method, path, bytes, ConnectProtocol.addressOrder(home, away, lastWorked), signed = true)
+        val order = ConnectProtocol.addressOrder(home, away, lastWorked)
+        val answer = send(method, path, bytes, order, signed = true, box = boxFor(order))
         // The server may have new addresses for itself.
         (answer as? JsonObject)?.get("addresses")?.let { a ->
             val o = a.jsonObject
@@ -89,24 +132,32 @@ class ConnectClient(context: Context, private val app: String, private val appVe
     }
 
     /** Raw bytes up (pictures, backup files): returns the answer's JSON. */
-    fun upload(path: String, bytes: ByteArray, type: String): JsonElement =
-        send("PUT", path, bytes, ConnectProtocol.addressOrder(home, away, lastWorked), signed = true, contentType = type)
+    fun upload(path: String, bytes: ByteArray, type: String): JsonElement {
+        val order = ConnectProtocol.addressOrder(home, away, lastWorked)
+        return send("PUT", path, bytes, order, signed = true, contentType = type, box = boxFor(order))
+    }
 
     /** Raw bytes down (pictures, backup files). */
-    fun download(path: String): ByteArray = sendRaw("GET", path, null, ConnectProtocol.addressOrder(home, away, lastWorked), signed = true)
+    fun download(path: String): ByteArray {
+        val order = ConnectProtocol.addressOrder(home, away, lastWorked)
+        return sendRaw("GET", path, null, order, signed = true, box = boxFor(order))
+    }
 
-    private fun send(method: String, path: String, body: ByteArray?, addresses: List<String>, signed: Boolean, contentType: String = "application/json"): JsonElement {
-        val raw = sendRaw(method, path, body, addresses, signed, contentType)
+    /** Whether this phone's requests are encrypted (the server's key is known). */
+    val isEncrypted: Boolean get() = boxKey != null
+
+    private fun send(method: String, path: String, body: ByteArray?, addresses: List<String>, signed: Boolean, contentType: String = "application/json", box: ConnectBox? = null): JsonElement {
+        val raw = sendRaw(method, path, body, addresses, signed, contentType, box)
         return if (raw.isEmpty()) JsonObject(emptyMap()) else json.parseToJsonElement(String(raw))
     }
 
-    private fun sendRaw(method: String, path: String, body: ByteArray?, addresses: List<String>, signed: Boolean, contentType: String = "application/json"): ByteArray {
+    private fun sendRaw(method: String, path: String, body: ByteArray?, addresses: List<String>, signed: Boolean, contentType: String = "application/json", box: ConnectBox? = null): ByteArray {
         if (addresses.isEmpty()) throw ConnectException("address", "This server has no address set. Add one on its web page under Settings.")
         var lastError: IOException? = null
         for ((i, base) in addresses.withIndex()) {
             val isHome = base == home && addresses.size > 1 && i == 0
             try {
-                val out = once(method, base, path, body, signed, contentType, if (isHome) HOME_TIMEOUT else AWAY_TIMEOUT)
+                val out = once(method, base, path, body, signed, contentType, if (isHome) HOME_TIMEOUT else AWAY_TIMEOUT, box)
                 prefs.edit().putString(LAST, base).apply()
                 return out
             } catch (e: ConnectException) {
@@ -122,7 +173,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         ).also { it.initCause(lastError) }
     }
 
-    private fun once(method: String, base: String, path: String, body: ByteArray?, signed: Boolean, contentType: String, timeout: Int): ByteArray {
+    private fun once(method: String, base: String, path: String, body: ByteArray?, signed: Boolean, contentType: String, timeout: Int, box: ConnectBox?): ByteArray {
         val c = URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection
         try {
             c.requestMethod = method
@@ -137,14 +188,30 @@ class ConnectClient(context: Context, private val app: String, private val appVe
                 val sig = keys.sign(ConnectProtocol.signingString(method, path, t, nonce, body).toByteArray())
                 c.setRequestProperty("Authorization", ConnectProtocol.authorization(prefs.getString(DEVICE, "")!!, t, nonce, sig))
             }
-            if (body != null) {
+            // The signature (above) covers the plain body; what goes on the wire is encrypted.
+            val wire = if (box != null) box.seal(body) else body
+            if (box != null) {
+                c.setRequestProperty(ConnectBox.HEADER, box.header)
+                c.setRequestProperty("X-Plenty-Type", contentType)
+            }
+            if (wire != null && wire.isNotEmpty()) {
                 c.doOutput = true
-                c.setRequestProperty("Content-Type", contentType)
-                c.setFixedLengthStreamingMode(body.size)
-                c.outputStream.use { it.write(body) }
+                c.setRequestProperty("Content-Type", if (box != null) "application/octet-stream" else contentType)
+                c.setFixedLengthStreamingMode(wire.size)
+                c.outputStream.use { it.write(wire) }
             }
             val status = c.responseCode
-            val bytes = (if (status in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
+            val received = (if (status in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
+            val bytes = when {
+                box == null -> received
+                c.getHeaderField(ConnectBox.HEADER) == "v1" -> try {
+                    box.open(received)
+                } catch (e: Exception) {
+                    throw ConnectException("box", "The server's answer couldn't be opened, so it was ignored. Join the server again if this keeps happening.", status)
+                }
+                // An encrypted request answered in the open: something in between isn't the server.
+                else -> throw ConnectException("box", "Something other than your server answered, so nothing was used. Check the server's address.", status)
+            }
             if (status !in 200..299) {
                 val err = try {
                     json.parseToJsonElement(String(bytes)).jsonObject
@@ -176,5 +243,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         const val HOME = "home"
         const val AWAY = "away"
         const val LAST = "last_worked"
+        const val BOX = "box_key"
+        const val BOX_TRIED = "box_tried"
+        const val BOX_RETRY = 24 * 60 * 60 * 1000L
     }
 }

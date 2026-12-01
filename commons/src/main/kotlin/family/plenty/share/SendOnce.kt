@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.content.FileProvider
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -24,7 +23,7 @@ import java.io.File
  * Quick Share / Nearby, LocalSend if installed, and so on). Nothing goes through any server.
  *
  * [text] is what the QR code holds (for a contact, a vCard). [file] is sent by the share sheet if given,
- * shared through the app's FileProvider ("<app id>.provider").
+ * shared through [PlentyFileProvider] (make it with [PlentyFileProvider.file]).
  */
 class SendOnce(
     private val activity: BaseSimpleActivity,
@@ -62,7 +61,7 @@ class SendOnce(
         val intent = Intent(Intent.ACTION_SEND).apply {
             if (file != null) {
                 type = mimeType
-                putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(activity, "${activity.packageName}.provider", file))
+                putExtra(Intent.EXTRA_STREAM, PlentyFileProvider.uri(activity, file))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             } else {
                 type = "text/plain"

@@ -209,6 +209,8 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
                 val view = appCompatDelegate.createView(parent, name, context, attrs)
                 val textView = view as? TextView ?: return view
                 applyFontToTextView(textView)
+                // Plenty: Accessibility > Bold text, Easier reading spacing, Bigger buttons
+                family.plenty.ui.PlentyA11y.text(textView)
                 return view
             }
 

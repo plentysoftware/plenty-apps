@@ -14,9 +14,9 @@ object ConnectProtocol {
     const val VERSION = "plenty-connect-v1"
 
     /** What a QR code from the server's web page holds. */
-    data class JoinLink(val serverId: String, val code: String, val home: String?, val away: String?)
+    data class JoinLink(val serverId: String, val code: String, val home: String?, val away: String?, val keyFingerprint: String? = null)
 
-    /** Reads `plentyconnect://join?s=…&c=…&h=…&a=…`, or null if it isn't one. */
+    /** Reads `plentyconnect://join?s=…&c=…&k=…&h=…&a=…`, or null if it isn't one. `k` (0.2.0) is the server key's fingerprint. */
     fun parseJoinLink(text: String): JoinLink? {
         val uri = try {
             URI(text.trim())
@@ -34,7 +34,8 @@ object ConnectProtocol {
         val home = q["h"]?.takeIf { okAddress(it, away = false) }
         val away = q["a"]?.takeIf { okAddress(it, away = true) }
         if (home == null && away == null) return null
-        return JoinLink(s, c, home, away)
+        val k = q["k"]?.takeIf { Regex("^[A-Za-z0-9_-]{43}$").matches(it) }
+        return JoinLink(s, c, home, away, k)
     }
 
     /** Phones only use http:// at home; away from home is always https://. */

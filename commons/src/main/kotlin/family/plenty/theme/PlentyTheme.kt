@@ -25,6 +25,24 @@ object PlentyTheme {
     private const val ACCENT_COLOR = "plenty_accent_color"
     private const val HIGH_CONTRAST = "plenty_high_contrast"
     private const val REDUCE_MOTION = "plenty_reduce_motion"
+    private const val TRUE_BLACK = "plenty_true_black"
+    private const val STYLE = "plenty_style"
+    private const val BAND = "plenty_band"
+    private const val BOLD = "plenty_bold"
+    private const val SPACING = "plenty_spacing"
+    private const val BIG_TOUCH = "plenty_big_touch"
+    private const val NO_SWIPING = "plenty_no_swiping"
+    private const val LONG_MESSAGES = "plenty_long_messages"
+    private const val ICON = "plenty_icon"
+    private const val LABELS = "plenty_tab_labels"
+
+    /** Style: the Plenty look (curved bars and cards, the default) or Simple (square, flat, one colour). */
+    const val STYLE_PLENTY = 0
+    const val STYLE_SIMPLE = 1
+
+    /** Tab labels in the bottom bar. */
+    const val LABELS_ALWAYS = 0
+    const val LABELS_SELECTED = 1
 
     const val DEFAULT_BAR = 0xFF13233F.toInt()
     const val DEFAULT_ACCENT = 0xFF2FBF71.toInt()
@@ -63,10 +81,57 @@ object PlentyTheme {
     fun themeMode(context: Context) = prefs(context).getInt(THEME_MODE, FOLLOW_PHONE)
     fun setThemeMode(context: Context, mode: Int) = prefs(context).edit().putInt(THEME_MODE, mode).apply()
 
-    fun barColor(context: Context) = prefs(context).getInt(BAR_COLOR, DEFAULT_BAR)
+    /** An app can have its own starting colours (res/values: plenty_default_bar, plenty_default_accent). */
+    fun defaultBar(context: Context) = try {
+        context.getColor(org.fossify.commons.R.color.plenty_default_bar)
+    } catch (_: Exception) {
+        DEFAULT_BAR
+    }
+
+    fun defaultAccent(context: Context) = try {
+        context.getColor(org.fossify.commons.R.color.plenty_default_accent)
+    } catch (_: Exception) {
+        DEFAULT_ACCENT
+    }
+
+    fun barColor(context: Context) = prefs(context).getInt(BAR_COLOR, defaultBar(context))
     fun setBarColor(context: Context, color: Int) = prefs(context).edit().putInt(BAR_COLOR, color or 0xFF000000.toInt()).apply()
 
-    fun accentColor(context: Context) = prefs(context).getInt(ACCENT_COLOR, DEFAULT_ACCENT)
+    fun accentColor(context: Context) = prefs(context).getInt(ACCENT_COLOR, defaultAccent(context))
+    fun resetColours(context: Context) = prefs(context).edit().remove(BAR_COLOR).remove(ACCENT_COLOR).apply()
+    fun coloursChanged(context: Context) = prefs(context).contains(BAR_COLOR) || prefs(context).contains(ACCENT_COLOR)
+
+    /** A pure black page in dark mode (OLED). On to start with, like Restock. */
+    fun trueBlack(context: Context) = prefs(context).getBoolean(TRUE_BLACK, true)
+    fun setTrueBlack(context: Context, on: Boolean) = prefs(context).edit().putBoolean(TRUE_BLACK, on).apply()
+
+    fun style(context: Context) = prefs(context).getInt(STYLE, STYLE_PLENTY)
+    fun setStyle(context: Context, style: Int) = prefs(context).edit().putInt(STYLE, style).apply()
+    fun isSimple(context: Context) = style(context) == STYLE_SIMPLE
+
+    /** Simple style: keep the coloured band at the top in dark mode (off: plain black). */
+    fun band(context: Context) = prefs(context).getBoolean(BAND, true)
+    fun setBand(context: Context, on: Boolean) = prefs(context).edit().putBoolean(BAND, on).apply()
+
+    fun bold(context: Context) = prefs(context).getBoolean(BOLD, false)
+    fun setBold(context: Context, on: Boolean) = prefs(context).edit().putBoolean(BOLD, on).apply()
+    fun spacing(context: Context) = prefs(context).getBoolean(SPACING, false)
+    fun setSpacing(context: Context, on: Boolean) = prefs(context).edit().putBoolean(SPACING, on).apply()
+    fun bigTouch(context: Context) = prefs(context).getBoolean(BIG_TOUCH, false)
+    fun setBigTouch(context: Context, on: Boolean) = prefs(context).edit().putBoolean(BIG_TOUCH, on).apply()
+    fun noSwiping(context: Context) = prefs(context).getBoolean(NO_SWIPING, false)
+    fun setNoSwiping(context: Context, on: Boolean) = prefs(context).edit().putBoolean(NO_SWIPING, on).apply()
+    fun longMessages(context: Context) = prefs(context).getBoolean(LONG_MESSAGES, false)
+    fun setLongMessages(context: Context, on: Boolean) = prefs(context).edit().putBoolean(LONG_MESSAGES, on).apply()
+    fun tabLabels(context: Context) = prefs(context).getInt(LABELS, LABELS_ALWAYS)
+    fun setTabLabels(context: Context, v: Int) = prefs(context).edit().putInt(LABELS, v).apply()
+
+    /** The app icon's colour: null means "match my accent colour" (the default). */
+    fun iconColour(context: Context): Int? = prefs(context).getInt(ICON, 0).takeIf { it != 0 }
+    fun setIconColour(context: Context, color: Int?) = prefs(context).edit().putInt(ICON, color ?: 0).apply()
+
+    /** Corner rounding for bars and cards, in dp: none in Simple. */
+    fun corner(context: Context, dp: Int): Float = if (isSimple(context)) 0f else dp * context.resources.displayMetrics.density
     fun setAccentColor(context: Context, color: Int) = prefs(context).edit().putInt(ACCENT_COLOR, color or 0xFF000000.toInt()).apply()
 
     fun highContrast(context: Context) = prefs(context).getBoolean(HIGH_CONTRAST, false)
@@ -75,6 +140,10 @@ object PlentyTheme {
     /** Fewer moving parts: lists don't animate in and screens don't fade. */
     fun reduceMotion(context: Context) = prefs(context).getBoolean(REDUCE_MOTION, false)
     fun setReduceMotion(context: Context, on: Boolean) = prefs(context).edit().putBoolean(REDUCE_MOTION, on).apply()
+
+    /** The colour of the bars as shown: in Simple dark mode without the band, plain black. */
+    fun shownBarColor(context: Context): Int =
+        if (isSimple(context) && isDark(context) && !band(context)) Color.BLACK else barColor(context)
 
     fun isDark(context: Context) = when (themeMode(context)) {
         LIGHT -> false
@@ -92,7 +161,9 @@ object PlentyTheme {
         val contrast = highContrast(context)
         val page = when {
             themeMode(context) == BLACK -> Color.BLACK
+            dark && (trueBlack(context) || isSimple(context)) -> Color.BLACK
             dark -> if (contrast) Color.BLACK else DARK_PAGE
+            isSimple(context) -> Color.WHITE
             else -> if (contrast) Color.WHITE else LIGHT_PAGE
         }
         val text = when {

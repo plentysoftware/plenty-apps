@@ -74,14 +74,14 @@ fun Context.getProperPrimaryColor() = when {
 // Plenty: the top bar has its own colour (Make it yours), the same as the app icon's background
 fun Context.getProperStatusBarColor() = when {
     isDynamicTheme() -> resources.getColor(R.color.you_status_bar_color, theme)
-    else -> family.plenty.theme.PlentyTheme.barColor(this)
+    else -> family.plenty.theme.PlentyTheme.shownBarColor(this)
 }
 
 // get the color of the status bar with material activity, if the layout is scrolled down a bit
 fun Context.getColoredMaterialStatusBarColor(): Int {
     return when {
         isDynamicTheme() -> resources.getColor(R.color.you_status_bar_color, theme)
-        else -> family.plenty.theme.PlentyTheme.barColor(this)
+        else -> family.plenty.theme.PlentyTheme.shownBarColor(this)
     }
 }
 

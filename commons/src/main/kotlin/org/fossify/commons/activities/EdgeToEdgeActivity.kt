@@ -158,8 +158,9 @@ abstract class EdgeToEdgeActivity : AppCompatActivity() {
         window.setStatusBarAppearance(color)
         window.setNavigationBarAppearance(getProperBackgroundColor())
         if (!isSearchBarEnabled) {
-            topAppBar.setBackgroundColor(color)
-            topAppBar.toolbar?.setBackgroundColor(color)
+            // Plenty: the bar has curved bottom corners (square in the Simple style)
+            topAppBar.background = family.plenty.ui.PlentyUi.rounded(this, color, 24, top = false)
+            topAppBar.toolbar?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             topAppBar.toolbar?.setTitleTextColor(contrastColor)
             topAppBar.toolbar?.navigationIcon?.applyColorFilter(contrastColor)
             topAppBar.toolbar?.collapseIcon = resources.getColoredDrawableWithColor(

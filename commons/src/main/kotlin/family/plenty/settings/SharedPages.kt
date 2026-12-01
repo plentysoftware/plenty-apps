@@ -3,120 +3,237 @@ package family.plenty.settings
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import family.plenty.theme.PlentyIcons
 import family.plenty.theme.PlentyTheme
+import family.plenty.ui.PlentyUi
 import org.fossify.commons.R
 import org.fossify.commons.extensions.baseConfig
+import org.fossify.commons.extensions.getProperBackgroundColor
+import org.fossify.commons.extensions.getProperPrimaryColor
+import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.helpers.FONT_SIZE_EXTRA_LARGE
 import org.fossify.commons.helpers.FONT_SIZE_LARGE
 import org.fossify.commons.helpers.FONT_SIZE_MEDIUM
 import org.fossify.commons.helpers.FONT_SIZE_SMALL
 
-/** Settings pages every Plenty app has, worded and laid out the same everywhere. */
+/** Settings pages every Plenty app has, worded and laid out the same everywhere (Restock's wording). */
 object SharedPages {
     const val MAKE_IT_YOURS = "make_it_yours"
     const val ACCESSIBILITY = "accessibility"
 
+    private fun s(c: Context, id: Int) = c.getString(id)
+
     fun makeItYours(context: Context) = SettingsPage(
         id = MAKE_IT_YOURS,
-        title = context.getString(R.string.plenty_make_it_yours),
+        title = s(context, R.string.plenty_make_it_yours),
         icon = R.drawable.plenty_ic_palette,
-        description = context.getString(R.string.plenty_make_it_yours_desc),
+        description = s(context, R.string.plenty_make_it_yours_desc),
         sections = listOf(
+            SettingsSection(null, listOf(SettingsRow.Custom(s(context, R.string.plenty_preview)) { a -> preview(a) })),
             SettingsSection(
                 null, listOf(
                     SettingsRow.Choice(
-                        title = context.getString(R.string.plenty_theme),
-                        info = context.getString(R.string.plenty_theme_info),
+                        title = s(context, R.string.plenty_theme),
+                        info = s(context, R.string.plenty_theme_info),
                         options = {
                             listOf(
-                                PlentyTheme.FOLLOW_PHONE to context.getString(R.string.plenty_theme_follow),
-                                PlentyTheme.LIGHT to context.getString(R.string.plenty_theme_light),
-                                PlentyTheme.DARK to context.getString(R.string.plenty_theme_dark),
-                                PlentyTheme.BLACK to context.getString(R.string.plenty_theme_black),
+                                PlentyTheme.FOLLOW_PHONE to s(context, R.string.plenty_theme_follow),
+                                PlentyTheme.LIGHT to s(context, R.string.plenty_theme_light),
+                                PlentyTheme.DARK to s(context, R.string.plenty_theme_dark),
                             )
                         },
-                        get = { PlentyTheme.themeMode(context) },
+                        get = { PlentyTheme.themeMode(context).let { if (it == PlentyTheme.BLACK) PlentyTheme.DARK else it } },
                         set = { PlentyTheme.setThemeMode(context, it) },
+                    ),
+                    SettingsRow.Choice(
+                        title = s(context, R.string.plenty_style),
+                        info = s(context, R.string.plenty_style_info),
+                        options = { listOf(PlentyTheme.STYLE_PLENTY to s(context, R.string.plenty_style_plenty), PlentyTheme.STYLE_SIMPLE to s(context, R.string.plenty_style_simple)) },
+                        get = { PlentyTheme.style(context) },
+                        set = { PlentyTheme.setStyle(context, it) },
+                    ),
+                    SettingsRow.Toggle(
+                        title = s(context, R.string.plenty_true_black),
+                        info = s(context, R.string.plenty_true_black_info),
+                        get = { PlentyTheme.trueBlack(context) },
+                        set = { PlentyTheme.setTrueBlack(context, it) },
+                        summary = { s(context, R.string.plenty_true_black_summary) },
+                        visible = { !PlentyTheme.isSimple(context) },
+                    ),
+                    SettingsRow.Toggle(
+                        title = s(context, R.string.plenty_band),
+                        info = s(context, R.string.plenty_band_info),
+                        get = { PlentyTheme.band(context) },
+                        set = { PlentyTheme.setBand(context, it) },
+                        summary = { s(context, R.string.plenty_band_summary) },
+                        visible = { PlentyTheme.isSimple(context) },
                     ),
                 )
             ),
             SettingsSection(
-                context.getString(R.string.plenty_colours_label), listOf(
+                s(context, R.string.plenty_colours_label), listOf(
                     SettingsRow.Colour(
-                        title = context.getString(R.string.plenty_bar_colour),
-                        info = context.getString(R.string.plenty_bar_colour_info),
-                        palette = PlentyTheme.BAR_COLORS,
-                        get = { PlentyTheme.barColor(context) },
-                        set = { PlentyTheme.setBarColor(context, it) },
-                    ),
-                    SettingsRow.Colour(
-                        title = context.getString(R.string.plenty_accent_colour),
-                        info = context.getString(R.string.plenty_accent_colour_info),
+                        title = s(context, R.string.plenty_accent_colour),
+                        info = s(context, R.string.plenty_accent_colour_info),
                         palette = PlentyTheme.ACCENT_COLORS,
                         get = { PlentyTheme.accentColor(context) },
                         set = { PlentyTheme.setAccentColor(context, it) },
                     ),
-                    SettingsRow.Action(
-                        title = context.getString(R.string.plenty_reset_colours),
-                        visible = {
-                            PlentyTheme.barColor(context) != PlentyTheme.DEFAULT_BAR || PlentyTheme.accentColor(context) != PlentyTheme.DEFAULT_ACCENT
+                    SettingsRow.Colour(
+                        title = s(context, R.string.plenty_bar_colour),
+                        info = s(context, R.string.plenty_bar_colour_info),
+                        palette = PlentyTheme.BAR_COLORS,
+                        get = { PlentyTheme.barColor(context) },
+                        set = {
+                            PlentyTheme.setBarColor(context, it)
+                            PlentyIcons.apply(context)
                         },
+                    ),
+                    SettingsRow.Toggle(
+                        title = s(context, R.string.plenty_icon_match),
+                        info = s(context, R.string.plenty_icon_info),
+                        get = { PlentyTheme.iconColour(context) == null },
+                        set = { on ->
+                            PlentyTheme.setIconColour(context, if (on) null else PlentyIcons.shown(context))
+                            PlentyIcons.apply(context)
+                        },
+                        visible = { PlentyIcons.available(context) },
+                    ),
+                    SettingsRow.Colour(
+                        title = s(context, R.string.plenty_icon_colour),
+                        info = s(context, R.string.plenty_icon_info),
+                        palette = PlentyTheme.BAR_COLORS,
+                        get = { PlentyIcons.shown(context) },
+                        set = {
+                            PlentyTheme.setIconColour(context, PlentyIcons.nearest(it))
+                            PlentyIcons.apply(context)
+                        },
+                        visible = { PlentyIcons.available(context) && PlentyTheme.iconColour(context) != null },
+                    ),
+                    SettingsRow.Action(
+                        title = s(context, R.string.plenty_reset_colours),
+                        visible = { PlentyTheme.coloursChanged(context) || PlentyTheme.iconColour(context) != null },
                     ) {
-                        PlentyTheme.setBarColor(context, PlentyTheme.DEFAULT_BAR)
-                        PlentyTheme.setAccentColor(context, PlentyTheme.DEFAULT_ACCENT)
+                        PlentyTheme.resetColours(context)
+                        PlentyTheme.setIconColour(context, null)
+                        PlentyIcons.apply(context)
                     },
+                )
+            ),
+            SettingsSection(
+                s(context, R.string.plenty_layout_label), listOf(
+                    SettingsRow.Choice(
+                        title = s(context, R.string.plenty_tab_labels),
+                        info = s(context, R.string.plenty_tab_labels_info),
+                        options = { listOf(PlentyTheme.LABELS_ALWAYS to s(context, R.string.plenty_tab_labels_always), PlentyTheme.LABELS_SELECTED to s(context, R.string.plenty_tab_labels_selected)) },
+                        get = { PlentyTheme.tabLabels(context) },
+                        set = { PlentyTheme.setTabLabels(context, it) },
+                    ),
                 )
             ),
         )
     )
 
+    /** A small picture of the app in the chosen colours: top bar, a card, a button, a switch, the bottom bar. */
+    private fun preview(activity: Activity): View {
+        val c = activity
+        val bar = PlentyTheme.shownBarColor(c)
+        val onBar = PlentyTheme.onColor(bar)
+        val accent = c.getProperPrimaryColor()
+        val holder = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(PlentyUi.dp(c, 12), PlentyUi.dp(c, 12), PlentyUi.dp(c, 12), PlentyUi.dp(c, 12))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        val phone = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            background = PlentyUi.rounded(c, c.getProperBackgroundColor(), 18, stroke = PlentyTheme.mix(c.getProperTextColor(), c.getProperBackgroundColor(), 0.8f))
+            clipToOutline = true
+        }
+        val top = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            background = PlentyUi.rounded(c, bar, 18, top = false)
+            setPadding(PlentyUi.dp(c, 14), PlentyUi.dp(c, 12), PlentyUi.dp(c, 14), PlentyUi.dp(c, 12))
+        }
+        top.addView(PlentyUi.text(c, c.getString(R.string.plenty_preview_title), 1.1f, onBar, bold = true))
+        top.addView(View(c).apply {
+            background = PlentyUi.rounded(c, PlentyTheme.mix(bar, if (PlentyTheme.luminance(bar) > 0.4) Color.BLACK else Color.WHITE, 0.14f), 14)
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, PlentyUi.dp(c, 28)).apply { topMargin = PlentyUi.dp(c, 8) })
+        phone.addView(top)
+        val card = LinearLayout(c).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(PlentyUi.dp(c, 12), PlentyUi.dp(c, 10), PlentyUi.dp(c, 12), PlentyUi.dp(c, 10))
+            PlentyUi.card(this, 14)
+        }
+        card.addView(PlentyUi.avatar(c, "Plenty", null, 32))
+        card.addView(PlentyUi.text(c, c.getString(R.string.plenty_preview_card), 0.9f).apply { setPadding(PlentyUi.dp(c, 10), 0, 0, 0) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        card.addView(PlentyUi.text(c, c.getString(R.string.plenty_preview_button), 0.8f, PlentyTheme.onColor(accent), bold = true).apply {
+            background = PlentyUi.rounded(c, accent, 14)
+            setPadding(PlentyUi.dp(c, 12), PlentyUi.dp(c, 6), PlentyUi.dp(c, 12), PlentyUi.dp(c, 6))
+        })
+        phone.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(PlentyUi.dp(c, 10), PlentyUi.dp(c, 10), PlentyUi.dp(c, 10), PlentyUi.dp(c, 10)) })
+        val bottom = LinearLayout(c).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = PlentyUi.rounded(c, bar, 18, bottom = false)
+            setPadding(0, PlentyUi.dp(c, 8), 0, PlentyUi.dp(c, 8))
+        }
+        repeat(3) { i ->
+            bottom.addView(View(c).apply {
+                background = PlentyUi.rounded(c, if (i == 0) PlentyTheme.readableAccent(PlentyTheme.accentColor(c), bar, false) else (onBar and 0x00FFFFFF) or 0x55000000, 10)
+            }, LinearLayout.LayoutParams(PlentyUi.dp(c, if (i == 0) 44 else 22), PlentyUi.dp(c, 20)).apply { setMargins(PlentyUi.dp(c, 16), 0, PlentyUi.dp(c, 16), 0) })
+        }
+        phone.addView(bottom)
+        holder.addView(phone)
+        return holder
+    }
+
     fun accessibility(context: Context) = SettingsPage(
         id = ACCESSIBILITY,
-        title = context.getString(R.string.plenty_accessibility),
+        title = s(context, R.string.plenty_accessibility),
         icon = R.drawable.plenty_ic_accessibility,
-        description = context.getString(R.string.plenty_accessibility_desc),
+        description = s(context, R.string.plenty_accessibility_desc),
         sections = listOf(
             SettingsSection(
-                null, listOf(
+                s(context, R.string.plenty_seeing), listOf(
                     SettingsRow.Choice(
-                        title = context.getString(R.string.plenty_text_size),
-                        info = context.getString(R.string.plenty_text_size_info),
+                        title = s(context, R.string.plenty_text_size),
+                        info = s(context, R.string.plenty_text_size_info),
                         options = {
                             listOf(
-                                FONT_SIZE_SMALL to context.getString(R.string.plenty_text_small),
-                                FONT_SIZE_MEDIUM to context.getString(R.string.plenty_text_normal),
-                                FONT_SIZE_LARGE to context.getString(R.string.plenty_text_large),
-                                FONT_SIZE_EXTRA_LARGE to context.getString(R.string.plenty_text_extra_large),
+                                FONT_SIZE_SMALL to s(context, R.string.plenty_text_small),
+                                FONT_SIZE_MEDIUM to s(context, R.string.plenty_text_normal),
+                                FONT_SIZE_LARGE to s(context, R.string.plenty_text_large),
+                                FONT_SIZE_EXTRA_LARGE to s(context, R.string.plenty_text_extra_large),
                             )
                         },
                         get = { context.baseConfig.fontSize },
                         set = { context.baseConfig.fontSize = it },
                     ),
-                    SettingsRow.Toggle(
-                        title = context.getString(R.string.plenty_high_contrast),
-                        info = context.getString(R.string.plenty_high_contrast_info),
-                        get = { PlentyTheme.highContrast(context) },
-                        set = { PlentyTheme.setHighContrast(context, it) },
-                    ),
-                    SettingsRow.Toggle(
-                        title = context.getString(R.string.plenty_reduce_motion),
-                        info = context.getString(R.string.plenty_reduce_motion_info),
-                        get = { PlentyTheme.reduceMotion(context) },
-                        set = { PlentyTheme.setReduceMotion(context, it) },
-                    ),
-                    SettingsRow.Toggle(
-                        title = context.getString(R.string.plenty_switch_marks),
-                        info = context.getString(R.string.plenty_switch_marks_info),
-                        get = { context.baseConfig.showCheckmarksOnSwitches },
-                        set = { context.baseConfig.showCheckmarksOnSwitches = it },
-                    ),
+                    SettingsRow.Toggle(s(context, R.string.plenty_bold), s(context, R.string.plenty_bold_info), { PlentyTheme.bold(context) }, { PlentyTheme.setBold(context, it) }, summary = { s(context, R.string.plenty_bold_summary) }),
+                    SettingsRow.Toggle(s(context, R.string.plenty_high_contrast), s(context, R.string.plenty_high_contrast_info), { PlentyTheme.highContrast(context) }, { PlentyTheme.setHighContrast(context, it) }),
+                    SettingsRow.Toggle(s(context, R.string.plenty_spacing), s(context, R.string.plenty_spacing_info), { PlentyTheme.spacing(context) }, { PlentyTheme.setSpacing(context, it) }, summary = { s(context, R.string.plenty_spacing_summary) }),
+                    SettingsRow.Toggle(s(context, R.string.plenty_switch_marks), s(context, R.string.plenty_switch_marks_info), { context.baseConfig.showCheckmarksOnSwitches }, { context.baseConfig.showCheckmarksOnSwitches = it }),
+                )
+            ),
+            SettingsSection(
+                s(context, R.string.plenty_moving), listOf(
+                    SettingsRow.Toggle(s(context, R.string.plenty_big_touch), s(context, R.string.plenty_big_touch_info), { PlentyTheme.bigTouch(context) }, { PlentyTheme.setBigTouch(context, it) }, summary = { s(context, R.string.plenty_big_touch_summary) }),
+                    SettingsRow.Toggle(s(context, R.string.plenty_no_swiping), s(context, R.string.plenty_no_swiping_info), { PlentyTheme.noSwiping(context) }, { PlentyTheme.setNoSwiping(context, it) }, summary = { s(context, R.string.plenty_no_swiping_summary) }),
+                    SettingsRow.Toggle(s(context, R.string.plenty_reduce_motion), s(context, R.string.plenty_reduce_motion_info), { PlentyTheme.reduceMotion(context) }, { PlentyTheme.setReduceMotion(context, it) }),
+                    SettingsRow.Toggle(s(context, R.string.plenty_long_messages), s(context, R.string.plenty_long_messages_info), { PlentyTheme.longMessages(context) }, { PlentyTheme.setLongMessages(context, it) }, summary = { s(context, R.string.plenty_long_messages_summary) }),
                 )
             ),
             SettingsSection(
                 null, listOf(
-                    SettingsRow.Note(context.getString(R.string.plenty_screen_reader_note)),
-                    SettingsRow.Action(title = context.getString(R.string.plenty_phone_accessibility)) { activity: Activity ->
+                    SettingsRow.Note(s(context, R.string.plenty_screen_reader_note)),
+                    SettingsRow.Action(title = s(context, R.string.plenty_phone_accessibility)) { activity: Activity ->
                         try {
                             activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         } catch (_: Exception) {
@@ -127,15 +244,12 @@ object SharedPages {
         )
     )
 
-    /** Whether a changed row means the screen's colours must be redrawn. */
+    /** Whether a changed row means the screen must be drawn again with the new look. */
     fun changesLook(row: SettingsRow, context: Context) =
         row.title in setOf(
-            context.getString(R.string.plenty_theme),
-            context.getString(R.string.plenty_bar_colour),
-            context.getString(R.string.plenty_accent_colour),
-            context.getString(R.string.plenty_reset_colours),
-            context.getString(R.string.plenty_high_contrast),
-            context.getString(R.string.plenty_switch_marks),
-            context.getString(R.string.plenty_text_size),
-        )
+            R.string.plenty_theme, R.string.plenty_style, R.string.plenty_true_black, R.string.plenty_band,
+            R.string.plenty_bar_colour, R.string.plenty_accent_colour, R.string.plenty_reset_colours,
+            R.string.plenty_high_contrast, R.string.plenty_switch_marks, R.string.plenty_text_size,
+            R.string.plenty_bold, R.string.plenty_spacing, R.string.plenty_big_touch, R.string.plenty_tab_labels,
+        ).map { context.getString(it) }
 }

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Plenty: launcher activity-aliases for the app icon colours (see PlentyIcons). Empty: no choice. -->
+    <string-array name="plenty_icon_aliases" />
     <array name="md_primary_colors">
         <item>@color/md_red</item>
         <item>@color/md_pink</item>

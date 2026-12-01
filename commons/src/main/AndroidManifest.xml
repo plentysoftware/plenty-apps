@@ -32,7 +32,38 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <application android:supportsRtl="true">
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
+    <!-- Plenty Connect at home is often plain http:// (everything sent is encrypted by the app itself, see
+         ConnectBox), and so is sending to a phone nearby (PlentyLan, encrypted the same way). -->
+    <application
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true">
+        <!-- Plenty: scanning QR codes (joining Plenty Connect, receiving from another phone) -->
+        <activity
+            android:name="family.plenty.share.PlentyScanActivity"
+            android:exported="false"
+            android:theme="@style/PlentyTranslucent" />
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="fullSensor"
+            tools:replace="android:screenOrientation" />
+        <provider
+            android:name="family.plenty.share.PlentyFileProvider"
+            android:authorities="${applicationId}.plentyfiles"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/plenty_file_paths" />
+        </provider>
+        <activity
+            android:name="family.plenty.share.PlentyTransferActivity"
+            android:exported="false"
+            android:label="@string/plenty_move_data" />
         <!-- Plenty Connect: the server's QR code holds a plentyconnect://join link; the phone's camera opens it here -->
         <activity
             android:name="family.plenty.connect.ConnectJoinActivity"

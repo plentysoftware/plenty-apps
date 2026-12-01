@@ -16,8 +16,14 @@
     <string name="plenty_connect_status">Status</string>
     <string name="plenty_connect_not_set_up">Not set up</string>
     <string name="plenty_connect_connected">Connected to %1$s</string>
-    <string name="plenty_connect_how">To join: on the server\'s web page, open Phones and tap Add a phone. Point this phone\'s camera at the QR code, or copy the link and paste it below.</string>
+    <string name="plenty_connect_how">To join: on the server\'s web page, open Phones and tap Add a phone, then scan the QR code with the button below. You can also copy the link and paste it.</string>
     <string name="plenty_connect_paste">Paste a join link</string>
+    <string name="plenty_connect_scan">Scan the QR code</string>
+    <string name="plenty_connect_scan_info">On your Plenty Connect server\'s web page, open Phones and tap Add a phone, then scan the code it shows. The code holds the server\'s key, so this phone knows it\'s really your server, and everything it sends is encrypted, even at home over plain http.</string>
+    <string name="plenty_connect_encrypted">Encrypted link</string>
+    <string name="plenty_connect_encrypted_info">Everything this phone sends to the server and gets back is encrypted with the server\'s own key, which came in the QR code. Each request is also signed with this phone\'s key, so no one else can pretend to be it.</string>
+    <string name="plenty_connect_encrypted_yes">On</string>
+    <string name="plenty_connect_encrypted_no">Waiting: update your server to 0.2.0</string>
     <string name="plenty_connect_you">You</string>
     <string name="plenty_connect_home">At home</string>
     <string name="plenty_connect_home_info">The address used on your home Wi-Fi. Tried first, for a couple of seconds.</string>

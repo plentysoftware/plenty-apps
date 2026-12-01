@@ -168,7 +168,9 @@ fun Context.toast(msg: String, length: Int = Toast.LENGTH_SHORT) {
     }
 }
 
-private fun doToast(context: Context, message: String, length: Int) {
+private fun doToast(context: Context, message: String, asked: Int) {
+    // Plenty: Accessibility > Messages stay longer
+    val length = if (family.plenty.theme.PlentyTheme.longMessages(context)) Toast.LENGTH_LONG else asked
     if (context is Activity) {
         if (!context.isFinishing && !context.isDestroyed) {
             Toast.makeText(context, message, length).show()
