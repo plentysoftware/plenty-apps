@@ -233,10 +233,15 @@ class PlentyBinActivity : BaseSimpleActivity() {
     private fun choose(e: PlentyBin.Entry) {
         PlentyDialogs.show(this, e.title.ifBlank { e.kind }, getString(R.string.plenty_bin_choose),
             getString(R.string.plenty_bin_restore), {
-                if (!PlentyBin.restore(this, e)) {
-                    PlentyDialogs.show(this, getString(R.string.plenty_bin), getString(R.string.plenty_bin_restore_failed), getString(R.string.plenty_got_it), {})
+                // putting things back touches the app's database and Android's contacts or call history
+                org.fossify.commons.helpers.ensureBackgroundThread {
+                    val ok = PlentyBin.restore(this, e)
+                    runOnUiThread {
+                        if (isDestroyed) return@runOnUiThread
+                        if (!ok) PlentyDialogs.show(this, getString(R.string.plenty_bin), getString(R.string.plenty_bin_restore_failed), getString(R.string.plenty_got_it), {})
+                        draw()
+                    }
                 }
-                draw()
             },
             getString(R.string.plenty_bin_delete_forever), {
                 PlentyBin.remove(this, e.id)

@@ -70,5 +70,10 @@ object PlentyRegion {
         if (config.dateFormat != date) config.dateFormat = date
         val h24 = use24Hour(c)
         if (config.use24HourFormat != h24) config.use24HourFormat = h24
+        val first = firstDayOfWeek(c)
+        val iso = org.fossify.commons.helpers.getISODayOfWeekFromJava(first)
+        if (config.firstDayOfWeek != iso) config.firstDayOfWeek = iso
+        val sunday = first == Calendar.SUNDAY
+        if (config.isSundayFirst != sunday) config.isSundayFirst = sunday
     }
 }

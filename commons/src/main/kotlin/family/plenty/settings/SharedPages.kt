@@ -413,6 +413,8 @@ object SharedPages {
         helpUrl: String,
         aboutPage: String,
         extraHelp: List<SettingsRow> = emptyList(),
+        /** Apps with a bin of their own (Notes keeps it in the notes folder) open it here instead. */
+        openBin: ((Activity) -> Unit)? = null,
     ) = SettingsPage(
         id = PlentySettingsScreen.MAIN,
         title = s(context, org.fossify.commons.R.string.settings),
@@ -435,8 +437,8 @@ object SharedPages {
                         it.startActivity(android.content.Intent(it, family.plenty.share.PlentyTransferActivity::class.java))
                     },
                     if (bin) SettingsRow.Action(s(context, R.string.plenty_bin), icon = R.drawable.plenty_ic_bin, value = {
-                        family.plenty.bin.PlentyBin.all(context).size.takeIf { it > 0 }?.toString()
-                    }) { a -> family.plenty.bin.PlentyBin.open(a) } else null,
+                        if (openBin != null) null else family.plenty.bin.PlentyBin.all(context).size.takeIf { it > 0 }?.toString()
+                    }) { a -> (openBin ?: { x -> family.plenty.bin.PlentyBin.open(x) })(a) } else null,
                 )
             ),
             SettingsSection(
