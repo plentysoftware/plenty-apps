@@ -94,4 +94,14 @@
         <item quantity="one">%d new</item>
         <item quantity="other">%d new</item>
     </plurals>
+
+    <!-- Being the phone or texting app -->
+    <string name="plenty_default_title">Android said no, for now</string>
+    <string name="plenty_default_phone">phone app</string>
+    <string name="plenty_default_texts">texting app</string>
+    <string name="plenty_default_restricted">Android only lets apps from an app store be the %1$s straight away. For an app you installed yourself (from GitHub, F-Droid or Obtainium) you allow it once:\n\n1. Tap Open App info below.\n2. Tap the three dots at the top right, then Allow restricted settings, and confirm.\n3. Come back here and try again.\n\nIf there\'s no Allow restricted settings, try making it the default once first (Android only shows the option after it has said no).</string>
+    <string name="plenty_default_declined">This app isn\'t the %1$s yet. You can make it the default in your phone\'s settings, under Default apps.</string>
+    <string name="plenty_default_open_info">Open App info</string>
+    <string name="plenty_default_open_defaults">Open Default apps</string>
+    <string name="plenty_default_later">Not now</string>
 </resources>
