@@ -30,9 +30,13 @@ object PlentyBin {
     const val DAYS = 30
     private const val FILE = "plenty_recycle_bin.json"
     private const val TOLD = "plenty_bin_told"
+    private const val PENDING = "plenty_bin_tell_pending"
     private const val MAX_ENTRIES = 5000
 
-    /** Puts a kind of thing back (the app's own code): true if it worked. */
+    /** How each kind of thing is put back (the app's own code), by [Entry.kind]: true if it worked. */
+    val restorers = HashMap<String, (Context, Entry) -> Boolean>()
+
+    /** For kinds without their own entry in [restorers]. */
     var restorer: ((Context, Entry) -> Boolean)? = null
 
     data class Entry(val id: String, val kind: String, val title: String, val detail: String, val deletedAt: Long, val data: String)
@@ -79,6 +83,29 @@ object PlentyBin {
         val list = read(c)
         list.add(Entry(UUID.randomUUID().toString(), kind, title.take(200), detail.take(300), System.currentTimeMillis(), data))
         write(c, list)
+        markDeleted(c)
+    }
+
+    /** For apps with a bin of their own (Messages, Notes): something went in, so the one-time notice is due. */
+    fun markDeleted(c: Context) {
+        val prefs = c.getSharedPreferences("Prefs", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(TOLD, false)) prefs.edit().putBoolean(PENDING, true).apply()
+    }
+
+    /** Other bins in the same app (Talk's deleted texts), shown as a card at the top of the bin. */
+    val otherBins = ArrayList<Pair<String, (Activity) -> Unit>>()
+
+    /**
+     * Shows the one-time notice if something has gone into the bin and the app hasn't said so yet. Every screen
+     * calls this when it comes back to the front, and lists call it straight after a delete, so it shows whichever
+     * way you deleted something. Must be called on the main thread.
+     */
+    fun tellIfPending(activity: Activity) {
+        val prefs = activity.getSharedPreferences("Prefs", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(PENDING, false)) return
+        if (activity.isFinishing || activity.isDestroyed || activity is PlentyBinActivity) return
+        prefs.edit().putBoolean(PENDING, false).apply()
+        tellOnce(activity)
     }
 
     fun remove(c: Context, id: String) = write(c, read(c).filter { it.id != id })
@@ -87,7 +114,10 @@ object PlentyBin {
 
     fun restore(c: Context, e: Entry): Boolean {
         val ok = try {
-            restorer?.invoke(c, e) == true
+            when (e.kind) {
+                ContactBin.KIND -> ContactBin.restore(c, e)
+                else -> (restorers[e.kind] ?: restorer)?.invoke(c, e) == true
+            }
         } catch (_: Exception) {
             false
         }
@@ -161,6 +191,19 @@ class PlentyBinActivity : BaseSimpleActivity() {
             alpha = 0.8f
             setPadding(PlentyUi.dp(context, 4), PlentyUi.dp(context, 8), PlentyUi.dp(context, 4), PlentyUi.dp(context, 12))
         })
+        PlentyBin.otherBins.forEach { (label, open) ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(PlentyUi.dp(context, 16), PlentyUi.dp(context, 14), PlentyUi.dp(context, 16), PlentyUi.dp(context, 14))
+                PlentyUi.card(this, 16)
+                isClickable = true
+                isFocusable = true
+                contentDescription = label
+                setOnClickListener { open(this@PlentyBinActivity) }
+            }
+            card.addView(PlentyUi.text(this, "$label  ›", 1f, bold = true))
+            list.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = PlentyUi.dp(this@PlentyBinActivity, 8) })
+        }
         val items = PlentyBin.all(this)
         if (items.isEmpty()) {
             list.addView(PlentyUi.text(this, getString(R.string.plenty_bin_nothing), 1f).apply {

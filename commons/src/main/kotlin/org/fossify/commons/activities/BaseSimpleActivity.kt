@@ -244,6 +244,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
 
         updateRecentsAppIcon()
         maybeLaunchAppUnlockActivity(requestCode = REQUEST_APP_UNLOCK)
+        family.plenty.bin.PlentyBin.tellIfPending(this)
     }
 
     override fun onDestroy() {

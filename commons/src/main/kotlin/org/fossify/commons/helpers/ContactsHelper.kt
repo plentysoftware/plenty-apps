@@ -1547,6 +1547,8 @@ class ContactsHelper(val context: Context) {
     }
 
     fun deleteContacts(contacts: ArrayList<Contact>): Boolean {
+        // Plenty: a copy goes to the recycle bin first (kept 30 days)
+        family.plenty.bin.ContactBin.keep(context, contacts)
         val localContacts = contacts.filter { it.isPrivate() }.map { it.id.toLong() }.toMutableList()
         LocalContactsHelper(context).deleteContactIds(localContacts)
 
