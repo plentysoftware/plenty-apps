@@ -32,6 +32,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
     val isJoined: Boolean get() = prefs.getString(DEVICE, null) != null
     val serverName: String? get() = prefs.getString(HOUSE, null)
     val personName: String? get() = prefs.getString(PERSON_NAME, null)
+    val personId: String? get() = prefs.getString(PERSON, null)
     val home: String? get() = prefs.getString(HOME, null)
     val away: String? get() = prefs.getString(AWAY, null)
     val lastWorked: String? get() = prefs.getString(LAST, null)

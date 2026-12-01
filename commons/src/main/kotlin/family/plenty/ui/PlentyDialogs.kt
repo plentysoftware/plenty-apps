@@ -69,3 +69,16 @@ object PlentyDialogs {
         return dialog
     }
 }
+
+/** Shows a dialog built with AlertDialog.Builder in the Plenty look. */
+fun AlertDialog.Builder.showPlenty(activity: Activity): AlertDialog {
+    val dialog = create()
+    dialog.setOnShowListener {
+        PlentyDialogs.style(activity, dialog)
+        val text = activity.getProperTextColor()
+        dialog.findViewById<android.widget.TextView>(android.R.id.message)?.setTextColor(text)
+        dialog.findViewById<android.widget.TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(text)
+    }
+    dialog.show()
+    return dialog
+}

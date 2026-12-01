@@ -327,9 +327,10 @@ class PlentySettingsScreen(
         val summary = when (row) {
             is SettingsRow.Page -> row.summary()
             is SettingsRow.Choice<*> -> choiceText(row)
-            is SettingsRow.Action -> row.value()
+            // only a short value (On, 3 lists...): longer words are what the ⓘ is for
+            is SettingsRow.Action -> row.value()?.takeIf { it.length <= 24 }
             else -> null
-        }
+        }?.takeIf { row !is SettingsRow.Page || it.length <= 32 }
         if (!summary.isNullOrEmpty()) {
             line.addView(text(summary, textSize * 0.85f, if (row is SettingsRow.Choice<*>) accent else textColor).apply {
                 if (row !is SettingsRow.Choice<*>) alpha = 0.7f

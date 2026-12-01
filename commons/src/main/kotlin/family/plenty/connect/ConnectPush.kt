@@ -28,7 +28,11 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
     class Result(val sent: Int, val deleted: Int, val failed: Int)
 
     /** [records]: the phone's own id → the record's data. [share]: who in the household can see them. */
-    fun push(collection: String, records: Map<String, JsonObject>, share: String = "private"): Result {
+    fun push(collection: String, records: Map<String, JsonObject>, share: String = "private"): Result =
+        push(collection, records) { share }
+
+    /** As above, with each record's sharing picked by [shareOf] (the phone's own id → "private", "household"...). */
+    fun push(collection: String, records: Map<String, JsonObject>, shareOf: (String) -> String): Result {
         val device = client.deviceId ?: throw ConnectClient.ConnectException("not-joined", "This phone isn't connected to a Plenty Connect server.")
         val prefix = device.take(12) + "."
         val stateFile = File(dir, "$collection.json")
@@ -36,6 +40,7 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
 
         val changes = ArrayList<JsonObject>()
         records.forEach { (localId, data) ->
+            val share = shareOf(localId)
             val id = prefix + localId.take(110)
             val hash = ConnectProtocol.b64u(ConnectProtocol.sha256(data.toString().toByteArray()))
             val known = state[id]
