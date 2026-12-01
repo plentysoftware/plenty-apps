@@ -87,6 +87,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Join once: the Plenty Connect app hands this app a code to join with (checked: same signing key) -->
+        <activity
+            android:name="family.plenty.connect.ConnectAutoJoinActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="family.plenty.connect.JOIN_ONCE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

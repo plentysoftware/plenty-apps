@@ -15,6 +15,13 @@ object PlentyApps {
     const val CONTACTS = "family.plenty.contacts"
     const val CALENDAR = "family.plenty.calendar"
 
+    const val NOTES = "family.plenty.notes"
+    const val TODO = "family.plenty.todo"
+    const val CONNECT = "family.plenty.connect"
+
+    /** Every Plenty app that syncs with Plenty Connect, in the order the Connect app lists them. */
+    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, "family.plenty.maps")
+
     fun id(packageName: String) = packageName.removeSuffix(".debug")
 
     /** A Plenty app (or a Fossify one, whose code this is): gets the full behaviour, no "modded app" warnings. */

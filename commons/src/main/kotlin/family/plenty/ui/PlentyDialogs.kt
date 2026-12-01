@@ -117,6 +117,42 @@ fun PlentyDialogs.steps(
     return builder.showPlenty(activity)
 }
 
+/** Asks for a line of text (a name, a passphrase, an address) in the Plenty look. */
+fun PlentyDialogs.ask(
+    activity: Activity, title: String, hint: String, initial: String = "", password: Boolean = false, note: String? = null,
+    yes: String = activity.getString(org.fossify.commons.R.string.ok), onYes: (String) -> Unit,
+): AlertDialog? {
+    if (activity.isFinishing || activity.isDestroyed) return null
+    val dp = { v: Int -> PlentyUi.dp(activity, v) }
+    val field = android.widget.EditText(activity).apply {
+        this.hint = hint
+        contentDescription = hint
+        setText(initial)
+        setSelection(initial.length)
+        setTextColor(activity.getProperTextColor())
+        minHeight = dp(52)
+        isSingleLine = true
+        inputType = if (password) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    }
+    val box = android.widget.LinearLayout(activity).apply {
+        orientation = android.widget.LinearLayout.VERTICAL
+        setPadding(dp(24), dp(4), dp(24), 0)
+        addView(field)
+        if (!note.isNullOrEmpty()) addView(android.widget.TextView(activity).apply {
+            text = note
+            textSize = 13f
+            alpha = 0.75f
+            setTextColor(activity.getProperTextColor())
+            setPadding(0, dp(8), 0, 0)
+        })
+    }
+    return AlertDialog.Builder(activity).setTitle(title).setView(box)
+        .setPositiveButton(yes) { _, _ -> field.text.toString().trim().takeIf { it.isNotEmpty() }?.let(onYes) }
+        .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+        .showPlenty(activity)
+}
+
 /** Shows a dialog built with AlertDialog.Builder in the Plenty look. */
 fun AlertDialog.Builder.showPlenty(activity: Activity): AlertDialog {
     val dialog = create()
