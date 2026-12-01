@@ -17,6 +17,9 @@ object PlentyApps {
 
     fun id(packageName: String) = packageName.removeSuffix(".debug")
 
+    /** A Plenty app (or a Fossify one, whose code this is): gets the full behaviour, no "modded app" warnings. */
+    fun isOurs(packageName: String) = packageName.startsWith("family.plenty.") || packageName.startsWith("org.fossify.")
+
     /** Apps that can be the phone's default calling app. */
     fun isDialer(packageName: String) = id(packageName) in setOf(TALK, PHONE, CONTACTS, "org.fossify.phone", "org.fossify.contacts")
 

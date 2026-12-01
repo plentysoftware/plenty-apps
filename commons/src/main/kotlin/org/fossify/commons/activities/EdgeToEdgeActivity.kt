@@ -21,6 +21,9 @@ import org.fossify.commons.extensions.getColoredDrawableWithColor
 import org.fossify.commons.extensions.getColoredMaterialStatusBarColor
 import org.fossify.commons.extensions.getContrastColor
 import org.fossify.commons.extensions.getProperBackgroundColor
+import org.fossify.commons.extensions.setNavigationBarAppearance
+import org.fossify.commons.extensions.setStatusBarAppearance
+import org.fossify.commons.extensions.getProperStatusBarColor
 import org.fossify.commons.extensions.onApplyWindowInsets
 import org.fossify.commons.extensions.setSystemBarsAppearance
 import org.fossify.commons.extensions.updateMarginWithBase
@@ -46,7 +49,8 @@ abstract class EdgeToEdgeActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        window.setSystemBarsAppearance(getProperBackgroundColor())
+        window.setStatusBarAppearance(getProperStatusBarColor())
+        window.setNavigationBarAppearance(getProperBackgroundColor())
     }
 
     /**
@@ -113,7 +117,7 @@ abstract class EdgeToEdgeActivity : AppCompatActivity() {
 
     private fun scrollingChanged(newScrollY: Int, oldScrollY: Int) {
         if (newScrollY > 0 && oldScrollY == 0) {
-            animateTopBarColors(getProperBackgroundColor(), getColoredMaterialStatusBarColor())
+            animateTopBarColors(getRequiredTopBarColor(), getColoredMaterialStatusBarColor())
         } else if (newScrollY == 0 && oldScrollY > 0) {
             animateTopBarColors(getColoredMaterialStatusBarColor(), getRequiredTopBarColor())
         }
@@ -141,20 +145,18 @@ abstract class EdgeToEdgeActivity : AppCompatActivity() {
             (scrollingView is RecyclerView || scrollingView is NestedScrollView)
             && scrollingView?.computeVerticalScrollOffset() == 0
         ) {
-            getProperBackgroundColor()
+            getProperStatusBarColor()
         } else {
             getColoredMaterialStatusBarColor()
         }
     }
 
     fun updateTopBarColors(topAppBar: MyAppBarLayout, color: Int) {
-        val contrastColor = if (isSearchBarEnabled) {
-            getProperBackgroundColor().getContrastColor()
-        } else {
-            color.getContrastColor()
-        }
+        // Plenty: the bar (search bar too) has its own colour, so text and icons contrast with that
+        val contrastColor = color.getContrastColor()
 
-        window.setSystemBarsAppearance(color)
+        window.setStatusBarAppearance(color)
+        window.setNavigationBarAppearance(getProperBackgroundColor())
         if (!isSearchBarEnabled) {
             topAppBar.setBackgroundColor(color)
             topAppBar.toolbar?.setBackgroundColor(color)

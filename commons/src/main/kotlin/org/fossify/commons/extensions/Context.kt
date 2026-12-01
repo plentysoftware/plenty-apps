@@ -141,7 +141,9 @@ fun Context.getSharedPrefs() = getSharedPreferences(PREFS_KEY, Context.MODE_PRIV
 
 val Context.isRTLLayout: Boolean get() = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
 
-val Context.areSystemAnimationsEnabled: Boolean get() = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f) > 0f
+val Context.areSystemAnimationsEnabled: Boolean
+    get() = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f) > 0f &&
+        !family.plenty.theme.PlentyTheme.reduceMotion(this)
 
 val Context.appLockManager
     get() = AppLockManager.getInstance(applicationContext as Application)

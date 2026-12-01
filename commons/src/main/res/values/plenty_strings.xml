@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wording shared by every Plenty app. -->
+<resources>
+    <string name="plenty_about_setting">About %1$s</string>
+    <string name="plenty_got_it">Got it</string>
+    <string name="plenty_on">On</string>
+    <string name="plenty_off">Off</string>
+    <string name="plenty_custom_colour">Custom colour</string>
+    <string name="plenty_pick_colour">Pick a colour</string>
+    <string name="plenty_colour_wheel_hint">Touch the wheel to pick a colour, then set how bright it is.</string>
+    <string name="plenty_brightness">Brightness</string>
+    <string name="plenty_hex_colour">Colour code</string>
+    <string name="plenty_colour_selected">%1$s, selected</string>
+    <string name="plenty_colour_swatch">Colour %1$s</string>
+
+    <!-- Make it yours -->
+    <string name="plenty_make_it_yours">Make it yours</string>
+    <string name="plenty_make_it_yours_desc">Pick the app\'s colours and whether it\'s light or dark.</string>
+    <string name="plenty_theme">Light or dark</string>
+    <string name="plenty_theme_follow">Follow phone</string>
+    <string name="plenty_theme_light">Light</string>
+    <string name="plenty_theme_dark">Dark</string>
+    <string name="plenty_theme_black">True black</string>
+    <string name="plenty_theme_info">Follow phone switches between light and dark when your phone does. True black uses pure black pages, which saves battery on most phone screens.</string>
+    <string name="plenty_bar_colour">Top bar colour</string>
+    <string name="plenty_bar_colour_info">The bar along the top of every screen. The app\'s icon uses this colour too.</string>
+    <string name="plenty_accent_colour">Accent colour</string>
+    <string name="plenty_accent_colour_info">Used for buttons, switches, the selected tab and the logo. If a colour would be hard to read on the page, the app makes it a little darker or lighter so it stays clear. Your pick is kept.</string>
+    <string name="plenty_colours_label">Colours</string>
+    <string name="plenty_reset_colours">Back to Plenty colours</string>
+
+    <!-- Accessibility -->
+    <string name="plenty_accessibility">Accessibility</string>
+    <string name="plenty_accessibility_desc">Make things bigger, clearer and calmer.</string>
+    <string name="plenty_text_size">Text size</string>
+    <string name="plenty_text_size_info">Changes the size of names, messages and lists in this app. For everything on your phone, change the font size in your phone\'s settings; this app follows that too.</string>
+    <string name="plenty_text_small">Small</string>
+    <string name="plenty_text_normal">Normal</string>
+    <string name="plenty_text_large">Large</string>
+    <string name="plenty_text_extra_large">Extra large</string>
+    <string name="plenty_high_contrast">High contrast</string>
+    <string name="plenty_high_contrast_info">Pure black and white pages and text, and accent colours strong enough to read easily.</string>
+    <string name="plenty_reduce_motion">Reduce motion</string>
+    <string name="plenty_reduce_motion_info">Lists appear straight away instead of sliding in. The app also does this when animations are turned off in your phone\'s settings.</string>
+    <string name="plenty_switch_marks">Show ticks on switches</string>
+    <string name="plenty_switch_marks_info">Puts a tick inside switches that are on, so you can tell on from off without relying on colour.</string>
+    <string name="plenty_screen_reader_note">Screen readers (like TalkBack), bold text and bigger display size are set in your phone\'s settings. This app supports them.</string>
+    <string name="plenty_phone_accessibility">Phone\'s accessibility settings</string>
+</resources>

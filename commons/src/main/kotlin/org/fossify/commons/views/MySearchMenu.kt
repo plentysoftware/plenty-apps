@@ -12,6 +12,7 @@ import org.fossify.commons.extensions.adjustAlpha
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.getContrastColor
 import org.fossify.commons.extensions.getProperBackgroundColor
+import org.fossify.commons.extensions.getProperStatusBarColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.hideKeyboard
 import org.fossify.commons.extensions.onTextChangeListener
@@ -103,7 +104,8 @@ open class MySearchMenu(context: Context, attrs: AttributeSet) : MyAppBarLayout(
     }
 
     fun updateColors() {
-        val backgroundColor = context.getProperBackgroundColor()
+        // Plenty: the search bar sits in the coloured top bar
+        val backgroundColor = context.getProperStatusBarColor()
         val contrastColor = backgroundColor.getContrastColor()
 
         setBackgroundColor(backgroundColor)

@@ -185,6 +185,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        family.plenty.theme.PlentyTheme.apply(this)
         if (useDynamicTheme) {
             setTheme(getThemeId(showTransparentTop = true))
         }
@@ -195,11 +196,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
         WindowCompat.enableEdgeToEdge(window)
         registerBackPressedCallback()
 
-        if (!packageName.startsWith("org.fossify.", true)) {
-            if ((0..50).random() == 10 || baseConfig.appRunCount % 100 == 0) {
-                showModdedAppWarning()
-            }
-        }
+        // Plenty: Fossify's "modded app" warning is for unofficial copies of Fossify apps, not for Plenty apps
     }
 
     private fun installFontInflaterFactory() {
@@ -224,6 +221,11 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
     override fun onResume() {
         super.onResume()
         if (useBinaryStorageUnits != baseConfig.useBinaryStorageUnits) {
+            recreate()
+            return
+        }
+        // Plenty: colours follow Make it yours, Accessibility and (on "Follow phone") the phone's dark mode
+        if (family.plenty.theme.PlentyTheme.apply(this)) {
             recreate()
             return
         }
@@ -649,13 +651,6 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
     }
 
     fun startCustomizationActivity() {
-        if (!packageName.contains("yfissof".reversed(), true)) {
-            if (baseConfig.appRunCount > 100) {
-                showModdedAppWarning()
-                return
-            }
-        }
-
         Intent(applicationContext, CustomizationActivity::class.java).apply {
             putExtra(APP_ICON_IDS, getAppIconIDs())
             putExtra(APP_LAUNCHER_NAME, getAppLauncherName())
@@ -685,7 +680,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
     // synchronous return value determines only if we are showing the SAF dialog, callback result tells if the SD or OTG permission has been granted
     fun handleSAFDialog(path: String, callback: (success: Boolean) -> Unit): Boolean {
         hideKeyboard()
-        return if (!packageName.startsWith("org.fossify")) {
+        return if (!family.plenty.PlentyApps.isOurs(packageName)) {
             callback(true)
             false
         } else if (isShowingSAFDialog(path) || isShowingOTGDialog(path)) {
@@ -703,7 +698,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
         callback: (success: Boolean) -> Unit
     ): Boolean {
         hideKeyboard()
-        return if (!packageName.startsWith("org.fossify")) {
+        return if (!family.plenty.PlentyApps.isOurs(packageName)) {
             callback(true)
             false
         } else if (isShowingSAFDialogSdk30(path, showRationale)) {
@@ -733,7 +728,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
         callback: (success: Boolean) -> Unit
     ): Boolean {
         hideKeyboard()
-        return if (!packageName.startsWith("org.fossify")) {
+        return if (!family.plenty.PlentyApps.isOurs(packageName)) {
             callback(true)
             false
         } else if (isShowingSAFCreateDocumentDialogSdk30(path)) {
@@ -751,7 +746,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
         callback: (success: Boolean) -> Unit
     ): Boolean {
         hideKeyboard()
-        return if (!packageName.startsWith("org.fossify")) {
+        return if (!family.plenty.PlentyApps.isOurs(packageName)) {
             callback(true)
             false
         } else if (isShowingAndroidSAFDialog(path, openInSystemAppAllowed)) {
