@@ -410,6 +410,7 @@ object SharedPages {
         syncRows: List<SettingsRow> = emptyList(),
         connect: Boolean = true,
         bin: Boolean = true,
+        moveData: Boolean = true,
         helpUrl: String,
         aboutPage: String,
         extraHelp: List<SettingsRow> = emptyList(),
@@ -433,9 +434,9 @@ object SharedPages {
                 listOfNotNull(
                     if (connect) SettingsRow.Page(s(context, R.string.plenty_connect), R.drawable.plenty_ic_sync, ConnectPage.ID) else null,
                 ) + syncRows + listOfNotNull(
-                    SettingsRow.Action(s(context, R.string.plenty_move_data), s(context, R.string.plenty_move_row_info), icon = R.drawable.plenty_ic_data) {
+                    if (moveData) SettingsRow.Action(s(context, R.string.plenty_move_data), s(context, R.string.plenty_move_row_info), icon = R.drawable.plenty_ic_data) {
                         it.startActivity(android.content.Intent(it, family.plenty.share.PlentyTransferActivity::class.java))
-                    },
+                    } else null,
                     if (bin) SettingsRow.Action(s(context, R.string.plenty_bin), icon = R.drawable.plenty_ic_bin, value = {
                         if (openBin != null) null else family.plenty.bin.PlentyBin.all(context).size.takeIf { it > 0 }?.toString()
                     }) { a -> (openBin ?: { x -> family.plenty.bin.PlentyBin.open(x) })(a) } else null,
