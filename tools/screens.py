@@ -68,6 +68,22 @@ def shot(name):
 
 
 def dump():
+    root = _dump()
+    # the emulator's own launcher sometimes stops answering: say Wait and carry on
+    for _ in range(3):
+        texts = [n.get("text") or "" for n in nodes(root)]
+        if not any("isn't responding" in t or "isn’t responding" in t for t in texts):
+            break
+        w = next((n for n in nodes(root) if (n.get("text") or "") == "Wait"), None)
+        if w is None:
+            break
+        tap(w)
+        time.sleep(1.5)
+        root = _dump()
+    return root
+
+
+def _dump():
     for _ in range(3):
         out = shell("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml", timeout=40)
         if "<hierarchy" in out:
