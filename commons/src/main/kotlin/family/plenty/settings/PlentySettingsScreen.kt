@@ -49,6 +49,7 @@ class PlentySettingsScreen(
     lateinit var binding: PlentyActivitySettingsBinding
         private set
     private lateinit var page: SettingsPage
+    private var pageId = MAIN
 
     fun onCreate() {
         binding = PlentyActivitySettingsBinding.inflate(activity.layoutInflater)
@@ -58,8 +59,8 @@ class PlentySettingsScreen(
     }
 
     fun onResume() {
-        val id = activity.intent.getStringExtra(EXTRA_PAGE) ?: MAIN
-        page = pages(id) ?: pages(MAIN) ?: return
+        pageId = activity.intent.getStringExtra(EXTRA_PAGE) ?: MAIN
+        page = pages(pageId) ?: pages(MAIN) ?: return
         binding.plentySettingsToolbar.title = page.title
         activity.setupTopAppBar(binding.plentySettingsAppbar, NavigationIcon.Arrow)
         draw()
@@ -67,6 +68,8 @@ class PlentySettingsScreen(
 
     /** Redraws the page (after a setting changed something else on it). */
     fun draw() {
+        // build the page again: what it shows may have changed (a link added, an account joined...)
+        pages(pageId)?.let { page = it }
         val holder = binding.plentySettingsHolder
         holder.removeAllViews()
         binding.root.setBackgroundColor(activity.getProperBackgroundColor())
