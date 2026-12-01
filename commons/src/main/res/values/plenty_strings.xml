@@ -192,4 +192,74 @@ Android only shows Allow restricted settings after it has said no once, which is
     <string name="plenty_welcome_join_body">If your household runs Plenty Connect, scan the QR code on its web page and this phone will sync and back up through it, encrypted. Everything works without it too.</string>
     <string name="plenty_welcome_join_yes">Scan the QR code</string>
     <string name="plenty_welcome_join_no">Not now</string>
+    <!-- Settings main page, the same in every app -->
+    <string name="plenty_section_look">Look and feel</string>
+    <string name="plenty_section_data">Sync and your data</string>
+    <string name="plenty_section_privacy">Privacy and security</string>
+    <string name="plenty_section_help">Help</string>
+    <string name="plenty_help">Help</string>
+    <string name="plenty_send_feedback">Send feedback</string>
+    <string name="plenty_about">About</string>
+
+    <!-- Language and region -->
+    <string name="plenty_language">Language and region</string>
+    <string name="plenty_language_desc">The app\'s language, how dates and times are written, the first day of the week and units.</string>
+    <string name="plenty_language_label">Language</string>
+    <string name="plenty_app_language">Language</string>
+    <string name="plenty_app_language_info">Plenty Apps are in English for now.</string>
+    <string name="plenty_region_label">Region</string>
+    <string name="plenty_device_default_value">Device default (%1$s)</string>
+    <string name="plenty_time_format">Time format</string>
+    <string name="plenty_12_hour_short">12-hour</string>
+    <string name="plenty_24_hour_short">24-hour</string>
+    <string name="plenty_first_day">First day of the week</string>
+    <string name="plenty_first_day_info">Which day weeks start on in calendars and date pickers.</string>
+    <string name="plenty_units">Units</string>
+    <string name="plenty_units_info">Kilometres and degrees Celsius, or miles and degrees Fahrenheit.</string>
+    <string name="plenty_metric">Metric</string>
+    <string name="plenty_imperial">Imperial</string>
+
+    <!-- Home Assistant colour -->
+    <string name="plenty_ha_colour">Home Assistant colour</string>
+    <string name="plenty_ha_colour_info">The colour of things that sync with Home Assistant, so you can tell them apart at a glance.</string>
+
+    <!-- Recycle bin -->
+    <string name="plenty_bin">Recycle bin</string>
+    <string name="plenty_bin_told_title">It\'s in the recycle bin</string>
+    <string name="plenty_bin_told">Things you delete stay in the recycle bin for %1$d days, so you can bring them back. After that they\'re gone for good. You can empty the bin any time.</string>
+    <string name="plenty_bin_open">Open the bin</string>
+    <string name="plenty_bin_empty">Empty bin</string>
+    <string name="plenty_bin_explain">Deleted things are kept here for %1$d days, then deleted for good. Tap one to bring it back.</string>
+    <string name="plenty_bin_nothing">The recycle bin is empty.</string>
+    <string name="plenty_bin_days_left">%1$d days left</string>
+    <string name="plenty_bin_choose">What do you want to do with this?</string>
+    <string name="plenty_bin_restore">Bring it back</string>
+    <string name="plenty_bin_restore_failed">That couldn\'t be brought back.</string>
+    <string name="plenty_bin_delete_forever">Delete for good</string>
+    <string name="plenty_bin_empty_sure">Delete everything in the recycle bin for good? This can\'t be undone.</string>
+
+    <!-- Default app steps -->
+    <string name="plenty_steps_title">Make %1$s your %2$s</string>
+    <string name="plenty_steps_intro">Android didn\'t let this happen straight away. It takes a minute:</string>
+    <string name="plenty_steps_r1">Tap Open App info below.</string>
+    <string name="plenty_steps_r2">Tap the three dots at the top right, then Allow restricted settings. Confirm with your screen lock.</string>
+    <string name="plenty_steps_r3">Come back here and tap the button again.</string>
+    <string name="plenty_steps_r_note">If you don\'t see Allow restricted settings, go to Default apps first and try to pick this app. Android says no once, then shows the option.</string>
+    <string name="plenty_steps_d1">Tap Open Default apps below.</string>
+    <string name="plenty_steps_d2">Tap %1$s.</string>
+    <string name="plenty_steps_d3">Pick %1$s.</string>
+    <string name="plenty_steps_phone_role">Phone app</string>
+    <string name="plenty_steps_sms_role">SMS app</string>
+    <string name="plenty_open_by_default_title">Open %1$s by default</string>
+    <string name="plenty_open_by_default_intro">Android has no default %1$s setting, so other apps ask each time. To make %2$s the one that opens:</string>
+    <string name="plenty_open_by_default_1">Open something from another app, like a %1$s link or file.</string>
+    <string name="plenty_open_by_default_2">When Android asks which app to use, pick %1$s.</string>
+    <string name="plenty_open_by_default_3">Tap Always.</string>
+    <string name="plenty_open_by_default_note">If another app already opens these, go to that app\'s App info, Open by default, and tap Clear defaults. Android asks again next time.</string>
+    <string name="plenty_calendar_kind">calendar</string>
+    <string name="plenty_contacts_kind">contacts</string>
+    <string name="plenty_calendar_thing">calendar invite (.ics)</string>
+    <string name="plenty_contacts_thing">contact card (.vcf)</string>
+    <string name="plenty_set_default">Set as default</string>
+    <string name="plenty_set_default_info">Make this the app that opens when you tap a %1$s.</string>
 </resources>

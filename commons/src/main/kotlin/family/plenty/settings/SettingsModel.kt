@@ -62,6 +62,8 @@ sealed class SettingsRow {
         val value: () -> String? = { null },
         val danger: Boolean = false,
         override val visible: () -> Boolean = { true },
+        /** An icon on an accent tile, like a page row (Help, Send feedback, Recycle bin). */
+        val icon: Int? = null,
         val onClick: (Activity) -> Unit,
     ) : SettingsRow()
 

@@ -158,7 +158,7 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
     }
 
     private fun button(holder: LinearLayout, label: String, main: Boolean, onClick: () -> Unit) {
-        val accent = getProperPrimaryColor()
+        val accent = if (main) PlentyTheme.buttonColor(this) else getProperPrimaryColor()
         holder.addView(TextView(this).apply {
             text = label
             gravity = Gravity.CENTER
@@ -207,22 +207,23 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
 
     private fun backup(page: LinearLayout, buttons: LinearLayout) {
         heading(page, null, getString(R.string.plenty_welcome_backup_title), getString(R.string.plenty_welcome_backup_body, appName))
+        // Start fresh is the usual answer, so it's the main button; bringing in a backup is the other choice.
+        button(buttons, getString(R.string.plenty_welcome_backup_no), true) { next() }
         if (PlentyData.app != null) {
-            button(buttons, getString(R.string.plenty_welcome_backup_yes), true) {
+            button(buttons, getString(R.string.plenty_welcome_backup_yes), false) {
                 step++
                 startActivity(Intent(this, PlentyTransferActivity::class.java))
             }
         }
-        button(buttons, getString(R.string.plenty_welcome_backup_no), PlentyData.app == null) { next() }
     }
 
     private fun join(page: LinearLayout, buttons: LinearLayout) {
         heading(page, null, getString(R.string.plenty_welcome_join_title), getString(R.string.plenty_welcome_join_body))
-        button(buttons, getString(R.string.plenty_welcome_join_yes), true) {
+        button(buttons, getString(R.string.plenty_welcome_join_no), true) { finishWelcome() }
+        button(buttons, getString(R.string.plenty_welcome_join_yes), false) {
             PlentyWelcome.setDone(this)
             PlentyScanActivity.start(this, PlentyScanActivity.JOIN)
             finish()
         }
-        button(buttons, getString(R.string.plenty_welcome_join_no), false) { finishWelcome() }
     }
 }

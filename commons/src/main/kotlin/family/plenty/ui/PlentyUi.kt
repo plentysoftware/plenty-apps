@@ -207,6 +207,7 @@ class PlentyTopBar(context: Context) : LinearLayout(context) {
         title.setTextColor(on)
         subtitle.setTextColor(on)
         for (i in 0 until actions.childCount) (actions.getChildAt(i) as? ImageButton)?.imageTintList = ColorStateList.valueOf(on)
+        backButton?.imageTintList = ColorStateList.valueOf(on)
         searchBox?.background = PlentyUi.rounded(context, PlentyTheme.mix(bar, if (PlentyTheme.luminance(bar) > 0.4) Color.BLACK else Color.WHITE, 0.14f), 24)
         searchField?.setTextColor(on)
         searchField?.setHintTextColor((on and 0x00FFFFFF) or 0xB3000000.toInt())
@@ -228,6 +229,15 @@ class PlentyTopBar(context: Context) : LinearLayout(context) {
         PlentyUi.iconButton(context, icon, description, on, onClick).also { actions.addView(it) }
 
     fun clearActions() = actions.removeAllViews()
+
+    private var backButton: ImageButton? = null
+
+    /** A back arrow before the title, for screens a step in (the recycle bin, a list). */
+    fun showBack(onClick: () -> Unit) {
+        if (backButton != null) return
+        backButton = PlentyUi.iconButton(context, org.fossify.commons.R.drawable.ic_arrow_left_vector, context.getString(org.fossify.commons.R.string.back), on) { onClick() }
+            .also { titleRow.addView(it, 0) }
+    }
 
     /** The rounded search field inside the bar. [onText] gets every change; empty means search is cleared. */
     fun enableSearch(hint: String, onText: (String) -> Unit): EditText {

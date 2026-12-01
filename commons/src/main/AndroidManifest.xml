@@ -61,6 +61,9 @@
                 android:resource="@xml/plenty_file_paths" />
         </provider>
         <activity
+            android:name="family.plenty.bin.PlentyBinActivity"
+            android:exported="false" />
+        <activity
             android:name="family.plenty.welcome.PlentyWelcomeActivity"
             android:exported="false" />
         <activity

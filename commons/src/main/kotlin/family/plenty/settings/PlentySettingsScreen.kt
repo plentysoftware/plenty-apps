@@ -306,8 +306,13 @@ class PlentySettingsScreen(
             isFocusable = true
         }
 
-        if (row is SettingsRow.Page) {
-            line.addView(tile(row.icon, 36).apply {
+        val rowIcon = when (row) {
+            is SettingsRow.Page -> row.icon
+            is SettingsRow.Action -> row.icon
+            else -> null
+        }
+        if (rowIcon != null) {
+            line.addView(tile(rowIcon, 36).apply {
                 (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(14)
             })
         }

@@ -9,9 +9,11 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import family.plenty.theme.PlentyIcons
+import family.plenty.theme.PlentyRegion
 import family.plenty.theme.PlentyTheme
 import family.plenty.ui.PlentyUi
 import org.fossify.commons.R
+import org.fossify.commons.extensions.appLockManager
 import org.fossify.commons.extensions.baseConfig
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
@@ -37,9 +39,14 @@ object SharedPages {
     const val MAKE_IT_YOURS = "make_it_yours"
     const val ACCESSIBILITY = "accessibility"
     const val PRIVACY = "privacy"
+    const val LANGUAGE = "language"
+
+    /** Set by apps that sync with Home Assistant: Make it yours then offers the Home Assistant colour. */
+    var usesHomeAssistant = false
     const val ADVANCED = "advanced"
 
     private fun s(c: Context, id: Int) = c.getString(id)
+    private fun s(c: Context, id: Int, vararg args: Any) = c.getString(id, *args)
 
     fun makeItYours(context: Context) = SettingsPage(
         id = MAKE_IT_YOURS,
@@ -90,6 +97,14 @@ object SharedPages {
             ),
             SettingsSection(
                 s(context, R.string.plenty_colours_label), listOf(
+                    SettingsRow.Colour(
+                        title = s(context, R.string.plenty_ha_colour),
+                        info = s(context, R.string.plenty_ha_colour_info),
+                        palette = listOf(PlentyTheme.HA_BLUE, 0xFF03A9F4.toInt(), 0xFF1E88E5.toInt(), 0xFF00897B.toInt(), 0xFF7E57C2.toInt(), 0xFFF4511E.toInt()),
+                        get = { PlentyTheme.haColour(context) },
+                        set = { PlentyTheme.setHaColour(context, it) },
+                        visible = { usesHomeAssistant },
+                    ),
                     SettingsRow.Toggle(
                         title = s(context, R.string.plenty_family_colours),
                         info = s(context, R.string.plenty_family_colours_info),
@@ -180,28 +195,6 @@ object SharedPages {
                         options = { listOf(PlentyTheme.LABELS_ALWAYS to s(context, R.string.plenty_tab_labels_always), PlentyTheme.LABELS_SELECTED to s(context, R.string.plenty_tab_labels_selected)) },
                         get = { PlentyTheme.tabLabels(context) },
                         set = { PlentyTheme.setTabLabels(context, it) },
-                    ),
-                )
-            ),
-            SettingsSection(
-                s(context, R.string.plenty_dates_label), listOf(
-                    SettingsRow.Choice(
-                        title = s(context, R.string.plenty_date_format),
-                        info = s(context, R.string.plenty_date_format_info),
-                        options = {
-                            val today = java.util.Date()
-                            listOf(DATE_FORMAT_FIVE, DATE_FORMAT_TWO, DATE_FORMAT_THREE, DATE_FORMAT_FOUR, DATE_FORMAT_ONE, DATE_FORMAT_EIGHT, DATE_FORMAT_SIX).map {
-                                it to java.text.SimpleDateFormat(it, java.util.Locale.getDefault()).format(today)
-                            }
-                        },
-                        get = { context.baseConfig.dateFormat },
-                        set = { context.baseConfig.dateFormat = it },
-                    ),
-                    SettingsRow.Toggle(
-                        title = s(context, R.string.plenty_24_hour),
-                        info = s(context, R.string.plenty_24_hour_info),
-                        get = { context.baseConfig.use24HourFormat },
-                        set = { context.baseConfig.use24HourFormat = it },
                     ),
                 )
             ),
@@ -324,6 +317,164 @@ object SharedPages {
             // not Actions that open a dialog (reset, import, app lock): recreating would close the dialog at once
         ).map { context.getString(it) }
 
+    // ------------------------------------------------------------------ Language and region
+
+    fun language(context: Context) = SettingsPage(
+        id = LANGUAGE,
+        title = s(context, R.string.plenty_language),
+        icon = R.drawable.plenty_ic_language,
+        description = s(context, R.string.plenty_language_desc),
+        sections = listOf(
+            SettingsSection(
+                s(context, R.string.plenty_language_label), listOf(
+                    SettingsRow.Choice(
+                        title = s(context, R.string.plenty_app_language),
+                        info = s(context, R.string.plenty_app_language_info),
+                        options = { listOf("en" to "English") },
+                        get = { "en" },
+                        set = { },
+                    ),
+                )
+            ),
+            SettingsSection(
+                s(context, R.string.plenty_region_label), listOf(
+                    SettingsRow.Choice(
+                        title = s(context, R.string.plenty_date_format),
+                        info = s(context, R.string.plenty_date_format_info),
+                        options = {
+                            val today = java.util.Date()
+                            fun show(f: String) = java.text.SimpleDateFormat(f, java.util.Locale.getDefault()).format(today)
+                            listOf(PlentyRegion.DEVICE to s(context, R.string.plenty_device_default_value, show(PlentyRegion.deviceDateFormat(context)))) +
+                                listOf(DATE_FORMAT_TWO, DATE_FORMAT_ONE, DATE_FORMAT_THREE, DATE_FORMAT_FOUR, DATE_FORMAT_FIVE, DATE_FORMAT_EIGHT, DATE_FORMAT_SIX).map { it to show(it) }
+                        },
+                        get = { PlentyRegion.dateChoice(context) },
+                        set = { PlentyRegion.setDateChoice(context, it) },
+                    ),
+                    SettingsRow.Choice(
+                        title = s(context, R.string.plenty_time_format),
+                        info = s(context, R.string.plenty_24_hour_info),
+                        options = {
+                            listOf(
+                                PlentyRegion.DEVICE to s(context, R.string.plenty_device_default_value,
+                                    s(context, if (android.text.format.DateFormat.is24HourFormat(context)) R.string.plenty_24_hour_short else R.string.plenty_12_hour_short)),
+                                PlentyRegion.H12 to s(context, R.string.plenty_12_hour_short),
+                                PlentyRegion.H24 to s(context, R.string.plenty_24_hour_short),
+                            )
+                        },
+                        get = { PlentyRegion.hoursChoice(context) },
+                        set = { PlentyRegion.setHoursChoice(context, it) },
+                    ),
+                    SettingsRow.Choice(
+                        title = s(context, R.string.plenty_first_day),
+                        info = s(context, R.string.plenty_first_day_info),
+                        options = {
+                            val names = java.text.DateFormatSymbols.getInstance().weekdays
+                            val device = java.util.Calendar.getInstance(java.util.Locale.getDefault()).firstDayOfWeek
+                            listOf(PlentyRegion.DEVICE to s(context, R.string.plenty_device_default_value, names[device])) +
+                                listOf(java.util.Calendar.MONDAY, java.util.Calendar.SUNDAY, java.util.Calendar.SATURDAY).map { it.toString() to names[it] }
+                        },
+                        get = { PlentyRegion.weekChoice(context) },
+                        set = { PlentyRegion.setWeekChoice(context, it) },
+                    ),
+                    SettingsRow.Choice(
+                        title = s(context, R.string.plenty_units),
+                        info = s(context, R.string.plenty_units_info),
+                        options = {
+                            val device = java.util.Locale.getDefault().country !in setOf("US", "LR", "MM")
+                            listOf(
+                                PlentyRegion.DEVICE to s(context, R.string.plenty_device_default_value, s(context, if (device) R.string.plenty_metric else R.string.plenty_imperial)),
+                                PlentyRegion.METRIC to s(context, R.string.plenty_metric),
+                                PlentyRegion.IMPERIAL to s(context, R.string.plenty_imperial),
+                            )
+                        },
+                        get = { PlentyRegion.unitsChoice(context) },
+                        set = { PlentyRegion.setUnitsChoice(context, it) },
+                    ),
+                )
+            ),
+        ),
+    )
+
+    // ------------------------------------------------------------------ The main page, the same in every app
+
+    /**
+     * Every app's main settings page has the same shape, in the same order, with the same names:
+     * the app's own sections first, then Look and feel, Sync and your data, Privacy and security, and Help.
+     * [syncRows] are the app's own rows for Sync and your data (accounts, backups), after Plenty Connect.
+     */
+    fun main(
+        context: Context,
+        icon: Int,
+        description: String,
+        appSections: List<SettingsSection>,
+        syncRows: List<SettingsRow> = emptyList(),
+        connect: Boolean = true,
+        bin: Boolean = true,
+        helpUrl: String,
+        aboutPage: String,
+        extraHelp: List<SettingsRow> = emptyList(),
+    ) = SettingsPage(
+        id = PlentySettingsScreen.MAIN,
+        title = s(context, org.fossify.commons.R.string.settings),
+        icon = icon,
+        description = description,
+        sections = appSections + listOf(
+            SettingsSection(
+                s(context, R.string.plenty_section_look), listOf(
+                    SettingsRow.Page(s(context, R.string.plenty_make_it_yours), R.drawable.plenty_ic_palette, MAKE_IT_YOURS),
+                    SettingsRow.Page(s(context, R.string.plenty_accessibility), R.drawable.plenty_ic_accessibility, ACCESSIBILITY),
+                    SettingsRow.Page(s(context, R.string.plenty_language), R.drawable.plenty_ic_language, LANGUAGE),
+                )
+            ),
+            SettingsSection(
+                s(context, R.string.plenty_section_data),
+                listOfNotNull(
+                    if (connect) SettingsRow.Page(s(context, R.string.plenty_connect), R.drawable.plenty_ic_sync, ConnectPage.ID) else null,
+                ) + syncRows + listOfNotNull(
+                    SettingsRow.Action(s(context, R.string.plenty_move_data), s(context, R.string.plenty_move_row_info), icon = R.drawable.plenty_ic_data) {
+                        it.startActivity(android.content.Intent(it, family.plenty.share.PlentyTransferActivity::class.java))
+                    },
+                    if (bin) SettingsRow.Action(s(context, R.string.plenty_bin), icon = R.drawable.plenty_ic_bin, value = {
+                        family.plenty.bin.PlentyBin.all(context).size.takeIf { it > 0 }?.toString()
+                    }) { a -> family.plenty.bin.PlentyBin.open(a) } else null,
+                )
+            ),
+            SettingsSection(
+                s(context, R.string.plenty_section_privacy), listOf(
+                    SettingsRow.Page(s(context, R.string.plenty_privacy), R.drawable.plenty_ic_lock, PRIVACY),
+                    SettingsRow.Page(s(context, R.string.plenty_advanced), R.drawable.plenty_ic_key, ADVANCED),
+                )
+            ),
+            SettingsSection(
+                s(context, R.string.plenty_section_help), extraHelp + listOf(
+                    SettingsRow.Action(s(context, R.string.plenty_help), icon = R.drawable.plenty_ic_help) { a -> openLink(a, helpUrl) },
+                    SettingsRow.Action(s(context, R.string.plenty_send_feedback), icon = R.drawable.plenty_ic_feedback) { a -> openLink(a, issuesUrl) },
+                    SettingsRow.Page(s(context, R.string.plenty_about), R.drawable.plenty_ic_about, aboutPage),
+                )
+            ),
+        ),
+    )
+
+    /** Where Send feedback goes: the app's GitHub issues (set by the app). */
+    var issuesUrl: String = "https://github.com/d-plenty/plenty-fdroid/issues"
+
+    fun openLink(activity: Activity, url: String) {
+        try {
+            activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        } catch (_: Exception) {
+        }
+    }
+
+    /** The pages every app has: call from the app's page lookup before its own. */
+    fun shared(context: Context, id: String, redraw: () -> Unit): SettingsPage? = when (id) {
+        MAKE_IT_YOURS -> makeItYours(context)
+        ACCESSIBILITY -> accessibility(context)
+        LANGUAGE -> language(context)
+        PRIVACY -> privacy(context, redraw)
+        ADVANCED -> advanced(context)
+        else -> null
+    }
+
     // ------------------------------------------------------------------ Privacy and security
 
     /**
@@ -369,6 +520,9 @@ object SharedPages {
                 config.isAppPasswordProtectionOn = !wasOn
                 config.appPasswordHash = if (wasOn) "" else hash
                 config.appProtectionType = type
+                // You just proved it's you: count that as unlocking, or the app would lock itself (and send you
+                // to the lock screen, where Back leaves the app) the moment you come back from the dialog.
+                activity.appLockManager.unlock()
                 if (!wasOn) {
                     val done = if (type == PROTECTION_FINGERPRINT) R.string.fingerprint_setup_successfully else R.string.protection_setup_successfully
                     ConfirmationDialog(activity, "", done, R.string.ok, 0) { }

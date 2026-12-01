@@ -28,7 +28,7 @@ object PlentyDialogs {
         dialog.window?.setBackgroundDrawable(InsetDrawable(PlentyUi.rounded(activity, card, 28, stroke = edge), inset))
         if (dialog !is AlertDialog) return
         val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        positive?.let { filled(activity, it, accent) }
+        positive?.let { filled(activity, it, PlentyTheme.buttonColor(activity)) }
         listOfNotNull(dialog.getButton(AlertDialog.BUTTON_NEGATIVE), dialog.getButton(AlertDialog.BUTTON_NEUTRAL)).forEach {
             it.setTextColor(accent)
             it.backgroundTintList = null
@@ -68,6 +68,53 @@ object PlentyDialogs {
         dialog.show()
         return dialog
     }
+}
+
+/**
+ * Numbered steps in the Plenty look: each step on its own line with an accent number badge, and an optional note
+ * underneath. For anything you have to do outside the app (like Android's default-app settings).
+ */
+fun PlentyDialogs.steps(
+    activity: Activity, title: String, intro: String?, steps: List<String>, note: String?,
+    yes: String, onYes: () -> Unit, no: String? = null, onNo: () -> Unit = {},
+): AlertDialog? {
+    if (activity.isFinishing || activity.isDestroyed) return null
+    val text = activity.getProperTextColor()
+    val card = PlentyUi.cardColor(activity)
+    val accent = PlentyTheme.readableAccent(activity.getProperPrimaryColor(), card, PlentyTheme.highContrast(activity))
+    val dp = { v: Int -> PlentyUi.dp(activity, v) }
+    val list = android.widget.LinearLayout(activity).apply {
+        orientation = android.widget.LinearLayout.VERTICAL
+        setPadding(dp(24), dp(8), dp(24), dp(4))
+    }
+    fun words(t: String, size: Float, colour: Int) = android.widget.TextView(activity).apply {
+        this.text = t
+        textSize = size
+        setTextColor(colour)
+    }
+    if (!intro.isNullOrEmpty()) list.addView(words(intro, 15f, text).apply { setPadding(0, 0, 0, dp(12)) })
+    steps.forEachIndexed { i, step ->
+        val row = android.widget.LinearLayout(activity).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        row.addView(words("${i + 1}", 14f, PlentyTheme.onColor(accent)).apply {
+            gravity = android.view.Gravity.CENTER
+            setTypeface(typeface, Typeface.BOLD)
+            background = PlentyUi.rounded(activity, accent, 14)
+            layoutParams = android.widget.LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(14) }
+        })
+        row.addView(words(step, 15f, text).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        list.addView(row)
+    }
+    if (!note.isNullOrEmpty()) list.addView(words(note, 13f, text).apply { alpha = 0.75f; setPadding(0, dp(12), 0, 0) })
+    val scroll = android.widget.ScrollView(activity).apply { addView(list) }
+    val builder = AlertDialog.Builder(activity).setTitle(title).setView(scroll).setPositiveButton(yes) { _, _ -> onYes() }
+    if (no != null) builder.setNegativeButton(no) { _, _ -> onNo() }
+    return builder.showPlenty(activity)
 }
 
 /** Shows a dialog built with AlertDialog.Builder in the Plenty look. */

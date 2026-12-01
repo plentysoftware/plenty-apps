@@ -209,6 +209,7 @@ object PlentyTheme {
      * Fossify's code reads them. Returns true if anything changed (the screen should be redrawn).
      */
     fun apply(context: Context): Boolean {
+        PlentyRegion.apply(context)
         val config = context.baseConfig
         val dark = isDark(context)
         val contrast = highContrast(context)
@@ -223,10 +224,13 @@ object PlentyTheme {
             dark -> if (contrast) Color.WHITE else DARK_TEXT
             else -> if (contrast) Color.BLACK else LIGHT_TEXT
         }
+        // Text and lines in the accent colour are darkened or lightened until they read on the page; buttons
+        // (filled with the accent, their icon in black or white) use the accent exactly as chosen.
         val accent = readableAccent(accentColor(context), page, contrast)
+        val button = accentColor(context) or 0xFF000000.toInt()
 
         val changed = config.backgroundColor != page || config.textColor != text ||
-            config.primaryColor != accent || config.accentColor != accent ||
+            config.primaryColor != accent || config.accentColor != button ||
             config.isSystemThemeEnabled || config.isGlobalThemeEnabled
         if (changed) {
             config.isSystemThemeEnabled = false
@@ -234,10 +238,18 @@ object PlentyTheme {
             config.backgroundColor = page
             config.textColor = text
             config.primaryColor = accent
-            config.accentColor = accent
+            config.accentColor = button
         }
         return changed
     }
+
+    /** Things synced with Home Assistant are shown in this colour (Home Assistant blue unless you pick another). */
+    const val HA_BLUE = 0xFF18BCF2.toInt()
+    fun haColour(context: Context) = prefs(context).getInt("plenty_ha_colour", HA_BLUE)
+    fun setHaColour(context: Context, colour: Int) = prefs(context).edit().putInt("plenty_ha_colour", colour).apply()
+
+    /** The colour for filled buttons (the + button and the like): the accent exactly as chosen. */
+    fun buttonColor(context: Context) = accentColor(context) or 0xFF000000.toInt()
 
     /** White or black, whichever reads better on [color]. */
     fun onColor(color: Int) = if (contrastRatio(Color.WHITE, color) >= contrastRatio(Color.BLACK, color)) Color.WHITE else Color.BLACK
