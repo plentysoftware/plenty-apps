@@ -1,6 +1,7 @@
 package org.fossify.commons.helpers
 
 import android.content.Context
+import family.plenty.PlentyApps
 import android.database.Cursor
 import android.net.Uri
 import com.google.gson.Gson
@@ -14,8 +15,7 @@ import org.fossify.commons.models.contacts.Contact
 // used for sharing privately stored contacts in Simple Contacts with Simple Dialer, Simple SMS Messenger and Simple Calendar Pro
 class MyContactsContentProvider {
     companion object {
-        private const val AUTHORITY = "org.fossify.commons.contactsprovider"
-        val CONTACTS_CONTENT_URI = Uri.parse("content://$AUTHORITY/contacts")
+        // Plenty: each app has its own authority ("<app id>.contactsprovider"), see PlentyApps.privateContactsUri
 
         const val FAVORITES_ONLY = "favorites_only"
         const val COL_RAW_ID = "raw_id"
@@ -28,8 +28,7 @@ class MyContactsContentProvider {
 
         fun getSimpleContacts(context: Context, cursor: Cursor?): ArrayList<SimpleContact> {
             val contacts = ArrayList<SimpleContact>()
-            val packageName = context.packageName.removeSuffix(".debug")
-            if (packageName != "org.fossify.phone" && packageName != "org.fossify.messages" && packageName != "org.fossify.calendar") {
+            if (!PlentyApps.readsPrivateContacts(context.packageName)) {
                 return contacts
             }
 
@@ -64,8 +63,7 @@ class MyContactsContentProvider {
 
         fun getContacts(context: Context, cursor: Cursor?): ArrayList<Contact> {
             val contacts = ArrayList<Contact>()
-            val packageName = context.packageName.removeSuffix(".debug")
-            if (packageName != "org.fossify.phone" && packageName != "org.fossify.messages" && packageName != "org.fossify.calendar") {
+            if (!PlentyApps.readsPrivateContacts(context.packageName)) {
                 return contacts
             }
 

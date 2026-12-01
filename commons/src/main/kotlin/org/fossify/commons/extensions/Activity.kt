@@ -638,9 +638,10 @@ fun BaseSimpleActivity.launchCallIntent(recipient: String, handle: PhoneAccountH
             }
 
             if (isDefaultDialer()) {
-                val packageName = if (baseConfig.appId.contains(".debug", true)) "org.fossify.phone.debug" else "org.fossify.phone"
-                val className = "org.fossify.phone.activities.DialerActivity"
-                setClassName(packageName, className)
+                // Plenty: the in-call screen is in this app (Plenty Talk / Plenty Phone), not a separate one
+                if (family.plenty.PlentyApps.hasCallScreen(packageName)) {
+                    setClassName(packageName, "org.fossify.phone.activities.DialerActivity")
+                }
             }
 
             launchActivityIntent(this)

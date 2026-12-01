@@ -1,0 +1,42 @@
+package family.plenty
+
+import android.content.Context
+import android.net.Uri
+
+/**
+ * Which Plenty app is which. Fossify's code checks app IDs like "org.fossify.phone" to decide things
+ * (is this the dialer, may it read private contacts); Plenty apps have their own IDs, so those checks
+ * come here instead. Fossify's own IDs are still accepted so the shared code behaves the same for them.
+ */
+object PlentyApps {
+    const val TALK = "family.plenty.talk"
+    const val PHONE = "family.plenty.phone"
+    const val MESSAGES = "family.plenty.messages"
+    const val CONTACTS = "family.plenty.contacts"
+    const val CALENDAR = "family.plenty.calendar"
+
+    fun id(packageName: String) = packageName.removeSuffix(".debug")
+
+    /** Apps that can be the phone's default calling app. */
+    fun isDialer(packageName: String) = id(packageName) in setOf(TALK, PHONE, CONTACTS, "org.fossify.phone", "org.fossify.contacts")
+
+    /** Apps that place and answer calls themselves (have the in-call screen). */
+    fun hasCallScreen(packageName: String) = id(packageName) in setOf(TALK, PHONE, "org.fossify.phone")
+
+    /** Apps that show contacts saved only inside the app ("private contacts"). */
+    fun readsPrivateContacts(packageName: String) =
+        id(packageName) in setOf(TALK, PHONE, MESSAGES, CALENDAR, "org.fossify.phone", "org.fossify.messages", "org.fossify.calendar")
+
+    /**
+     * Where private contacts are read from: this app's own store when it has one (Plenty Talk keeps them
+     * itself), otherwise Plenty Contacts on the same phone.
+     */
+    fun privateContactsUri(context: Context): Uri {
+        val own = "${context.packageName}.contactsprovider"
+        val authority = if (context.packageManager.resolveContentProvider(own, 0) != null) own else {
+            val debug = if (context.packageName.endsWith(".debug")) ".debug" else ""
+            "$CONTACTS$debug.contactsprovider"
+        }
+        return Uri.parse("content://$authority/contacts")
+    }
+}
