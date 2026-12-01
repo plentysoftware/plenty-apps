@@ -61,6 +61,13 @@
                 android:resource="@xml/plenty_file_paths" />
         </provider>
         <activity
+            android:name="family.plenty.welcome.PlentyWelcomeActivity"
+            android:exported="false" />
+        <activity
+            android:name="family.plenty.settings.PlentySettingsFileActivity"
+            android:exported="false"
+            android:theme="@style/PlentyTranslucent" />
+        <activity
             android:name="family.plenty.share.PlentyTransferActivity"
             android:exported="false"
             android:label="@string/plenty_move_data" />

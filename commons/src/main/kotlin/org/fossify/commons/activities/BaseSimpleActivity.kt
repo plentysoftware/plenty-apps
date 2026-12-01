@@ -222,6 +222,12 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Plenty: "Hide from screenshots" (Privacy) keeps screens out of screenshots, recordings and recent apps.
+        if (family.plenty.theme.PlentyTheme.secureScreen(this)) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
         if (useBinaryStorageUnits != baseConfig.useBinaryStorageUnits) {
             recreate()
             return

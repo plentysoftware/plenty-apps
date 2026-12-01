@@ -39,4 +39,7 @@
     <string name="plenty_connect_leave">Leave this server</string>
     <string name="plenty_connect_leave_confirm">This phone will stop syncing with %1$s. What\'s already on the server stays there until it\'s deleted on the server\'s web page.</string>
     <string name="plenty_connect_recommended">Recommended</string>
+    <string name="plenty_connect_join_where">This phone will sync with:\n%s</string>
+    <string name="plenty_connect_join_verified">The QR code carries the server\'s key, so the phone checks it\'s really your server before sending anything, and everything is encrypted.</string>
+    <string name="plenty_connect_join_unverified">This code doesn\'t carry the server\'s key (an older server), so only join if you scanned it from your own server\'s web page.</string>
 </resources>

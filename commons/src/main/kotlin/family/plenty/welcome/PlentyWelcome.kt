@@ -1,0 +1,228 @@
+package family.plenty.welcome
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import family.plenty.share.PlentyData
+import family.plenty.share.PlentyScanActivity
+import family.plenty.share.PlentyTransferActivity
+import family.plenty.theme.PlentyTheme
+import family.plenty.ui.PlentyUi
+import org.fossify.commons.R
+import org.fossify.commons.activities.BaseSimpleActivity
+import org.fossify.commons.extensions.getProperBackgroundColor
+import org.fossify.commons.extensions.getProperPrimaryColor
+import org.fossify.commons.extensions.getProperTextColor
+
+/**
+ * The first time an app opens, Restock style: Welcome, our privacy promise, bring in a backup, and join your
+ * household's Plenty Connect server. Each step can be skipped; nothing is asked twice. Apps call [maybeShow]
+ * from their main screen's onCreate, and can add their own last step with [then].
+ */
+object PlentyWelcome {
+    private const val DONE = "plenty_welcome_done"
+    const val PRIVACY_URL = "https://d-plenty.github.io/plenty-fdroid/privacy/"
+
+    /** Shows the welcome screens if they haven't been seen yet. Returns true if they're showing. */
+    fun maybeShow(activity: Activity): Boolean {
+        if (done(activity)) return false
+        activity.startActivity(Intent(activity, PlentyWelcomeActivity::class.java))
+        return true
+    }
+
+    fun done(context: Context) = context.getSharedPreferences("Prefs", Context.MODE_PRIVATE).getBoolean(DONE, false)
+    fun setDone(context: Context) = context.getSharedPreferences("Prefs", Context.MODE_PRIVATE).edit().putBoolean(DONE, true).apply()
+}
+
+class PlentyWelcomeActivity : BaseSimpleActivity() {
+    override fun getAppIconIDs() = arrayListOf<Int>()
+    override fun getAppLauncherName() = ""
+    override fun getRepositoryName() = null
+
+    private var step = 0
+    private lateinit var root: LinearLayout
+    private val appName get() = applicationInfo.loadLabel(packageManager).toString()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        step = savedInstanceState?.getInt("step") ?: 0
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(0, bars.top, 0, bars.bottom)
+            insets
+        }
+        setContentView(root)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        draw()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("step", step)
+    }
+
+    @Deprecated("Back")
+    override fun onBackPressed() {
+        if (step > 0) {
+            step--
+            draw()
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
+
+    private fun dp(v: Int) = PlentyUi.dp(this, v)
+
+    private fun draw() {
+        root.removeAllViews()
+        root.setBackgroundColor(getProperBackgroundColor())
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(28), dp(36), dp(28), dp(16))
+        }
+        scroll.addView(page)
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), dp(20))
+        }
+        root.addView(buttons)
+        when (step) {
+            0 -> welcome(page, buttons)
+            1 -> privacy(page, buttons)
+            2 -> backup(page, buttons)
+            else -> join(page, buttons)
+        }
+        root.addView(dots(), 0)
+    }
+
+    private fun dots() = LinearLayout(this).apply {
+        gravity = Gravity.CENTER
+        setPadding(0, dp(16), 0, 0)
+        contentDescription = getString(R.string.plenty_welcome_step, step + 1, 4)
+        repeat(4) { i ->
+            addView(View(this@PlentyWelcomeActivity).apply {
+                background = PlentyUi.rounded(this@PlentyWelcomeActivity,
+                    if (i == step) getProperPrimaryColor() else PlentyTheme.mix(getProperTextColor(), getProperBackgroundColor(), 0.8f), 4)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(if (i == step) 22 else 8), dp(8)).apply { setMargins(dp(3), 0, dp(3), 0) })
+        }
+    }
+
+    private fun heading(page: LinearLayout, iconRes: Int?, title: String, body: String) {
+        if (iconRes != null) {
+            page.addView(ImageView(this).apply {
+                setImageResource(iconRes)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(112), dp(112)).apply { bottomMargin = dp(20) })
+        }
+        page.addView(PlentyUi.text(this, title, 1.7f, bold = true).apply {
+            gravity = Gravity.CENTER
+            ViewCompat.setAccessibilityHeading(this, true)
+        })
+        page.addView(PlentyUi.text(this, body, 1.05f).apply {
+            gravity = Gravity.CENTER
+            alpha = 0.85f
+            setPadding(0, dp(12), 0, dp(12))
+        })
+    }
+
+    private fun point(page: LinearLayout, title: String, body: String) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            PlentyUi.card(this, 18)
+        }
+        card.addView(PlentyUi.text(this, title, 1f, bold = true))
+        card.addView(PlentyUi.text(this, body, 0.92f).apply { alpha = 0.8f; setPadding(0, dp(4), 0, 0) })
+        page.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+    }
+
+    private fun button(holder: LinearLayout, label: String, main: Boolean, onClick: () -> Unit) {
+        val accent = getProperPrimaryColor()
+        holder.addView(TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            setTypeface(typeface, Typeface.BOLD)
+            textSize = 17f
+            minHeight = dp(if (PlentyTheme.bigTouch(this@PlentyWelcomeActivity)) 60 else 52)
+            setTextColor(if (main) PlentyTheme.onColor(accent) else accent)
+            background = if (main) PlentyUi.rounded(this@PlentyWelcomeActivity, accent, 26) else null
+            isClickable = true
+            isFocusable = true
+            contentDescription = label
+            setOnClickListener { onClick() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+    }
+
+    private fun next() {
+        step++
+        if (step > 3) finishWelcome() else draw()
+    }
+
+    private fun finishWelcome() {
+        PlentyWelcome.setDone(this)
+        finish()
+    }
+
+    private fun welcome(page: LinearLayout, buttons: LinearLayout) {
+        heading(page, applicationInfo.icon, getString(R.string.plenty_welcome_title, appName), getString(R.string.plenty_welcome_body))
+        page.addView(PlentyUi.text(this, getString(R.string.plenty_welcome_free), 0.9f, getProperPrimaryColor(), bold = true).apply { gravity = Gravity.CENTER })
+        button(buttons, getString(R.string.plenty_welcome_start), true) { next() }
+    }
+
+    private fun privacy(page: LinearLayout, buttons: LinearLayout) {
+        heading(page, null, getString(R.string.plenty_welcome_privacy_title), getString(R.string.plenty_welcome_privacy_body))
+        point(page, getString(R.string.plenty_welcome_p1_title), getString(R.string.plenty_welcome_p1))
+        point(page, getString(R.string.plenty_welcome_p2_title), getString(R.string.plenty_welcome_p2))
+        point(page, getString(R.string.plenty_welcome_p3_title), getString(R.string.plenty_welcome_p3))
+        point(page, getString(R.string.plenty_welcome_p4_title), getString(R.string.plenty_welcome_p4))
+        button(buttons, getString(R.string.plenty_welcome_agree), true) { next() }
+        button(buttons, getString(R.string.plenty_welcome_read_more), false) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PlentyWelcome.PRIVACY_URL)))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun backup(page: LinearLayout, buttons: LinearLayout) {
+        heading(page, null, getString(R.string.plenty_welcome_backup_title), getString(R.string.plenty_welcome_backup_body, appName))
+        if (PlentyData.app != null) {
+            button(buttons, getString(R.string.plenty_welcome_backup_yes), true) {
+                step++
+                startActivity(Intent(this, PlentyTransferActivity::class.java))
+            }
+        }
+        button(buttons, getString(R.string.plenty_welcome_backup_no), PlentyData.app == null) { next() }
+    }
+
+    private fun join(page: LinearLayout, buttons: LinearLayout) {
+        heading(page, null, getString(R.string.plenty_welcome_join_title), getString(R.string.plenty_welcome_join_body))
+        button(buttons, getString(R.string.plenty_welcome_join_yes), true) {
+            PlentyWelcome.setDone(this)
+            PlentyScanActivity.start(this, PlentyScanActivity.JOIN)
+            finish()
+        }
+        button(buttons, getString(R.string.plenty_welcome_join_no), false) { finishWelcome() }
+    }
+}

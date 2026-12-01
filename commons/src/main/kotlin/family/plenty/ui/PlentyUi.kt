@@ -382,7 +382,7 @@ class PlentyBottomBar(context: Context) : LinearLayout(context) {
                 setPadding(PlentyUi.dp(context, 18), PlentyUi.dp(context, 5), PlentyUi.dp(context, 18), PlentyUi.dp(context, 5))
             }
             val icon = ImageView(context).apply { setImageResource(tab.icon); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
-            pill.addView(icon, FrameLayout.LayoutParams(PlentyUi.dp(context, 24), PlentyUi.dp(context, 24)))
+            pill.addView(icon, FrameLayout.LayoutParams(PlentyUi.dp(context, 24), PlentyUi.dp(context, 24), Gravity.CENTER))
             val badge = PlentyUi.text(context, "", 0.6f, bold = true).apply {
                 visibility = GONE
                 gravity = Gravity.CENTER
@@ -391,9 +391,17 @@ class PlentyBottomBar(context: Context) : LinearLayout(context) {
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             pill.addView(badge, FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, PlentyUi.dp(context, 18), Gravity.TOP or Gravity.END).apply { topMargin = -PlentyUi.dp(context, 2); rightMargin = PlentyUi.dp(context, 4) })
-            val label = PlentyUi.text(context, tab.label, 0.72f).apply { gravity = Gravity.CENTER; setPadding(0, PlentyUi.dp(context, 3), 0, 0); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
-            holder.addView(pill)
-            holder.addView(label)
+            val label = PlentyUi.text(context, tab.label, 0.72f).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, PlentyUi.dp(context, 4), 0, 0)
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            // The pill and label are only as wide as they need to be and centred in the tab (a vertical
+            // LinearLayout would otherwise stretch them, pushing the icon to the left).
+            holder.addView(pill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            holder.addView(label, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
             addView(holder, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             views[tab.id] = holder
             badges[tab.id] = badge

@@ -55,7 +55,7 @@ class PatternTab(context: Context, attrs: AttributeSet) : BaseSecurityTab(contex
         binding.patternLockView.normalStateColor = textColor
         binding.patternLockView.addPatternLockListener(object : PatternLockViewListener {
             override fun onComplete(pattern: MutableList<PatternLockView.Dot>?) {
-                receivedHash(PatternLockUtils.patternToSha1(binding.patternLockView, pattern))
+                receivedHash(family.plenty.PlentyHash.forCompare(PatternLockUtils.patternToSha1(binding.patternLockView, pattern), computedHash))
             }
 
             override fun onCleared() {}

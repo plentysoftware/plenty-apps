@@ -3,6 +3,10 @@ package family.plenty.settings
 import android.app.Activity
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.Gravity
@@ -50,10 +54,21 @@ class PlentySettingsScreen(
         private set
     private lateinit var page: SettingsPage
     private var pageId = MAIN
+    private var query = ""
+    private lateinit var top: LinearLayout
+    private lateinit var content: LinearLayout
+    private lateinit var search: EditText
 
     fun onCreate() {
         binding = PlentyActivitySettingsBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
+        // The search bar stays put while the rows under it are redrawn, so typing never loses its place.
+        top = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        search = searchBar()
+        binding.plentySettingsHolder.addView(top)
+        binding.plentySettingsHolder.addView(search)
+        binding.plentySettingsHolder.addView(content)
         activity.setupEdgeToEdge(padBottomSystem = listOf(binding.plentySettingsScroll))
         activity.setupMaterialScrollListener(binding.plentySettingsScroll, binding.plentySettingsAppbar)
     }
@@ -61,7 +76,8 @@ class PlentySettingsScreen(
     fun onResume() {
         pageId = activity.intent.getStringExtra(EXTRA_PAGE) ?: MAIN
         page = pages(pageId) ?: pages(MAIN) ?: return
-        binding.plentySettingsToolbar.title = page.title
+        // The page's name is in the big title (main page) or the header card (other pages), Restock style.
+        binding.plentySettingsToolbar.title = ""
         activity.setupTopAppBar(binding.plentySettingsAppbar, NavigationIcon.Arrow)
         draw()
     }
@@ -70,17 +86,61 @@ class PlentySettingsScreen(
     fun draw() {
         // build the page again: what it shows may have changed (a link added, an account joined...)
         pages(pageId)?.let { page = it }
-        val holder = binding.plentySettingsHolder
-        holder.removeAllViews()
         binding.root.setBackgroundColor(activity.getProperBackgroundColor())
-        holder.addView(headerCard())
+        top.removeAllViews()
+        top.addView(if (pageId == MAIN) bigTitle() else headerCard())
+        styleSearch()
+        content.removeAllViews()
+        if (query.isNotBlank()) {
+            drawResults()
+            return
+        }
         page.sections.forEach { section ->
             val rows = section.rows.filter { it.visible() }
             if (rows.isEmpty()) {
                 return@forEach
             }
-            section.label?.let { holder.addView(label(it)) }
-            holder.addView(card(rows))
+            section.label?.let { content.addView(label(it)) }
+            content.addView(card(rows))
+        }
+    }
+
+    /** Every page reachable from the main one, each once, in the order they're found. */
+    private fun allPages(): List<SettingsPage> {
+        val found = LinkedHashMap<String, SettingsPage>()
+        val queue = ArrayDeque(listOf(MAIN))
+        while (queue.isNotEmpty()) {
+            val id = queue.removeFirst()
+            if (id in found) continue
+            val p = (if (id == pageId) page else pages(id)) ?: continue
+            found[id] = p
+            p.sections.flatMap { it.rows }.filterIsInstance<SettingsRow.Page>().forEach { queue.add(it.pageId) }
+        }
+        return found.values.toList()
+    }
+
+    /** Searching looks through every page, not just this one, and shows matches under their page's name. */
+    private fun drawResults() {
+        val words = query.lowercase().split(" ").filter { it.isNotBlank() }
+        fun matches(vararg texts: String?) = words.all { w -> texts.any { it?.lowercase()?.contains(w) == true } }
+        var any = false
+        allPages().forEach { p ->
+            val rows = p.sections.flatMap { s -> s.rows.filter { r ->
+                r !is SettingsRow.Custom && r !is SettingsRow.Note && r.visible() &&
+                    matches(r.title, r.info, s.label, p.title)
+            } }
+            if (rows.isNotEmpty()) {
+                any = true
+                content.addView(label(p.title))
+                content.addView(card(rows))
+            }
+        }
+        if (!any) {
+            content.addView(text(activity.getString(R.string.plenty_no_settings_found, query), textSize, textColor).apply {
+                alpha = 0.75f
+                gravity = Gravity.CENTER
+                setPadding(dp(16), dp(32), dp(16), dp(32))
+            })
         }
     }
 
@@ -92,43 +152,94 @@ class PlentySettingsScreen(
     private val textSize get() = activity.getTextSize()
     private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
 
-    private fun headerCard(): View {
-        val card = LinearLayout(activity).apply {
+    /** The main page: a big "Settings" title with the cog, Restock style. */
+    private fun bigTitle(): View {
+        val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = family.plenty.ui.PlentyUi.rounded(activity, PlentyTheme.shownBarColor(activity), 22)
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setPadding(dp(4), dp(4), dp(4), dp(14))
+        }
+        row.addView(tile(R.drawable.ic_settings_cog_vector, 44))
+        row.addView(text(page.title, textSize * 2f, textColor, bold = true).apply {
+            ViewCompat.setAccessibilityHeading(this, true)
+            setPadding(dp(14), 0, 0, 0)
+        })
+        return row
+    }
+
+    /** Every other page opens with a centred card: the page's icon, its name and what it's for. */
+    private fun headerCard(): View {
+        val card = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = family.plenty.ui.PlentyUi.rounded(activity, cardColor, 22,
+                stroke = if (PlentyTheme.isSimple(activity) || PlentyTheme.highContrast(activity)) PlentyTheme.mix(textColor, activity.getProperBackgroundColor(), 0.7f) else 0)
+            setPadding(dp(20), dp(22), dp(20), dp(22))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) }
             isFocusable = true
             contentDescription = "${page.title}. ${page.description}"
         }
-        val onBar = PlentyTheme.onColor(PlentyTheme.shownBarColor(activity))
-        val icon = ImageView(activity).apply {
-            setImageResource(page.icon)
-            setBackgroundResource(R.drawable.plenty_round)
-            backgroundTintList = ColorStateList.valueOf(accent)
-            imageTintList = ColorStateList.valueOf(PlentyTheme.onColor(accent))
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
-        }
-        val texts = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) }
-        }
-        texts.addView(text(page.title, textSize * 1.25f, onBar, bold = true).apply {
+        card.addView(tile(page.icon, 60))
+        card.addView(text(page.title, textSize * 1.35f, textColor, bold = true).apply {
             ViewCompat.setAccessibilityHeading(this, true)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(4))
         })
-        texts.addView(text(page.description, textSize * 0.9f, onBar).apply { alpha = 0.85f })
-        card.addView(icon)
-        card.addView(texts)
+        card.addView(text(page.description, textSize * 0.9f, textColor).apply {
+            alpha = 0.8f
+            gravity = Gravity.CENTER
+        })
         return card
     }
 
-    private fun label(value: String) = text(value.uppercase(), textSize * 0.75f, textColor, bold = true).apply {
-        letterSpacing = 0.06f
-        alpha = 0.75f
-        setPadding(dp(8), dp(20), dp(8), dp(8))
+    /** An icon on a rounded tile in the accent colour (page rows and header cards). */
+    private fun tile(icon: Int, size: Int) = ImageView(activity).apply {
+        setImageResource(icon)
+        background = family.plenty.ui.PlentyUi.rounded(activity, accent, size / 4)
+        imageTintList = ColorStateList.valueOf(PlentyTheme.onColor(accent))
+        val pad = size / 5
+        setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+    }
+
+    private fun searchBar() = EditText(activity).apply {
+        hint = activity.getString(R.string.plenty_search_settings)
+        setSingleLine()
+        imeOptions = EditorInfo.IME_ACTION_SEARCH
+        contentDescription = activity.getString(R.string.plenty_search_settings)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val q = s?.toString().orEmpty()
+                if (q != query) {
+                    query = q
+                    draw()
+                }
+            }
+        })
+    }
+
+    private fun styleSearch() = search.apply {
+        background = family.plenty.ui.PlentyUi.rounded(activity, cardColor, 24,
+            stroke = PlentyTheme.mix(textColor, activity.getProperBackgroundColor(), 0.8f))
+        setTextColor(textColor)
+        setHintTextColor(PlentyTheme.mix(textColor, activity.getProperBackgroundColor(), 0.45f))
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
+        minHeight = dp(if (PlentyTheme.bigTouch(activity)) 56 else 48)
+        val icon = activity.getDrawable(R.drawable.ic_search_vector)?.mutate()?.apply {
+            setTint(PlentyTheme.mix(textColor, activity.getProperBackgroundColor(), 0.3f))
+            setBounds(0, 0, dp(20), dp(20))
+        }
+        setCompoundDrawablesRelative(icon, null, null, null)
+        compoundDrawablePadding = dp(10)
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+    }
+
+    private fun label(value: String) = text(value, textSize * 0.9f, accent, bold = true).apply {
+        setPadding(dp(8), dp(22), dp(8), dp(8))
         ViewCompat.setAccessibilityHeading(this, true)
         contentDescription = value
     }
@@ -196,11 +307,8 @@ class PlentySettingsScreen(
         }
 
         if (row is SettingsRow.Page) {
-            line.addView(ImageView(activity).apply {
-                setImageResource(row.icon)
-                imageTintList = ColorStateList.valueOf(accent)
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) }
+            line.addView(tile(row.icon, 36).apply {
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(14)
             })
         }
 
@@ -214,19 +322,23 @@ class PlentySettingsScreen(
             textColor
         }
         texts.addView(text(row.title, textSize, titleColor))
+        line.addView(texts)
+        // Restock style: no descriptions under rows (the ⓘ has those). A row's current value sits on the right.
         val summary = when (row) {
             is SettingsRow.Page -> row.summary()
-            is SettingsRow.Toggle -> row.summary()
             is SettingsRow.Choice<*> -> choiceText(row)
             is SettingsRow.Action -> row.value()
             else -> null
         }
         if (!summary.isNullOrEmpty()) {
-            texts.addView(text(summary, textSize * 0.82f, if (row is SettingsRow.Choice<*>) accent else textColor).apply {
-                if (row !is SettingsRow.Choice<*>) alpha = 0.75f
+            line.addView(text(summary, textSize * 0.85f, if (row is SettingsRow.Choice<*>) accent else textColor).apply {
+                if (row !is SettingsRow.Choice<*>) alpha = 0.7f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                maxWidth = (activity.resources.displayMetrics.widthPixels * 0.4).toInt()
+                setPadding(dp(8), 0, dp(4), 0)
             })
         }
-        line.addView(texts)
 
         row.info?.let { info ->
             line.addView(ImageButton(activity).apply {
@@ -254,10 +366,10 @@ class PlentySettingsScreen(
                     val value = !row.get()
                     row.set(value)
                     switch.isChecked = value
-                    clickable.contentDescription = describe(row.title, summary)
+                    clickable.contentDescription = row.title
                     onChanged(row)
                 }
-                clickable.contentDescription = describe(row.title, summary)
+                clickable.contentDescription = row.title
                 ViewCompat.setAccessibilityDelegate(clickable, object : AccessibilityDelegateCompat() {
                     override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
                         super.onInitializeAccessibilityNodeInfo(host, info)

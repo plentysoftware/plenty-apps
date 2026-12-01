@@ -89,6 +89,10 @@ class ConnectJoinActivity : BaseSimpleActivity() {
             else -> {
                 card.addView(line(getString(R.string.plenty_connect_join_title), 1.25f, true).apply { ViewCompat.setAccessibilityHeading(this, true) })
                 card.addView(line(getString(R.string.plenty_connect_join_text)).apply { alpha = 0.85f })
+                // Say exactly where this phone would send its data, so a link from somewhere else can't hide it.
+                val where = listOfNotNull(link.home, link.away).joinToString("\n") { java.net.URI(it).host ?: it }
+                card.addView(line(getString(R.string.plenty_connect_join_where, where), 0.9f, true))
+                card.addView(line(getString(if (link.keyFingerprint != null) R.string.plenty_connect_join_verified else R.string.plenty_connect_join_unverified), 0.85f).apply { alpha = 0.85f })
                 val name = EditText(this).apply {
                     hint = getString(R.string.plenty_connect_your_name)
                     contentDescription = getString(R.string.plenty_connect_your_name)

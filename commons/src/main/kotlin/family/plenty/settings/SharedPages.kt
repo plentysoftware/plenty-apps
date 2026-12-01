@@ -20,11 +20,24 @@ import org.fossify.commons.helpers.FONT_SIZE_EXTRA_LARGE
 import org.fossify.commons.helpers.FONT_SIZE_LARGE
 import org.fossify.commons.helpers.FONT_SIZE_MEDIUM
 import org.fossify.commons.helpers.FONT_SIZE_SMALL
+import org.fossify.commons.helpers.DATE_FORMAT_EIGHT
+import org.fossify.commons.helpers.DATE_FORMAT_FIVE
+import org.fossify.commons.helpers.DATE_FORMAT_FOUR
+import org.fossify.commons.helpers.DATE_FORMAT_ONE
+import org.fossify.commons.helpers.DATE_FORMAT_SIX
+import org.fossify.commons.helpers.DATE_FORMAT_THREE
+import org.fossify.commons.helpers.DATE_FORMAT_TWO
+import org.fossify.commons.helpers.PROTECTION_FINGERPRINT
+import org.fossify.commons.helpers.SHOW_ALL_TABS
+import org.fossify.commons.dialogs.SecurityDialog
+import org.fossify.commons.dialogs.ConfirmationDialog
 
 /** Settings pages every Plenty app has, worded and laid out the same everywhere (Restock's wording). */
 object SharedPages {
     const val MAKE_IT_YOURS = "make_it_yours"
     const val ACCESSIBILITY = "accessibility"
+    const val PRIVACY = "privacy"
+    const val ADVANCED = "advanced"
 
     private fun s(c: Context, id: Int) = c.getString(id)
 
@@ -77,6 +90,12 @@ object SharedPages {
             ),
             SettingsSection(
                 s(context, R.string.plenty_colours_label), listOf(
+                    SettingsRow.Toggle(
+                        title = s(context, R.string.plenty_family_colours),
+                        info = s(context, R.string.plenty_family_colours_info),
+                        get = { PlentyTheme.familyColours(context) },
+                        set = { PlentyTheme.setFamilyColours(context, it) },
+                    ),
                     SettingsRow.Colour(
                         title = s(context, R.string.plenty_accent_colour),
                         info = s(context, R.string.plenty_accent_colour_info),
@@ -128,11 +147,61 @@ object SharedPages {
             SettingsSection(
                 s(context, R.string.plenty_layout_label), listOf(
                     SettingsRow.Choice(
+                        title = s(context, R.string.plenty_roundness),
+                        info = s(context, R.string.plenty_roundness_info),
+                        options = {
+                            listOf(
+                                PlentyTheme.ROUND_SQUARE to s(context, R.string.plenty_round_square),
+                                PlentyTheme.ROUND_SOFT to s(context, R.string.plenty_round_soft),
+                                PlentyTheme.ROUND_NORMAL to s(context, R.string.plenty_round_normal),
+                                PlentyTheme.ROUND_EXTRA to s(context, R.string.plenty_round_extra),
+                            )
+                        },
+                        get = { PlentyTheme.roundness(context) },
+                        set = { PlentyTheme.setRoundness(context, it) },
+                        visible = { !PlentyTheme.isSimple(context) },
+                    ),
+                    SettingsRow.Choice(
+                        title = s(context, R.string.plenty_density),
+                        info = s(context, R.string.plenty_density_info),
+                        options = {
+                            listOf(
+                                PlentyTheme.DENSITY_COMPACT to s(context, R.string.plenty_density_compact),
+                                PlentyTheme.DENSITY_NORMAL to s(context, R.string.plenty_density_normal),
+                                PlentyTheme.DENSITY_ROOMY to s(context, R.string.plenty_density_roomy),
+                            )
+                        },
+                        get = { PlentyTheme.density(context) },
+                        set = { PlentyTheme.setDensity(context, it) },
+                    ),
+                    SettingsRow.Choice(
                         title = s(context, R.string.plenty_tab_labels),
                         info = s(context, R.string.plenty_tab_labels_info),
                         options = { listOf(PlentyTheme.LABELS_ALWAYS to s(context, R.string.plenty_tab_labels_always), PlentyTheme.LABELS_SELECTED to s(context, R.string.plenty_tab_labels_selected)) },
                         get = { PlentyTheme.tabLabels(context) },
                         set = { PlentyTheme.setTabLabels(context, it) },
+                    ),
+                )
+            ),
+            SettingsSection(
+                s(context, R.string.plenty_dates_label), listOf(
+                    SettingsRow.Choice(
+                        title = s(context, R.string.plenty_date_format),
+                        info = s(context, R.string.plenty_date_format_info),
+                        options = {
+                            val today = java.util.Date()
+                            listOf(DATE_FORMAT_FIVE, DATE_FORMAT_TWO, DATE_FORMAT_THREE, DATE_FORMAT_FOUR, DATE_FORMAT_ONE, DATE_FORMAT_EIGHT, DATE_FORMAT_SIX).map {
+                                it to java.text.SimpleDateFormat(it, java.util.Locale.getDefault()).format(today)
+                            }
+                        },
+                        get = { context.baseConfig.dateFormat },
+                        set = { context.baseConfig.dateFormat = it },
+                    ),
+                    SettingsRow.Toggle(
+                        title = s(context, R.string.plenty_24_hour),
+                        info = s(context, R.string.plenty_24_hour_info),
+                        get = { context.baseConfig.use24HourFormat },
+                        set = { context.baseConfig.use24HourFormat = it },
                     ),
                 )
             ),
@@ -251,5 +320,104 @@ object SharedPages {
             R.string.plenty_bar_colour, R.string.plenty_accent_colour, R.string.plenty_reset_colours,
             R.string.plenty_high_contrast, R.string.plenty_switch_marks, R.string.plenty_text_size,
             R.string.plenty_bold, R.string.plenty_spacing, R.string.plenty_big_touch, R.string.plenty_tab_labels,
+            R.string.plenty_family_colours, R.string.plenty_roundness, R.string.plenty_density,
+            R.string.plenty_hide_screens, R.string.plenty_import_settings, R.string.plenty_reset_settings,
         ).map { context.getString(it) }
+
+    // ------------------------------------------------------------------ Privacy and security
+
+    /**
+     * The rows every app's Privacy and security page starts with: App lock (fingerprint, PIN or pattern), how
+     * soon it locks again, and hiding the app from screenshots and the recent-apps preview.
+     */
+    fun privacyRows(context: Context, redraw: () -> Unit): List<SettingsRow> = listOf(
+        // Turning the lock on or off asks for the fingerprint, PIN or pattern first.
+        SettingsRow.Action(
+            title = s(context, R.string.plenty_app_lock),
+            info = s(context, R.string.plenty_app_lock_info),
+            value = { s(context, if (context.baseConfig.isAppPasswordProtectionOn) R.string.plenty_on else R.string.plenty_off) },
+        ) { activity -> toggleAppLock(activity, redraw) },
+        SettingsRow.Choice(
+            title = s(context, R.string.plenty_lock_after),
+            info = s(context, R.string.plenty_lock_after_info),
+            options = {
+                listOf(
+                    0L to s(context, R.string.plenty_lock_straight_away),
+                    60_000L to s(context, R.string.plenty_lock_1_min),
+                    5 * 60_000L to s(context, R.string.plenty_lock_5_min),
+                    30 * 60_000L to s(context, R.string.plenty_lock_30_min),
+                )
+            },
+            get = { context.baseConfig.unlockTimeoutDurationMs.let { v -> listOf(0L, 60_000L, 300_000L, 1_800_000L).minBy { kotlin.math.abs(it - v) } } },
+            set = { context.baseConfig.unlockTimeoutDurationMs = it },
+            visible = { context.baseConfig.isAppPasswordProtectionOn },
+        ),
+        SettingsRow.Toggle(
+            title = s(context, R.string.plenty_hide_screens),
+            info = s(context, R.string.plenty_hide_screens_info),
+            get = { PlentyTheme.secureScreen(context) },
+            set = { PlentyTheme.setSecureScreen(context, it) },
+        ),
+    )
+
+    fun toggleAppLock(activity: Activity, redraw: () -> Unit) {
+        val config = activity.baseConfig
+        val tab = if (config.isAppPasswordProtectionOn) config.appProtectionType else SHOW_ALL_TABS
+        SecurityDialog(activity = activity, requiredHash = config.appPasswordHash, showTabIndex = tab) { hash, type, success ->
+            if (success) {
+                val wasOn = config.isAppPasswordProtectionOn
+                config.isAppPasswordProtectionOn = !wasOn
+                config.appPasswordHash = if (wasOn) "" else hash
+                config.appProtectionType = type
+                if (!wasOn) {
+                    val done = if (type == PROTECTION_FINGERPRINT) R.string.fingerprint_setup_successfully else R.string.protection_setup_successfully
+                    ConfirmationDialog(activity, "", done, R.string.ok, 0) { }
+                }
+            }
+            redraw()
+        }
+    }
+
+    /** A Privacy and security page with just the shared rows (apps with more add their own sections). */
+    fun privacy(context: Context, redraw: () -> Unit, more: List<SettingsSection> = emptyList()) = SettingsPage(
+        id = PRIVACY,
+        title = s(context, R.string.plenty_privacy),
+        icon = R.drawable.plenty_ic_lock,
+        description = s(context, R.string.plenty_privacy_desc),
+        sections = listOf(SettingsSection(null, privacyRows(context, redraw))) + more + listOf(
+            SettingsSection(s(context, R.string.plenty_privacy_promise_label), listOf(SettingsRow.Note(s(context, R.string.plenty_privacy_promise)))),
+        ),
+    )
+
+    // ------------------------------------------------------------------ Advanced
+
+    /** For people who like to tinker: settings as a file, what's stored, starting over. */
+    fun advanced(context: Context, more: List<SettingsSection> = emptyList()) = SettingsPage(
+        id = ADVANCED,
+        title = s(context, R.string.plenty_advanced),
+        icon = R.drawable.plenty_ic_data,
+        description = s(context, R.string.plenty_advanced_desc),
+        sections = more + listOf(
+            SettingsSection(
+                s(context, R.string.plenty_settings_file_label), listOf(
+                    SettingsRow.Action(title = s(context, R.string.plenty_export_settings), info = s(context, R.string.plenty_export_settings_info)) { a ->
+                        PlentySettingsFile.export(a)
+                    },
+                    SettingsRow.Action(title = s(context, R.string.plenty_import_settings), info = s(context, R.string.plenty_import_settings_info)) { a ->
+                        PlentySettingsFile.import(a)
+                    },
+                )
+            ),
+            SettingsSection(
+                s(context, R.string.plenty_storage_label), listOf(
+                    SettingsRow.Action(title = s(context, R.string.plenty_whats_stored), info = s(context, R.string.plenty_whats_stored_info)) { a ->
+                        PlentySettingsFile.showStored(a)
+                    },
+                    SettingsRow.Action(title = s(context, R.string.plenty_reset_settings), info = s(context, R.string.plenty_reset_settings_info), danger = true) { a ->
+                        PlentySettingsFile.reset(a)
+                    },
+                )
+            ),
+        ),
+    )
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Plenty: the starting top bar and accent colours. An app can set its own (Make it yours changes them). -->
-    <color name="plenty_default_bar">#FF13233F</color>
+    <color name="plenty_default_bar">#FF0F1F3A</color>
     <color name="plenty_default_accent">#FF2FBF71</color>
     <color name="color_primary">@color/md_green_900</color>
     <color name="color_primary_dark">@color/md_green_200_dark</color>
@@ -33,7 +33,7 @@
     <!-- Plenty: true black dark mode by default, navy top bar, green accent -->
     <color name="default_text_color">#FFF2F5F9</color>
     <color name="default_background_color">#FF000000</color>
-    <color name="default_primary_color">#FF13233F</color>
+    <color name="default_primary_color">#FF0F1F3A</color>
     <color name="default_app_icon_color">@color/color_primary</color>
     <color name="default_accent_color">#FF2FBF71</color>
     <color name="default_widget_bg_color">#AA000000</color>

@@ -174,7 +174,14 @@ class ConnectClient(context: Context, private val app: String, private val appVe
     }
 
     private fun once(method: String, base: String, path: String, body: ByteArray?, signed: Boolean, contentType: String, timeout: Int, box: ConnectBox?): ByteArray {
-        val c = URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection
+        val url = base.trimEnd('/') + path
+        // Plain http is only for your own network, unless the link itself is encrypted (the server's key is
+        // known, so what's sent and what comes back can't be read or changed on the way).
+        if (box == null && !family.plenty.PlentyNet.safeToUse(url)) {
+            throw ConnectException("insecure", "This server's away-from-home address isn't encrypted (http). Use an https address, or update the server, so nothing is sent in the open.")
+        }
+        if (!url.startsWith("https://", true) && !url.startsWith("http://", true)) throw ConnectException("address", "That isn't a web address.")
+        val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = method
             c.connectTimeout = timeout
@@ -201,7 +208,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
                 c.outputStream.use { it.write(wire) }
             }
             val status = c.responseCode
-            val received = (if (status in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
+            val received = (if (status in 200..299) c.inputStream else c.errorStream)?.use { readLimited(it) } ?: ByteArray(0)
             val bytes = when {
                 box == null -> received
                 c.getHeaderField(ConnectBox.HEADER) == "v1" -> try {
@@ -231,7 +238,21 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         }
     }
 
+    /** Reads an answer, refusing anything bigger than [MAX_ANSWER] so a bad answer can't fill the phone's memory. */
+    private fun readLimited(input: java.io.InputStream): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            if (out.size() > MAX_ANSWER) throw ConnectException("too-big", "The server's answer was too big, so it was ignored.")
+        }
+        return out.toByteArray()
+    }
+
     private companion object {
+        const val MAX_ANSWER = 256 * 1024 * 1024
         const val HOME_TIMEOUT = 2_000
         const val AWAY_TIMEOUT = 10_000
         const val READ_TIMEOUT = 60_000

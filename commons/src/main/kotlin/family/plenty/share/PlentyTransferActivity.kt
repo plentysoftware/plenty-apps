@@ -227,7 +227,7 @@ class PlentyTransferActivity : BaseSimpleActivity() {
 
     private fun done(message: String?) {
         if (isDestroyed || message == null) return
-        AlertDialog.Builder(this).setMessage(message).setPositiveButton(R.string.plenty_got_it, null).show()
+        family.plenty.ui.PlentyDialogs.show(this, getString(R.string.plenty_move_data), message, getString(R.string.plenty_got_it), {})
     }
 
     companion object {

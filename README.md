@@ -42,26 +42,14 @@ Thank you to the Fossify team and everyone who worked on Simple Mobile Tools bef
 
 ## Part of Plenty Apps
 
-<img src="https://d-plenty.github.io/plenty-fdroid/brand/plenty-apps-icon.svg" width="56" align="left" alt="Plenty Apps logo">
+<p align="center"><a href="https://d-plenty.github.io/plenty-fdroid/"><img src="https://d-plenty.github.io/plenty-fdroid/brand/plenty-apps-logo.svg" width="300" alt="Plenty Apps"></a></p>
 
-**[Plenty Apps](https://d-plenty.github.io/plenty-fdroid/)** is a family of free, open-source, local-first Android apps. Private by design, open for
-anyone to check, and built to keep working for years without anyone's cloud.
-<br clear="left">
+<p align="center">A family of free, open-source, local-first Android apps. Private by design, open for anyone to
+check, and built to keep working for years without anyone's cloud.</p>
 
-| | App | |
-|---|---|---|
-| <img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/talk.svg" width="40" alt=""> | [**Plenty Talk**](https://d-plenty.github.io/plenty-fdroid/talk/) | Calls, texts and contacts in one app. |
-| <img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/phone.svg" width="40" alt=""> | [**Plenty Phone**](https://d-plenty.github.io/plenty-fdroid/phone/) | Your calls and contacts, simply. |
-| <img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/messages.svg" width="40" alt=""> | [**Plenty Messages**](https://d-plenty.github.io/plenty-fdroid/messages/) | Texts and picture messages, kept private. |
-| <img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/contacts.svg" width="40" alt=""> | [**Plenty Contacts**](https://d-plenty.github.io/plenty-fdroid/contacts/) | Everyone you know, in one place. |
-| <img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/calendar.svg" width="40" alt=""> | [**Plenty Calendar**](https://d-plenty.github.io/plenty-fdroid/calendar/) | All your calendars, in one place. |
-| <img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/notes.svg" width="40" alt=""> | [**Plenty Notes**](https://d-plenty.github.io/plenty-fdroid/notes/) | Notes that are just files. |
-| <img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/to-do.svg" width="40" alt=""> | [**Plenty To Do**](https://d-plenty.github.io/plenty-fdroid/to-do/) | To-do lists that stay on your phone. |
-| <img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/maps.svg" width="40" alt=""> | [**Plenty Maps**](https://d-plenty.github.io/plenty-fdroid/maps/) | Plenty to explore. |
-| <img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/connect.svg" width="40" alt=""> | [**Plenty Connect**](https://d-plenty.github.io/plenty-fdroid/connect/) | The household server they can all sync with (optional). |
+<p align="center"><a href="https://d-plenty.github.io/plenty-fdroid/talk/"><img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/talk.svg" width="52" alt="Plenty Talk" title="Plenty Talk"></a> <a href="https://d-plenty.github.io/plenty-fdroid/phone/"><img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/phone.svg" width="52" alt="Plenty Phone" title="Plenty Phone"></a> <a href="https://d-plenty.github.io/plenty-fdroid/messages/"><img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/messages.svg" width="52" alt="Plenty Messages" title="Plenty Messages"></a> <a href="https://d-plenty.github.io/plenty-fdroid/contacts/"><img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/contacts.svg" width="52" alt="Plenty Contacts" title="Plenty Contacts"></a> <a href="https://d-plenty.github.io/plenty-fdroid/calendar/"><img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/calendar.svg" width="52" alt="Plenty Calendar" title="Plenty Calendar"></a> <a href="https://d-plenty.github.io/plenty-fdroid/notes/"><img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/notes.svg" width="52" alt="Plenty Notes" title="Plenty Notes"></a> <a href="https://d-plenty.github.io/plenty-fdroid/to-do/"><img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/to-do.svg" width="52" alt="Plenty To Do" title="Plenty To Do"></a> <a href="https://d-plenty.github.io/plenty-fdroid/maps/"><img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/maps.svg" width="52" alt="Plenty Maps" title="Plenty Maps"></a> <a href="https://d-plenty.github.io/plenty-fdroid/connect/"><img src="https://d-plenty.github.io/plenty-fdroid/brand/icons/connect.svg" width="52" alt="Plenty Connect" title="Plenty Connect"></a></p>
 
-All built on [plenty-apps](https://github.com/d-plenty/plenty-apps), the shared code that gives them one look, the same settings and
-Plenty Connect sync.
+<p align="center"><a href="https://d-plenty.github.io/plenty-fdroid/">See all the apps</a> · <a href="https://github.com/d-plenty/plenty-apps">The shared code</a></p>
 
 ## Licence
 

@@ -35,6 +35,25 @@ object PlentyTheme {
     private const val LONG_MESSAGES = "plenty_long_messages"
     private const val ICON = "plenty_icon"
     private const val LABELS = "plenty_tab_labels"
+    private const val FAMILY = "plenty_family_colours"
+    private const val ROUNDNESS = "plenty_roundness"
+    private const val DENSITY = "plenty_density"
+    private const val SECURE_SCREEN = "plenty_secure_screen"
+
+    /** How round corners are: a multiplier on every corner in the Plenty style. */
+    const val ROUND_SQUARE = 0
+    const val ROUND_SOFT = 1
+    const val ROUND_NORMAL = 2
+    const val ROUND_EXTRA = 3
+
+    /** Space around rows and cards. */
+    const val DENSITY_COMPACT = 0
+    const val DENSITY_NORMAL = 1
+    const val DENSITY_ROOMY = 2
+
+    /** The Plenty Apps family colours: the same in every app when "Use the Plenty Apps colours" is on. */
+    const val FAMILY_BAR = 0xFF0F1F3A.toInt()
+    const val FAMILY_ACCENT = 0xFF2FBF71.toInt()
 
     /** Style: the Plenty look (curved bars and cards, the default) or Simple (square, flat, one colour). */
     const val STYLE_PLENTY = 0
@@ -44,7 +63,7 @@ object PlentyTheme {
     const val LABELS_ALWAYS = 0
     const val LABELS_SELECTED = 1
 
-    const val DEFAULT_BAR = 0xFF13233F.toInt()
+    const val DEFAULT_BAR = 0xFF0F1F3A.toInt()
     const val DEFAULT_ACCENT = 0xFF2FBF71.toInt()
 
     /** Top bar colours offered first. Each one is dark enough for white text and icons on it. */
@@ -81,14 +100,22 @@ object PlentyTheme {
     fun themeMode(context: Context) = prefs(context).getInt(THEME_MODE, FOLLOW_PHONE)
     fun setThemeMode(context: Context, mode: Int) = prefs(context).edit().putInt(THEME_MODE, mode).apply()
 
-    /** An app can have its own starting colours (res/values: plenty_default_bar, plenty_default_accent). */
-    fun defaultBar(context: Context) = try {
+    /** Every app starts in its own colours (its icon's); this switch puts every app in the family colours. */
+    fun familyColours(context: Context) = prefs(context).getBoolean(FAMILY, false)
+    fun setFamilyColours(context: Context, on: Boolean) =
+        prefs(context).edit().putBoolean(FAMILY, on).remove(BAR_COLOR).remove(ACCENT_COLOR).apply()
+
+    /** An app's own starting colours (res/values: plenty_default_bar, plenty_default_accent), or the family's. */
+    fun defaultBar(context: Context) = if (familyColours(context)) FAMILY_BAR else appBar(context)
+    fun defaultAccent(context: Context) = if (familyColours(context)) FAMILY_ACCENT else appAccent(context)
+
+    fun appBar(context: Context) = try {
         context.getColor(org.fossify.commons.R.color.plenty_default_bar)
     } catch (_: Exception) {
         DEFAULT_BAR
     }
 
-    fun defaultAccent(context: Context) = try {
+    fun appAccent(context: Context) = try {
         context.getColor(org.fossify.commons.R.color.plenty_default_accent)
     } catch (_: Exception) {
         DEFAULT_ACCENT
@@ -100,6 +127,7 @@ object PlentyTheme {
     fun accentColor(context: Context) = prefs(context).getInt(ACCENT_COLOR, defaultAccent(context))
     fun resetColours(context: Context) = prefs(context).edit().remove(BAR_COLOR).remove(ACCENT_COLOR).apply()
     fun coloursChanged(context: Context) = prefs(context).contains(BAR_COLOR) || prefs(context).contains(ACCENT_COLOR)
+    fun hasOwnColours(context: Context) = coloursChanged(context)
 
     /** A pure black page in dark mode (OLED). On to start with, like Restock. */
     fun trueBlack(context: Context) = prefs(context).getBoolean(TRUE_BLACK, true)
@@ -130,8 +158,33 @@ object PlentyTheme {
     fun iconColour(context: Context): Int? = prefs(context).getInt(ICON, 0).takeIf { it != 0 }
     fun setIconColour(context: Context, color: Int?) = prefs(context).edit().putInt(ICON, color ?: 0).apply()
 
-    /** Corner rounding for bars and cards, in dp: none in Simple. */
-    fun corner(context: Context, dp: Int): Float = if (isSimple(context)) 0f else dp * context.resources.displayMetrics.density
+    fun roundness(context: Context) = prefs(context).getInt(ROUNDNESS, ROUND_NORMAL)
+    fun setRoundness(context: Context, v: Int) = prefs(context).edit().putInt(ROUNDNESS, v).apply()
+    fun density(context: Context) = prefs(context).getInt(DENSITY, DENSITY_NORMAL)
+    fun setDensity(context: Context, v: Int) = prefs(context).edit().putInt(DENSITY, v).apply()
+
+    /** Space in dp, scaled by the chosen density (compact 0.75x, roomy 1.3x). */
+    fun space(context: Context, dp: Int): Int = (dp * when (density(context)) {
+        DENSITY_COMPACT -> 0.75f
+        DENSITY_ROOMY -> 1.3f
+        else -> 1f
+    } * context.resources.displayMetrics.density).toInt()
+
+    /** Corner rounding for bars and cards, in dp: none in Simple, scaled by the chosen roundness. */
+    fun corner(context: Context, dp: Int): Float {
+        if (isSimple(context)) return 0f
+        val factor = when (roundness(context)) {
+            ROUND_SQUARE -> 0f
+            ROUND_SOFT -> 0.5f
+            ROUND_EXTRA -> 1.4f
+            else -> 1f
+        }
+        return dp * factor * context.resources.displayMetrics.density
+    }
+
+    /** Hide the app's screens from screenshots, screen recording and the recent-apps preview. */
+    fun secureScreen(context: Context) = prefs(context).getBoolean(SECURE_SCREEN, false)
+    fun setSecureScreen(context: Context, on: Boolean) = prefs(context).edit().putBoolean(SECURE_SCREEN, on).apply()
     fun setAccentColor(context: Context, color: Int) = prefs(context).edit().putInt(ACCENT_COLOR, color or 0xFF000000.toInt()).apply()
 
     fun highContrast(context: Context) = prefs(context).getBoolean(HIGH_CONTRAST, false)

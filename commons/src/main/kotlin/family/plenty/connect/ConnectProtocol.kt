@@ -47,7 +47,8 @@ object ConnectProtocol {
         }
         val scheme = u.scheme?.lowercase() ?: return false
         if (u.host.isNullOrEmpty()) return false
-        return if (away) scheme == "https" else scheme == "https" || scheme == "http"
+        // http only for an address on your own network (192.168..., nas.local, a Tailscale address).
+        return if (away) scheme == "https" else scheme == "https" || (scheme == "http" && family.plenty.PlentyNet.isLocal(u.host))
     }
 
     /** Addresses to try, home first, then away; or the one that worked last time first. */

@@ -1613,6 +1613,8 @@ fun Activity.setupDialogStuff(
             }
 
             window?.setBackgroundDrawable(bgDrawable)
+            // Plenty: rounded cards in the page's colours, the main button filled with the accent colour.
+            family.plenty.ui.PlentyDialogs.style(this@setupDialogStuff, this)
             callback?.invoke(this)
         }
     }

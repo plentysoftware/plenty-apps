@@ -23,6 +23,7 @@ import kotlin.concurrent.thread
 object PlentyLan {
     const val SCHEME = "plentysend"
     private const val WAIT = 10 * 60 * 1000L
+    private const val MAX_RECEIVE = 512 * 1024 * 1024
     private val random = SecureRandom()
 
     data class Offer(val host: String, val port: Int, val token: String, val key: ByteArray, val app: String, val name: String) {
@@ -80,7 +81,9 @@ object PlentyLan {
                         val l = input.readLine() ?: break
                         if (l.isEmpty()) break
                     }
-                    val ok = request.startsWith("GET /$token ")
+                    // Compared in constant time, so the token can't be guessed a letter at a time.
+                    val asked = request.removePrefix("GET /").substringBefore(' ')
+                    val ok = request.startsWith("GET /") && java.security.MessageDigest.isEqual(asked.toByteArray(), token.toByteArray())
                     val out = client.getOutputStream()
                     if (ok) {
                         out.write("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: ${sealed.size}\r\nConnection: close\r\n\r\n".toByteArray())
@@ -131,6 +134,8 @@ object PlentyLan {
             return null
         }
         if (key.size != 32 || !Regex("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$").matches(host)) return null
+        // Only phones on the same Wi-Fi: a code can't send this phone off to an address on the internet.
+        if (!family.plenty.PlentyNet.isLocal(host)) return null
         return Offer(host, port, token, key, q["a"].orEmpty(), q["n"].orEmpty())
     }
 
@@ -141,7 +146,17 @@ object PlentyLan {
             c.connectTimeout = 8_000
             c.readTimeout = 60_000
             if (c.responseCode != 200) throw IOException("The other phone has stopped sending. Ask them to show the code again.")
-            val blob = c.inputStream.use { it.readBytes() }
+            val blob = c.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > MAX_RECEIVE) throw IOException("What the other phone is sending is too big.")
+                }
+                out.toByteArray()
+            }
             return try {
                 ConnectBox.openWith(offer.key, blob)
             } catch (_: Exception) {

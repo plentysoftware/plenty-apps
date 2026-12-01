@@ -1,0 +1,71 @@
+package family.plenty.ui
+
+import android.app.Activity
+import android.app.Dialog
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.InsetDrawable
+import android.widget.Button
+import androidx.appcompat.app.AlertDialog
+import family.plenty.theme.PlentyTheme
+import org.fossify.commons.extensions.getProperBackgroundColor
+import org.fossify.commons.extensions.getProperPrimaryColor
+import org.fossify.commons.extensions.getProperTextColor
+
+/**
+ * The Plenty look for dialogs: a rounded card in the page's colours (no grey box), the main button filled with
+ * the accent colour, the others in the accent colour as text. Every button's text is checked to read clearly
+ * on what's behind it. Call [style] once the dialog is showing.
+ */
+object PlentyDialogs {
+    fun style(activity: Activity, dialog: Dialog) {
+        val page = activity.getProperBackgroundColor()
+        val text = activity.getProperTextColor()
+        val card = PlentyUi.cardColor(activity)
+        val accent = PlentyTheme.readableAccent(activity.getProperPrimaryColor(), card, PlentyTheme.highContrast(activity))
+        val edge = if (PlentyTheme.highContrast(activity) || PlentyTheme.isSimple(activity)) PlentyTheme.mix(text, page, 0.6f) else 0
+        val inset = PlentyUi.dp(activity, 16)
+        dialog.window?.setBackgroundDrawable(InsetDrawable(PlentyUi.rounded(activity, card, 28, stroke = edge), inset))
+        if (dialog !is AlertDialog) return
+        val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        positive?.let { filled(activity, it, accent) }
+        listOfNotNull(dialog.getButton(AlertDialog.BUTTON_NEGATIVE), dialog.getButton(AlertDialog.BUTTON_NEUTRAL)).forEach {
+            it.setTextColor(accent)
+            it.backgroundTintList = null
+            it.isAllCaps = false
+            it.setTypeface(it.typeface, Typeface.BOLD)
+        }
+    }
+
+    private fun filled(activity: Activity, button: Button, accent: Int) {
+        val pad = PlentyUi.dp(activity, 18)
+        button.background = PlentyUi.rounded(activity, accent, 20)
+        button.backgroundTintList = ColorStateList.valueOf(accent)
+        button.setTextColor(PlentyTheme.onColor(accent))
+        button.isAllCaps = false
+        button.setTypeface(button.typeface, Typeface.BOLD)
+        button.setPadding(pad, button.paddingTop, pad, button.paddingBottom)
+        (button.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let {
+            it.marginStart = PlentyUi.dp(activity, 8)
+            button.layoutParams = it
+        }
+    }
+
+    /** A plain message dialog in the Plenty look: title, words, a main button and an optional second one. */
+    fun show(
+        activity: Activity, title: String, message: String, yes: String, onYes: () -> Unit,
+        no: String? = null, onNo: () -> Unit = {},
+    ): AlertDialog? {
+        if (activity.isFinishing || activity.isDestroyed) return null
+        val builder = AlertDialog.Builder(activity).setTitle(title).setMessage(message).setPositiveButton(yes) { _, _ -> onYes() }
+        if (no != null) builder.setNegativeButton(no) { _, _ -> onNo() }
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            style(activity, dialog)
+            dialog.findViewById<android.widget.TextView>(android.R.id.message)?.setTextColor(activity.getProperTextColor())
+            dialog.findViewById<android.widget.TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(activity.getProperTextColor())
+        }
+        dialog.show()
+        return dialog
+    }
+}

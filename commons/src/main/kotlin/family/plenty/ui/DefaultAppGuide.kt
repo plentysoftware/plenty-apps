@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.R
 
 /**
@@ -35,12 +34,14 @@ object DefaultAppGuide {
             if (restricted) R.string.plenty_default_restricted else R.string.plenty_default_declined,
             activity.getString(if (which == PHONE) R.string.plenty_default_phone else R.string.plenty_default_texts),
         )
-        AlertDialog.Builder(activity)
-            .setTitle(R.string.plenty_default_title)
-            .setMessage(message)
-            .setPositiveButton(if (restricted) R.string.plenty_default_open_info else R.string.plenty_default_open_defaults) { _, _ -> open(activity, restricted) }
-            .setNegativeButton(R.string.plenty_default_later, null)
-            .show()
+        PlentyDialogs.show(
+            activity,
+            title = activity.getString(R.string.plenty_default_title),
+            message = message,
+            yes = activity.getString(if (restricted) R.string.plenty_default_open_info else R.string.plenty_default_open_defaults),
+            onYes = { open(activity, restricted) },
+            no = activity.getString(R.string.plenty_default_later),
+        )
     }
 
     fun open(activity: Activity, appInfo: Boolean) {
