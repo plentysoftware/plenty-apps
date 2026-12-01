@@ -23,6 +23,12 @@ object PlentyApps {
     /** Apps that place and answer calls themselves (have the in-call screen). */
     fun hasCallScreen(packageName: String) = id(packageName) in setOf(TALK, PHONE, "org.fossify.phone")
 
+    /** Apps that write and read text messages themselves. */
+    fun hasMessages(packageName: String) = id(packageName) in setOf(TALK, MESSAGES)
+
+    /** Apps that have the contact pages (view, edit, add) themselves. */
+    fun hasContactPages(packageName: String) = id(packageName) in setOf(TALK, CONTACTS)
+
     /** Apps that show contacts saved only inside the app ("private contacts"). */
     fun readsPrivateContacts(packageName: String) =
         id(packageName) in setOf(TALK, PHONE, MESSAGES, CALENDAR, "org.fossify.phone", "org.fossify.messages", "org.fossify.calendar")

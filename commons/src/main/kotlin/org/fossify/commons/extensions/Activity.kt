@@ -652,6 +652,10 @@ fun BaseSimpleActivity.launchCallIntent(recipient: String, handle: PhoneAccountH
 fun Activity.launchSendSMSIntent(recipient: String) {
     Intent(Intent.ACTION_SENDTO).apply {
         data = Uri.fromParts("smsto", recipient, null)
+        // Plenty Talk writes messages itself: keep it in the app instead of asking which app to use
+        if (family.plenty.PlentyApps.hasMessages(packageName)) {
+            setPackage(packageName)
+        }
         launchActivityIntent(this)
     }
 }
