@@ -239,7 +239,7 @@ class PlentySettingsScreen(
     }
 
     private fun label(value: String) = text(value, textSize * 0.9f, accent, bold = true).apply {
-        setPadding(dp(8), dp(22), dp(8), dp(8))
+        setPadding(dp(8), PlentyTheme.space(activity, 22), dp(8), PlentyTheme.space(activity, 8))
         ViewCompat.setAccessibilityHeading(this, true)
         contentDescription = value
     }
@@ -284,8 +284,8 @@ class PlentySettingsScreen(
         val line = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(if (PlentyTheme.bigTouch(activity)) 64 else 56)
-            setPadding(dp(16), dp(10), dp(8), dp(10))
+            minimumHeight = if (PlentyTheme.bigTouch(activity)) dp(64) else PlentyTheme.space(activity, 56)
+            setPadding(dp(16), PlentyTheme.space(activity, 10), dp(8), PlentyTheme.space(activity, 10))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
