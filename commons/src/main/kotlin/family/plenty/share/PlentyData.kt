@@ -18,8 +18,9 @@ interface PlentyDataSource {
     fun export(context: Context): PlentyExport
 
     /** Adds what's in a file this app exported (or another app's file it understands). Returns a message
-     *  like "Added 12 notes". Throws with a plain-words message if it can't. Called away from the main thread. */
-    fun import(context: Context, bytes: ByteArray, name: String?): String
+     *  like "Added 12 notes", or null if the app carries on itself (opening its own import screen). Throws
+     *  with a plain-words message if it can't. Called away from the main thread. */
+    fun import(context: Context, bytes: ByteArray, name: String?): String?
 
     /** One item that arrived as text (scanned from another phone's Send once code). Null if not understood. */
     fun importText(context: Context, text: String): String? = null

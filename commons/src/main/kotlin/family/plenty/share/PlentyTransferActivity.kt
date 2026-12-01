@@ -187,7 +187,7 @@ class PlentyTransferActivity : BaseSimpleActivity() {
                 toast(R.string.plenty_move_receiving)
                 ensureBackgroundThread {
                     val message = try {
-                        app?.import(this, PlentyLan.receive(offer), null) ?: s(R.string.plenty_move_failed)
+                        if (app == null) s(R.string.plenty_move_failed) else app.import(this, PlentyLan.receive(offer), null)
                     } catch (e: Exception) {
                         e.message ?: s(R.string.plenty_move_failed)
                     }
@@ -225,8 +225,8 @@ class PlentyTransferActivity : BaseSimpleActivity() {
         }
     }
 
-    private fun done(message: String) {
-        if (isDestroyed) return
+    private fun done(message: String?) {
+        if (isDestroyed || message == null) return
         AlertDialog.Builder(this).setMessage(message).setPositiveButton(R.string.plenty_got_it, null).show()
     }
 

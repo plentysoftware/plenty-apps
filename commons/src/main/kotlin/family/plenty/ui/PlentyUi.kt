@@ -451,12 +451,19 @@ class PlentyPins(context: Context, private val onBar: Boolean) : LinearLayout(co
         orientation = VERTICAL
     }
 
-    fun show(pins: List<Pin>) {
+    /** Shows [pins]; with [addLabel], a "+" cell to pin someone else while there's room. */
+    fun show(pins: List<Pin>, addLabel: String? = null, onAdd: (() -> Unit)? = null) {
         removeAllViews()
         val text = if (onBar) PlentyTheme.onColor(PlentyTheme.shownBarColor(context)) else context.getProperTextColor()
-        pins.take(MAX).chunked(4).forEach { rowPins ->
+        val cells: List<Pin?> = pins.take(MAX) + (if (onAdd != null && pins.size < MAX) listOf(null) else emptyList())
+        cells.chunked(4).forEach { rowPins ->
             val row = LinearLayout(context).apply { orientation = HORIZONTAL }
-            rowPins.forEach { pin ->
+            rowPins.forEach { maybe ->
+                if (maybe == null) {
+                    row.addView(addCell(text, addLabel ?: "+", onAdd!!), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                    return@forEach
+                }
+                val pin: Pin = maybe
                 val cell = LinearLayout(context).apply {
                     orientation = VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
@@ -484,7 +491,33 @@ class PlentyPins(context: Context, private val onBar: Boolean) : LinearLayout(co
             repeat(4 - rowPins.size) { row.addView(View(context), LayoutParams(0, 1, 1f)) }
             addView(row)
         }
-        visibility = if (pins.isEmpty()) GONE else VISIBLE
+        visibility = if (cells.isEmpty()) GONE else VISIBLE
+    }
+
+    private fun addCell(text: Int, label: String, onAdd: () -> Unit) = LinearLayout(context).apply {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(0, PlentyUi.dp(context, 6), 0, PlentyUi.dp(context, 6))
+        isClickable = true
+        isFocusable = true
+        contentDescription = label
+        setOnClickListener { onAdd() }
+        val size = PlentyUi.dp(context, 52)
+        addView(TextView(context).apply {
+            this.text = "+"
+            gravity = Gravity.CENTER
+            setTextColor(text)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.45f)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.TRANSPARENT); setStroke(PlentyUi.dp(context, 2), (text and 0x00FFFFFF) or 0x80000000.toInt()) }
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LayoutParams(size, size))
+        addView(PlentyUi.text(context, label, 0.78f, color = text).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            alpha = 0.85f
+            setPadding(0, PlentyUi.dp(context, 4), 0, 0)
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
     companion object {
