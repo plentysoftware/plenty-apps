@@ -54,14 +54,15 @@ object PlentySettingsFile {
                 // Only settings this app already knows, and only as the same kind of value.
                 when (now) {
                     is Boolean -> values.optBoolean(k).let { edit.putBoolean(k, it); count++ }
-                    is Int -> (values.opt(k) as? Number)?.let { edit.putInt(k, it.toInt()); count++ }
+                    is Int -> (values.opt(k) as? Number)?.let { edit.putInt(k, clamp(k, it.toInt())); count++ }
                     is Long -> (values.opt(k) as? Number)?.let { edit.putLong(k, it.toLong()); count++ }
                     is Float -> (values.opt(k) as? Number)?.let { edit.putFloat(k, it.toFloat()); count++ }
-                    is String -> (values.opt(k) as? String)?.takeIf { it.length < 2000 }?.let { edit.putString(k, it); count++ }
+                    // Text settings can break the app if they're wrong (a date format, say), so only known good values.
+                    is String -> (values.opt(k) as? String)?.takeIf { okText(k, it) }?.let { edit.putString(k, it); count++ }
                     null -> if (k.startsWith("plenty_")) {
                         when (val v = values.opt(k)) {
                             is Boolean -> { edit.putBoolean(k, v); count++ }
-                            is Int -> { edit.putInt(k, v); count++ }
+                            is Int -> { edit.putInt(k, clamp(k, v)); count++ }
                         }
                     }
                 }
@@ -69,6 +70,21 @@ object PlentySettingsFile {
             edit.apply()
         }
         return count
+    }
+
+    /** Choices kept in range, whatever a file says. */
+    private val RANGES = mapOf(
+        "font_size" to 0..3, "plenty_theme_mode" to 0..3, "plenty_style" to 0..1, "plenty_roundness" to 0..3,
+        "plenty_density" to 0..2, "plenty_tab_labels" to 0..1,
+    )
+
+    fun clamp(key: String, v: Int) = RANGES[key]?.let { v.coerceIn(it) } ?: v
+
+    private val DATE_FORMATS = setOf("dd.MM.yyyy", "dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd", "d MMMM yyyy", "MMMM d yyyy", "MM-dd-yyyy", "dd-MM-yyyy", "yyyyMMdd")
+
+    fun okText(key: String, v: String) = when (key) {
+        "date_format" -> v in DATE_FORMATS
+        else -> false
     }
 
     fun export(activity: Activity) = activity.startActivity(Intent(activity, PlentySettingsFileActivity::class.java).putExtra("mode", "export"))

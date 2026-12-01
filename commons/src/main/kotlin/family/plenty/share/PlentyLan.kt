@@ -75,11 +75,12 @@ object PlentyLan {
                 }
                 try {
                     client.soTimeout = 10_000
-                    val input = client.getInputStream().bufferedReader()
-                    val request = input.readLine() ?: ""
-                    while (true) {
-                        val l = input.readLine() ?: break
-                        if (l.isEmpty()) break
+                    // Read the request with a size limit, so another device on the Wi-Fi can't fill this phone's memory.
+                    val input = client.getInputStream()
+                    val request = readLimitedLine(input)
+                    var headers = 0
+                    while (headers++ < 64 && readLimitedLine(input).isNotEmpty()) {
+                        // skip the headers, up to the blank line that ends them
                     }
                     // Compared in constant time, so the token can't be guessed a letter at a time.
                     val asked = request.removePrefix("GET /").substringBefore(' ')
@@ -108,6 +109,17 @@ object PlentyLan {
             sender.stop()
         }
         return sender
+    }
+
+    /** One line of an HTTP request, at most 4 KB. */
+    private fun readLimitedLine(input: java.io.InputStream): String {
+        val out = StringBuilder()
+        while (out.length < 4096) {
+            val c = input.read()
+            if (c < 0 || c == '\n'.code) break
+            if (c != '\r'.code) out.append(c.toChar())
+        }
+        return out.toString()
     }
 
     private fun enc(v: String) = java.net.URLEncoder.encode(v, "UTF-8").replace("+", "%20")
