@@ -37,8 +37,8 @@
     <string name="none">None</string>
     <string name="label">Label</string>
     <string name="transparent">Transparent</string>
-    <string name="transparent_color">Transparent color</string>
-    <string name="select_a_different_color">Select a different color</string>
+    <string name="transparent_color">Transparent colour</string>
+    <string name="select_a_different_color">Select a different colour</string>
     <string name="download">Download</string>
     <string name="notification">Notification</string>
     <string name="notifications">Notifications</string>
@@ -147,10 +147,10 @@
     <string name="unblock_contact_fail">Contact could not be unblocked</string>
 
     <!-- Favorites -->
-    <string name="favorites">Favorites</string>
-    <string name="add_favorites">Add favorites</string>
-    <string name="add_to_favorites">Add to favorites</string>
-    <string name="remove_from_favorites">Remove from favorites</string>
+    <string name="favorites">Favourites</string>
+    <string name="add_favorites">Add favourites</string>
+    <string name="add_to_favorites">Add to favourites</string>
+    <string name="remove_from_favorites">Remove from favourites</string>
 
     <!-- Search -->
     <string name="search">Search</string>
@@ -158,7 +158,7 @@
     <string name="type_2_characters">Type in at least 2 characters to start the search.</string>
     <string name="show_search">Show a search bar</string>
     <string name="search_contacts">Search contacts</string>
-    <string name="search_favorites">Search favorites</string>
+    <string name="search_favorites">Search favourites</string>
     <string name="search_apps">Search apps</string>
     <string name="search_events">Search events</string>
     <string name="search_groups">Search groups</string>
@@ -360,20 +360,20 @@
     <string name="exif_removed">EXIF values removed successfully</string>
 
     <!-- Color customization -->
-    <string name="background_color">Background color</string>
-    <string name="text_color">Text color</string>
-    <string name="primary_color">Primary color</string>
-    <string name="accent_color_white">Accent color of white theme</string>
-    <string name="accent_color_black_and_white">Accent color of Black &amp; White theme</string>
-    <string name="foreground_color">Foreground color</string>
-    <string name="app_icon_color">App icon color</string>
-    <string name="bottom_navigation_bar_color">Bottom navigation bar color</string>
+    <string name="background_color">Background colour</string>
+    <string name="text_color">Text colour</string>
+    <string name="primary_color">Primary colour</string>
+    <string name="accent_color_white">Accent colour of white theme</string>
+    <string name="accent_color_black_and_white">Accent colour of Black &amp; White theme</string>
+    <string name="foreground_color">Foreground colour</string>
+    <string name="app_icon_color">App icon colour</string>
+    <string name="bottom_navigation_bar_color">Bottom navigation bar colour</string>
     <string name="restore_defaults">Restore defaults</string>
     <string name="use_default">Use default</string>
     <string name="default_color">Default</string>
-    <string name="change_color">Change color</string>
+    <string name="change_color">Change colour</string>
     <string name="theme">App theme</string>
-    <string name="changing_color_description">Changing a color will make it switch to Custom theme</string>
+    <string name="changing_color_description">Changing a colour will make it switch to Custom theme</string>
     <string name="save">Save</string>
     <string name="discard">Discard</string>
     <string name="undo_changes">Undo changes</string>
@@ -381,8 +381,8 @@
     <string name="cannot_be_undone">This action cannot be undone.</string>
     <string name="save_before_closing">You have unsaved changes. Save before exit?</string>
     <string name="apply_to_all_apps">Apply theme to all Fossify Apps</string>
-    <string name="app_icon_color_warning">Caution: Certain launchers may not handle app icon customization correctly. If the icon disappears, attempt launching the app through Google Play or a widget, if accessible.
-        After launching, restore the default green icon color #106D1F. In extreme cases, reinstalling the app may be necessary.</string>
+    <string name="app_icon_color_warning">Caution: Certain launchers may not handle app icon customisation correctly. If the icon disappears, attempt launching the app through Google Play or a widget, if accessible.
+        After launching, restore the default green icon colour #106D1F. In extreme cases, reinstalling the app may be necessary.</string>
     <string name="global_theme_success">The current theme has been successfully applied to all Fossify apps. Any future changes to this theme will be synced automatically.</string>
     <string name="purchase_thank_you">
         <![CDATA[
@@ -689,13 +689,13 @@
     <string name="settings">Settings</string>
     <string name="purchase_simple_thank_you">Purchase Fossify Thank You</string>
     <string name="requires_fossify_thank_you">Requires Fossify Thank You</string>
-    <string name="enables_more_customization">Enables more customization</string>
+    <string name="enables_more_customization">Enables more customisation</string>
     <string name="general_settings">General</string>
     <string name="color_customization">Look &amp; feel</string>
-    <string name="customize_colors">Customize appearance</string>
-    <string name="theme_and_colors">Theme &amp; colors</string>
-    <string name="customize_widget_colors">Customize widget colors</string>
-    <string name="customize_notifications">Customize notifications</string>
+    <string name="customize_colors">Customise appearance</string>
+    <string name="theme_and_colors">Theme &amp; colours</string>
+    <string name="customize_widget_colors">Customise widget colours</string>
+    <string name="customize_notifications">Customise notifications</string>
     <string name="notification_sound">Notification sound</string>
     <string name="use_english_language">Use English language</string>
     <string name="language">Language</string>
@@ -773,7 +773,7 @@
     <string name="manage_shown_tabs">Manage shown tabs</string>
     <string name="default_tab_to_open">Tab to open at app start</string>
     <string name="contacts_tab">Contacts</string>
-    <string name="favorites_tab">Favorites</string>
+    <string name="favorites_tab">Favourites</string>
     <string name="call_history_tab">Call History</string>
     <string name="groups_tab">Groups</string>
     <string name="last_used_tab">Last used one</string>
@@ -992,13 +992,13 @@
     </string>
     <string name="faq_3_title_commons">I deleted some files by mistake, how can I recover them?</string>
     <string name="faq_3_text_commons">Sadly, you cannot. Files are deleted instantly after the confirmation dialog, there is no trashbin available.</string>
-    <string name="faq_4_title_commons">I don\'t like the widget colors, can I change them?</string>
-    <string name="faq_4_text_commons">Yep, as you drag a widget on your home screen a widget config screen appears. You will see colored squares at the bottom left corner, just press them to pick a new color. You can use the slider for adjusting the alpha too.</string>
+    <string name="faq_4_title_commons">I don\'t like the widget colours, can I change them?</string>
+    <string name="faq_4_text_commons">Yep, as you drag a widget on your home screen a widget config screen appears. You will see coloured squares at the bottom left corner, just press them to pick a new colour. You can use the slider for adjusting the alpha too.</string>
     <string name="faq_5_title_commons">Can I somehow restore deleted files?</string>
     <string name="faq_5_text_commons">If they were really deleted, you cannot recover them. However, the recycle bin is enabled by default and moves files into the bin instead of deleting them immediately.</string>
     <string name="faq_6_title_commons">The app launcher icon disappeared. What can I do?</string>
-    <string name="faq_6_text_commons">This issue arises when your launcher does not fully support icon customization. Attempt launching the app through Google Play or a widget, if accessible.
-        After launching, restore the default green icon color #106D1F. In extreme cases, reinstalling the app may be necessary.</string>
+    <string name="faq_6_text_commons">This issue arises when your launcher does not fully support icon customisation. Attempt launching the app through Google Play or a widget, if accessible.
+        After launching, restore the default green icon colour #106D1F. In extreme cases, reinstalling the app may be necessary.</string>
     <string name="faq_7_title_commons">The money has been deducted from my bank account, but I cannot download the app. What can I do?</string>
     <string name="faq_7_text_commons">Payments are fully handled by Google, their system glitches from time to time. Just clear your Google Play app cache and restart your device, then retry downloading it.</string>
     <string name="faq_9_title_commons">How can I select multiple items at once?</string>
@@ -1094,7 +1094,7 @@
     <string name="espresso_title">Espresso (testing helper)</string>
     <string name="gson_title">Gson (JSON parser)</string>
     <string name="leak_canary_title">Leak Canary (memory leak detector)</string>
-    <string name="number_picker_title">Number Picker (customizable number picker)</string>
+    <string name="number_picker_title">Number Picker (customisable number picker)</string>
     <string name="exoplayer_title">ExoPlayer (video player)</string>
     <string name="sanselan_title">Apache Sanselan (reading image metadata)</string>
     <string name="filters_title">Android Photo Filters (image filters)</string>
@@ -1131,5 +1131,5 @@
     <string name="pro_app_refund">Don\'t forget that if you uninstall any paid app within 2 hours, you will automatically be refunded. If you want a refund anytime later, just contact us at hello@fossify.org and you will get it. That makes it easy to try it out :)</string>
 
     <!-- Description of our developer profile on Google Play, it can have max 140 characters -->
-    <string name="developer_description">A group of simple, open source Android apps with customizable widgets, without ads and unnecessary permissions.</string>
+    <string name="developer_description">A group of simple, open source Android apps with customisable widgets, without ads and unnecessary permissions.</string>
 </resources>
