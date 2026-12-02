@@ -25,9 +25,14 @@ import org.fossify.commons.models.contacts.Organization
 import org.fossify.commons.models.contacts.SocialAction
 import java.io.File
 
-val Context.contactsDB: ContactsDao get() = ContactsDatabase.getInstance(applicationContext).ContactsDao()
+// Plenty: Talk, Phone, Messages and Contacts share one store of private contacts (see PlentyFamily)
+val Context.contactsDB: ContactsDao
+    get() = family.plenty.family.PlentyFamily.remoteHome(this)?.let { family.plenty.family.PlentyFamily.contactsDao(this, it) }
+        ?: ContactsDatabase.getInstance(applicationContext).ContactsDao()
 
-val Context.groupsDB: GroupsDao get() = ContactsDatabase.getInstance(applicationContext).GroupsDao()
+val Context.groupsDB: GroupsDao
+    get() = family.plenty.family.PlentyFamily.remoteHome(this)?.let { family.plenty.family.PlentyFamily.groupsDao(this, it) }
+        ?: ContactsDatabase.getInstance(applicationContext).GroupsDao()
 
 fun Context.getEmptyContact(): Contact {
     val originalContactSource = if (hasContactPermissions()) baseConfig.lastUsedContactSource else SMT_PRIVATE

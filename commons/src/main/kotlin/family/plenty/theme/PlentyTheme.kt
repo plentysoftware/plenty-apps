@@ -224,10 +224,11 @@ object PlentyTheme {
             dark -> if (contrast) Color.WHITE else DARK_TEXT
             else -> if (contrast) Color.BLACK else LIGHT_TEXT
         }
-        // Text and lines in the accent colour are darkened or lightened until they read on the page; buttons
-        // (filled with the accent, their icon in black or white) use the accent exactly as chosen.
-        val accent = readableAccent(accentColor(context), page, contrast)
+        // The accent is the colour exactly as chosen: buttons, switches, icon tiles, the selected tab and anything
+        // else filled with it (whatever's on top in black or white). Only text and thin lines in the accent use
+        // textAccent(), darkened or lightened until it reads on the page. High contrast uses the readable one for all.
         val button = accentColor(context) or 0xFF000000.toInt()
+        val accent = if (contrast) readableAccent(button, page, true) else button
 
         val changed = config.backgroundColor != page || config.textColor != text ||
             config.primaryColor != accent || config.accentColor != button ||
@@ -247,6 +248,12 @@ object PlentyTheme {
     const val HA_BLUE = 0xFF18BCF2.toInt()
     fun haColour(context: Context) = prefs(context).getInt("plenty_ha_colour", HA_BLUE)
     fun setHaColour(context: Context, colour: Int) = prefs(context).edit().putInt("plenty_ha_colour", colour).apply()
+
+    /** The accent for text and thin lines (section titles, values): readable on the page, so yellow becomes gold. */
+    fun textAccent(context: Context): Int {
+        val config = context.baseConfig
+        return readableAccent(accentColor(context) or 0xFF000000.toInt(), config.backgroundColor, highContrast(context))
+    }
 
     /** The colour for filled buttons (the + button and the like): the accent exactly as chosen. */
     fun buttonColor(context: Context) = accentColor(context) or 0xFF000000.toInt()

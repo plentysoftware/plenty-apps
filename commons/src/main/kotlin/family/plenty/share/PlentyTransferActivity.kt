@@ -93,7 +93,7 @@ class PlentyTransferActivity : BaseSimpleActivity() {
                             }
                         } },
                         SettingsRow.Action(s(R.string.plenty_move_share), s(R.string.plenty_move_share_info)) { withExport { e -> shareFile(e) } },
-                        SettingsRow.Action(s(R.string.plenty_move_nearby), s(R.string.plenty_move_nearby_info)) { withExport { e -> sendNearby(e) } },
+                        SettingsRow.Action(s(R.string.plenty_move_nearby), s(R.string.plenty_move_nearby_info)) { withPlainExport { e -> sendNearby(e) } },
                     )
                 ),
                 SettingsSection(
@@ -116,6 +116,22 @@ class PlentyTransferActivity : BaseSimpleActivity() {
     }
 
     private fun withExport(then: (PlentyExport) -> Unit) {
+        val app = source ?: return
+        toast(R.string.plenty_move_preparing)
+        ensureBackgroundThread {
+            val result = try {
+                app.export(this)
+            } catch (e: Exception) {
+                runOnUiThread { toast(e.message ?: s(R.string.plenty_move_failed)) }
+                return@ensureBackgroundThread
+            }
+            // before it leaves the app: lock it with a password? (sending to a phone nearby is already encrypted)
+            runOnUiThread { if (!isDestroyed) PlentyProtect.askExport(this, result, then) }
+        }
+    }
+
+    /** Sending nearby: encrypted with a one-time key already, so no password to ask for. */
+    private fun withPlainExport(then: (PlentyExport) -> Unit) {
         val app = source ?: return
         toast(R.string.plenty_move_preparing)
         ensureBackgroundThread {
@@ -210,18 +226,32 @@ class PlentyTransferActivity : BaseSimpleActivity() {
         val app = source ?: return
         toast(R.string.plenty_move_receiving)
         ensureBackgroundThread {
-            val message = try {
+            val read = try {
                 val name = try {
                     contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
                 } catch (_: Exception) {
                     null
                 }
-                val bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-                app.import(this, bytes, name)
+                val bytes = contentResolver.openInputStream(uri)!!.use { PlentyFiles.readLimited(it) }
+                bytes to name
             } catch (e: Exception) {
-                e.message ?: s(R.string.plenty_move_failed)
+                runOnUiThread { done(e.message ?: s(R.string.plenty_move_failed)) }
+                return@ensureBackgroundThread
             }
-            runOnUiThread { done(message) }
+            // a file with a password: ask for it first
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                PlentyProtect.openImport(this, read.first, read.second) { bytes, name ->
+                    ensureBackgroundThread {
+                        val message = try {
+                            app.import(this, bytes, name)
+                        } catch (e: Exception) {
+                            e.message ?: s(R.string.plenty_move_failed)
+                        }
+                        runOnUiThread { done(message) }
+                    }
+                }
+            }
         }
     }
 

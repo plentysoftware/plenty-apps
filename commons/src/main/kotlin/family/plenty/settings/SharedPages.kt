@@ -43,6 +43,9 @@ object SharedPages {
 
     /** Set by apps that sync with Home Assistant: Make it yours then offers the Home Assistant colour. */
     var usesHomeAssistant = false
+
+    /** Set by apps that show distances or temperatures (Plenty Maps): Language and region then offers Units. */
+    var usesUnits = false
     const val ADVANCED = "advanced"
 
     private fun s(c: Context, id: Int) = c.getString(id)
@@ -389,6 +392,7 @@ object SharedPages {
                         },
                         get = { PlentyRegion.unitsChoice(context) },
                         set = { PlentyRegion.setUnitsChoice(context, it) },
+                        visible = { usesUnits },
                     ),
                 )
             ),
@@ -437,9 +441,9 @@ object SharedPages {
                     if (moveData) SettingsRow.Action(s(context, R.string.plenty_move_data), s(context, R.string.plenty_move_row_info), icon = R.drawable.plenty_ic_data) {
                         it.startActivity(android.content.Intent(it, family.plenty.share.PlentyTransferActivity::class.java))
                     } else null,
-                    if (bin) SettingsRow.Action(s(context, R.string.plenty_bin), icon = R.drawable.plenty_ic_bin, value = {
-                        if (openBin != null) null else family.plenty.bin.PlentyBin.all(context).size.takeIf { it > 0 }?.toString()
-                    }) { a -> (openBin ?: { x -> family.plenty.bin.PlentyBin.open(x) })(a) } else null,
+                    if (bin) SettingsRow.Action(s(context, R.string.plenty_bin), s(context, R.string.plenty_bin_info, family.plenty.bin.PlentyBin.DAYS), icon = R.drawable.plenty_ic_bin) { a ->
+                        (openBin ?: { x -> family.plenty.bin.PlentyBin.open(x) })(a)
+                    } else null,
                 )
             ),
             SettingsSection(

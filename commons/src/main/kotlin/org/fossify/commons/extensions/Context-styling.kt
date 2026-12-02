@@ -65,6 +65,9 @@ fun Context.getProperBackgroundColor() = when {
     else -> baseConfig.backgroundColor
 }
 
+/** Plenty: the accent for text and thin lines, made readable on the page (yellow shows as gold on white). */
+fun Context.getProperAccentText(): Int = if (isDynamicTheme()) getProperPrimaryColor() else family.plenty.theme.PlentyTheme.textAccent(this)
+
 fun Context.getProperPrimaryColor() = when {
     isDynamicTheme() -> resources.getColor(R.color.you_primary_color, theme)
     isWhiteTheme() || isBlackAndWhiteTheme() -> baseConfig.accentColor

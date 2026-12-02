@@ -2,9 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- the other Plenty apps: Talk, Phone, Messages and Contacts share private contacts and the recycle bin, and
+         Calendar shows their birthdays (see PlentyFamily) -->
     <queries>
-        <package android:name="org.fossify.thankyou.debug" />
-        <package android:name="org.fossify.thankyou" />
+        <package android:name="family.plenty.talk" />
+        <package android:name="family.plenty.contacts" />
+        <package android:name="family.plenty.phone" />
+        <package android:name="family.plenty.messages" />
+        <package android:name="family.plenty.talk.debug" />
+        <package android:name="family.plenty.contacts.debug" />
+        <package android:name="family.plenty.phone.debug" />
+        <package android:name="family.plenty.messages.debug" />
     </queries>
 
     <uses-feature
@@ -28,7 +36,13 @@
         android:name="com.samsung.android.providers.context.permission.WRITE_USE_APP_FEATURE_SURVEY"
         tools:node="remove" />
 
-    <uses-permission android:name="org.fossify.android.permission.WRITE_GLOBAL_SETTINGS" />
+    <!-- Plenty Talk, Phone, Messages and Contacts share their private contacts and recycle bin (PlentyFamily).
+         "signature": only apps signed with the same key as this one (the Plenty Apps key) get it. -->
+    <permission
+        android:name="family.plenty.permission.FAMILY"
+        android:label="Plenty Apps"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="family.plenty.permission.FAMILY" />
 
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -147,13 +161,11 @@
             android:name=".activities.AppLockActivity"
             android:exported="false" />
 
-        <receiver
-            android:name=".receivers.FossifyBroadcastReceiver"
+        <!-- Plenty Talk, Phone, Messages and Contacts: the shared private contacts and recycle bin -->
+        <provider
+            android:name="family.plenty.family.PlentyFamilyProvider"
+            android:authorities="${applicationId}.family"
             android:exported="true"
-            tools:ignore="ExportedReceiver">
-            <intent-filter>
-                <action android:name="org.fossify.android.GLOBAL_CONFIG_UPDATED" />
-            </intent-filter>
-        </receiver>
+            android:permission="family.plenty.permission.FAMILY" />
     </application>
 </manifest>

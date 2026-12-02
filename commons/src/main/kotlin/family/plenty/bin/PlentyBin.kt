@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import family.plenty.ui.PlentyDialogs
+import family.plenty.ui.showPlenty
 import family.plenty.ui.PlentyTopBar
 import family.plenty.ui.PlentyUi
 import org.fossify.commons.R
@@ -45,29 +46,72 @@ object PlentyBin {
 
     private fun file(c: Context) = File(c.filesDir, FILE)
 
-    private fun read(c: Context): MutableList<Entry> = synchronized(lock) {
+    /** The bin's file as text, on this phone (for the home app of Talk, Phone, Messages and Contacts). */
+    internal fun readLocalText(c: Context): String = synchronized(lock) {
         val f = file(c)
-        if (!f.exists()) return mutableListOf()
+        if (f.exists()) f.readText() else "[]"
+    }
+
+    internal fun writeLocalText(c: Context, text: String) = synchronized(lock) {
+        JSONArray(text) // only a real bin goes in
+        val tmp = File(c.filesDir, "$FILE.tmp")
+        tmp.writeText(text)
+        tmp.renameTo(file(c))
+    }
+
+    /** Talk, Phone, Messages and Contacts share one bin, kept by the home app (see PlentyFamily). */
+    private fun readText(c: Context): String {
+        val home = family.plenty.family.PlentyFamily.remoteHome(c) ?: return readLocalText(c)
         return try {
-            val a = JSONArray(f.readText())
-            (0 until a.length()).map { i ->
-                val o = a.getJSONObject(i)
-                Entry(o.getString("id"), o.getString("kind"), o.optString("title"), o.optString("detail"), o.getLong("at"), o.optString("data"))
-            }.toMutableList()
+            family.plenty.family.PlentyFamily.readStream(c, home, "bin")
         } catch (_: Exception) {
-            mutableListOf()
+            readLocalText(c)
         }
     }
 
-    private fun write(c: Context, list: List<Entry>) = synchronized(lock) {
+    private fun writeText(c: Context, text: String) {
+        val home = family.plenty.family.PlentyFamily.remoteHome(c)
+        if (home != null) {
+            try {
+                family.plenty.family.PlentyFamily.writeStream(c, home, "bin", text)
+                return
+            } catch (_: Exception) {
+            }
+        }
+        writeLocalText(c, text)
+    }
+
+    /** What this app kept in its own bin, moved into the home app's (once it isn't the home any more). */
+    internal fun moveToHome(c: Context, home: String) {
+        val mine = parse(readLocalText(c))
+        if (mine.isEmpty()) return
+        val theirs = parse(family.plenty.family.PlentyFamily.readStream(c, home, "bin"))
+        val all = (theirs + mine).distinctBy { it.id }
+        family.plenty.family.PlentyFamily.writeStream(c, home, "bin", serialise(all))
+        writeLocalText(c, "[]")
+    }
+
+    private fun parse(text: String): MutableList<Entry> = try {
+        val a = JSONArray(text)
+        (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            Entry(o.getString("id"), o.getString("kind"), o.optString("title"), o.optString("detail"), o.getLong("at"), o.optString("data"))
+        }.toMutableList()
+    } catch (_: Exception) {
+        mutableListOf()
+    }
+
+    private fun serialise(list: List<Entry>): String {
         val a = JSONArray()
         list.takeLast(MAX_ENTRIES).forEach {
             a.put(JSONObject().put("id", it.id).put("kind", it.kind).put("title", it.title).put("detail", it.detail).put("at", it.deletedAt).put("data", it.data))
         }
-        val tmp = File(c.filesDir, "$FILE.tmp")
-        tmp.writeText(a.toString())
-        tmp.renameTo(file(c))
+        return a.toString()
     }
+
+    private fun read(c: Context): MutableList<Entry> = parse(readText(c))
+
+    private fun write(c: Context, list: List<Entry>) = writeText(c, serialise(list))
 
     /** Everything in the bin, newest first, after clearing out what's older than 30 days. */
     fun all(c: Context): List<Entry> {
@@ -133,16 +177,34 @@ object PlentyBin {
         val prefs = activity.getSharedPreferences("Prefs", Context.MODE_PRIVATE)
         if (prefs.getBoolean(TOLD, false)) return
         prefs.edit().putBoolean(TOLD, true).apply()
-        PlentyDialogs.show(
-            activity,
-            activity.getString(R.string.plenty_bin_told_title),
-            activity.getString(R.string.plenty_bin_told, DAYS),
-            activity.getString(R.string.plenty_got_it), {},
-            activity.getString(R.string.plenty_bin_open), { open(activity) },
-        )
+        androidx.appcompat.app.AlertDialog.Builder(activity)
+            .setTitle(R.string.plenty_bin_told_title)
+            .setMessage(activity.getString(R.string.plenty_bin_told, DAYS))
+            .setPositiveButton(R.string.plenty_got_it, null)
+            .setNegativeButton(R.string.plenty_bin_open) { _, _ -> open(activity) }
+            .setNeutralButton(R.string.plenty_bin_empty) { _, _ -> askEmpty(activity) {} }
+            .showPlenty(activity)
     }
 
-    fun open(activity: Activity) = activity.startActivity(Intent(activity, PlentyBinActivity::class.java))
+    /** Apps with a bin of their own (Notes keeps it in the notes folder) open and empty theirs instead. */
+    var opener: ((Activity) -> Unit)? = null
+    var emptier: ((Context) -> Unit)? = null
+
+    fun open(activity: Activity) {
+        opener?.let { return it(activity) }
+        activity.startActivity(Intent(activity, PlentyBinActivity::class.java))
+    }
+
+    /** "Empty the bin? This can't be undone", then empties it (in the background). */
+    fun askEmpty(activity: Activity, done: () -> Unit) {
+        PlentyDialogs.show(activity, activity.getString(R.string.plenty_bin_empty), activity.getString(R.string.plenty_bin_empty_sure),
+            activity.getString(R.string.plenty_bin_empty), {
+                org.fossify.commons.helpers.ensureBackgroundThread {
+                    emptier?.invoke(activity) ?: empty(activity)
+                    activity.runOnUiThread { if (!activity.isDestroyed) done() }
+                }
+            }, activity.getString(R.string.cancel))
+    }
 
     fun whenDeleted(c: Context, e: Entry): String =
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(e.deletedAt))
@@ -184,7 +246,15 @@ class PlentyBinActivity : BaseSimpleActivity() {
         draw()
     }
 
+    /** Loads the bin in the background (it may be kept by another Plenty app), then shows it. */
     private fun draw() {
+        org.fossify.commons.helpers.ensureBackgroundThread {
+            val items = PlentyBin.all(this)
+            runOnUiThread { if (!isDestroyed) show(items) }
+        }
+    }
+
+    private fun show(items: List<PlentyBin.Entry>) {
         window.decorView.setBackgroundColor(getProperBackgroundColor())
         list.removeAllViews()
         list.addView(PlentyUi.text(this, getString(R.string.plenty_bin_explain, PlentyBin.DAYS), 0.92f).apply {
@@ -204,7 +274,6 @@ class PlentyBinActivity : BaseSimpleActivity() {
             card.addView(PlentyUi.text(this, "$label  ›", 1f, bold = true))
             list.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = PlentyUi.dp(this@PlentyBinActivity, 8) })
         }
-        val items = PlentyBin.all(this)
         if (items.isEmpty()) {
             list.addView(PlentyUi.text(this, getString(R.string.plenty_bin_nothing), 1f).apply {
                 gravity = Gravity.CENTER
@@ -249,12 +318,5 @@ class PlentyBinActivity : BaseSimpleActivity() {
             })
     }
 
-    private fun emptyBin() {
-        if (PlentyBin.all(this).isEmpty()) return
-        PlentyDialogs.show(this, getString(R.string.plenty_bin_empty), getString(R.string.plenty_bin_empty_sure),
-            getString(R.string.plenty_bin_empty), {
-                PlentyBin.empty(this)
-                draw()
-            }, getString(R.string.cancel))
-    }
+    private fun emptyBin() = PlentyBin.askEmpty(this) { draw() }
 }

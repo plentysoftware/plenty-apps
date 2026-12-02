@@ -225,6 +225,7 @@ Android only shows Allow restricted settings after it has said no once, which is
 
     <!-- Recycle bin -->
     <string name="plenty_bin">Recycle bin</string>
+    <string name="plenty_bin_info">Deleted things stay here for %1$d days, then they\'re gone for good. You can bring them back or empty it any time.</string>
     <string name="plenty_bin_told_title">It\'s in the recycle bin</string>
     <string name="plenty_bin_told">Things you delete stay in the recycle bin for %1$d days, so you can bring them back. After that they\'re gone for good. You can empty the bin any time.</string>
     <string name="plenty_bin_open">Open the bin</string>

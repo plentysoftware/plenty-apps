@@ -38,8 +38,8 @@ class SelectAlarmSoundDialog(
             gotSystemAlarms()
         }
 
-        view.dialogSelectAlarmYourLabel.setTextColor(activity.getProperPrimaryColor())
-        view.dialogSelectAlarmSystemLabel.setTextColor(activity.getProperPrimaryColor())
+        view.dialogSelectAlarmYourLabel.setTextColor(activity.getProperAccentText())
+        view.dialogSelectAlarmSystemLabel.setTextColor(activity.getProperAccentText())
 
         addYourAlarms()
 

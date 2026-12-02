@@ -49,10 +49,13 @@ object PlentyApps {
      */
     fun privateContactsUri(context: Context): Uri {
         val own = "${context.packageName}.contactsprovider"
-        val authority = if (context.packageManager.resolveContentProvider(own, 0) != null) own else {
-            val debug = if (context.packageName.endsWith(".debug")) ".debug" else ""
-            "$CONTACTS$debug.contactsprovider"
-        }
+        val pm = context.packageManager
+        val debug = if (context.packageName.endsWith(".debug")) ".debug" else ""
+        // this app's own, or the first of Talk, Contacts, Phone, Messages that's installed (they all share one store)
+        val authority = if (pm.resolveContentProvider(own, 0) != null) own else
+            listOf(TALK, CONTACTS, PHONE, MESSAGES).map { "$it$debug.contactsprovider" }.firstOrNull { pm.resolveContentProvider(it, 0) != null }
+                ?: "$CONTACTS$debug.contactsprovider"
         return Uri.parse("content://$authority/contacts")
     }
+
 }

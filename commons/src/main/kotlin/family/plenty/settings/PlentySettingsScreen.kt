@@ -147,7 +147,10 @@ class PlentySettingsScreen(
     // ------------------------------------------------------------------ pieces
 
     private val textColor get() = activity.getProperTextColor()
+    /** Fills (icon tiles, switches): the accent as chosen. */
     private val accent get() = activity.getProperPrimaryColor()
+    /** Text in the accent (section titles, chosen values): readable on the page. */
+    private val accentText get() = PlentyTheme.textAccent(activity)
     private val cardColor get() = family.plenty.ui.PlentyUi.cardColor(activity)
     private val textSize get() = activity.getTextSize()
     private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
@@ -238,7 +241,7 @@ class PlentySettingsScreen(
         setPadding(dp(16), dp(10), dp(16), dp(10))
     }
 
-    private fun label(value: String) = text(value, textSize * 0.9f, accent, bold = true).apply {
+    private fun label(value: String) = text(value, textSize * 0.9f, accentText, bold = true).apply {
         setPadding(dp(8), PlentyTheme.space(activity, 22), dp(8), PlentyTheme.space(activity, 8))
         ViewCompat.setAccessibilityHeading(this, true)
         contentDescription = value
@@ -337,7 +340,7 @@ class PlentySettingsScreen(
             else -> null
         }?.takeIf { row !is SettingsRow.Page || it.length <= 32 }
         if (!summary.isNullOrEmpty()) {
-            line.addView(text(summary, textSize * 0.85f, if (row is SettingsRow.Choice<*>) accent else textColor).apply {
+            line.addView(text(summary, textSize * 0.85f, if (row is SettingsRow.Choice<*>) accentText else textColor).apply {
                 if (row !is SettingsRow.Choice<*>) alpha = 0.7f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END

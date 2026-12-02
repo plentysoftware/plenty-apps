@@ -26,6 +26,9 @@ object PlentyDialogs {
         val edge = if (PlentyTheme.highContrast(activity) || PlentyTheme.isSimple(activity)) PlentyTheme.mix(text, page, 0.6f) else 0
         val inset = PlentyUi.dp(activity, 16)
         dialog.window?.setBackgroundDrawable(InsetDrawable(PlentyUi.rounded(activity, card, 28, stroke = edge), inset))
+        // the title and words in the page's text colour on every dialog (the theme's own can be washed out)
+        dialog.findViewById<android.widget.TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(text)
+        dialog.findViewById<android.widget.TextView>(android.R.id.message)?.setTextColor(text)
         if (dialog !is AlertDialog) return
         val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         positive?.let { filled(activity, it, PlentyTheme.buttonColor(activity)) }

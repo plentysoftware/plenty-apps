@@ -44,4 +44,17 @@
     <string name="plenty_move_not_understood">That code isn\'t something %1$s can use.</string>
     <string name="plenty_scan_signin_prompt">Point the camera at the code on the Plenty Connect sign-in page</string>
     <string name="plenty_scan_not_signin">That isn\'t a Plenty Connect sign-in code. Open the server\'s web page and scan the code under Sign in with your phone.</string>
+    <!-- Password-protected files -->
+    <string name="plenty_protect_title">Protect this file with a password?</string>
+    <string name="plenty_protect_body">Anyone who gets the file then needs the password to open it. It isn\'t kept anywhere: if you forget it, the file can\'t be opened.</string>
+    <string name="plenty_protect_password">Password</string>
+    <string name="plenty_protect_again">The password again</string>
+    <string name="plenty_protect_lock">Protect it</string>
+    <string name="plenty_protect_skip">No password</string>
+    <string name="plenty_protect_too_short">At least %1$d characters. A few words works well.</string>
+    <string name="plenty_protect_mismatch">The two passwords aren\'t the same.</string>
+    <string name="plenty_protect_open_title">This file has a password</string>
+    <string name="plenty_protect_open_body">Type the password %1$s was protected with.</string>
+    <string name="plenty_protect_open">Open</string>
+    <string name="plenty_protect_wrong">That password isn\'t right, or the file was changed.</string>
 </resources>

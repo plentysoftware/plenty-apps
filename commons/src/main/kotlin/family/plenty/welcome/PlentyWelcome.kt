@@ -158,7 +158,7 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
     }
 
     private fun button(holder: LinearLayout, label: String, main: Boolean, onClick: () -> Unit) {
-        val accent = if (main) PlentyTheme.buttonColor(this) else getProperPrimaryColor()
+        val accent = if (main) PlentyTheme.buttonColor(this) else PlentyTheme.textAccent(this)
         holder.addView(TextView(this).apply {
             text = label
             gravity = Gravity.CENTER
@@ -186,7 +186,7 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
 
     private fun welcome(page: LinearLayout, buttons: LinearLayout) {
         heading(page, applicationInfo.icon, getString(R.string.plenty_welcome_title, appName), getString(R.string.plenty_welcome_body))
-        page.addView(PlentyUi.text(this, getString(R.string.plenty_welcome_free), 0.9f, getProperPrimaryColor(), bold = true).apply { gravity = Gravity.CENTER })
+        page.addView(PlentyUi.text(this, getString(R.string.plenty_welcome_free), 0.9f, PlentyTheme.textAccent(this), bold = true).apply { gravity = Gravity.CENTER })
         button(buttons, getString(R.string.plenty_welcome_start), true) { next() }
     }
 
