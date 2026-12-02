@@ -26,7 +26,7 @@ import java.io.File
  * shared through [PlentyFileProvider] (make it with [PlentyFileProvider.file]).
  */
 class SendOnce(
-    private val activity: BaseSimpleActivity,
+    private val activity: android.app.Activity,
     title: String,
     private val text: String,
     private val file: File? = null,
