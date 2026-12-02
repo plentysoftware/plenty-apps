@@ -31,6 +31,8 @@ class SendOnce(
     private val text: String,
     private val file: File? = null,
     private val mimeType: String = "text/plain",
+    /** What "Bluetooth or another app" sends as text, if not [text] itself (a message with links, say). */
+    private val shareText: String = text,
 ) {
     private var sender: PlentyLan.Sender? = null
 
@@ -80,7 +82,7 @@ class SendOnce(
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             } else {
                 type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, text)
+                putExtra(Intent.EXTRA_TEXT, shareText)
             }
             putExtra(Intent.EXTRA_SUBJECT, title)
         }
