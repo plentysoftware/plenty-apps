@@ -317,7 +317,10 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
                 }
             }
         }
-        button(buttons, getString(R.string.plenty_welcome_join_no), false) { finishWelcome() }
+        button(buttons, getString(R.string.plenty_connect_leave_separate), false) {
+            family.plenty.connect.ConnectWelcomeBack.setNever(this, true)
+            finishWelcome()
+        }
         button(buttons, getString(R.string.plenty_connect_or_scan), false) {
             PlentyWelcome.setDone(this)
             PlentyScanActivity.start(this, PlentyScanActivity.JOIN)

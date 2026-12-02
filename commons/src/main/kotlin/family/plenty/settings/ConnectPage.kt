@@ -105,6 +105,8 @@ object ConnectPage {
                     ConfirmationDialog(activity, activity.getString(R.string.plenty_connect_leave_one_confirm, client.serverName ?: ""), 0, R.string.plenty_connect_leave, R.string.cancel) {
                         ensureBackgroundThread {
                             ConnectFamilyProvider.forget(activity, client)
+                            // left on purpose: don't ask "Welcome back" again (join by hand any time)
+                            family.plenty.connect.ConnectWelcomeBack.setNever(activity, true)
                             here = null
                             lookedUp = 0
                             activity.runOnUiThread { redraw() }

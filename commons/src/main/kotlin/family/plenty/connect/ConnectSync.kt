@@ -32,6 +32,7 @@ object ConnectSync {
     fun register(context: Context, sync: (Context, Boolean, (String?) -> Unit) -> Unit) {
         syncer = sync
         schedule(context)
+        (context.applicationContext as? android.app.Application)?.let { ConnectWelcomeBack.watch(it) }
     }
 
     /** (Re)schedules the background sync at the phone's interval, or stops it if this app isn't joined. */

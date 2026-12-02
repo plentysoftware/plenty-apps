@@ -69,6 +69,8 @@
     <string name="plenty_connect_welcome_back">Welcome back, %1$s</string>
     <string name="plenty_connect_welcome_back_text">You\'re already connected to %1$s on this phone. Connect this app too: no QR code needed.</string>
     <string name="plenty_connect_connect_this">Connect this app</string>
+    <string name="plenty_connect_leave_separate">No, leave separate</string>
+    <string name="plenty_connect_welcome_back_ask">You\'re already connected to %1$s in another Plenty app on this phone. Connect this app too? No QR code needed. If you leave it separate, you won\'t be asked again; you can still join it any time by scanning the server\'s QR code in its Plenty Connect settings.</string>
     <string name="plenty_connect_connecting">Connecting…</string>
     <string name="plenty_connect_or_scan">Or scan a different QR code</string>
     <!-- 0.6: the status card and settings -->
