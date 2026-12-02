@@ -203,7 +203,13 @@ class PlentyTransferActivity : BaseSimpleActivity() {
                 toast(R.string.plenty_move_receiving)
                 ensureBackgroundThread {
                     val message = try {
-                        if (app == null) s(R.string.plenty_move_failed) else app.import(this, PlentyLan.receive(offer), null)
+                        if (app == null) s(R.string.plenty_move_failed) else {
+                            val bytes = PlentyLan.receive(offer)
+                            // one thing sent with Send once (a contact, note, event or list as text), or a whole export
+                            val head = bytes.take(4).toByteArray()
+                            val isFile = head.size >= 2 && ((head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) || head[0] == '{'.code.toByte() || head[0] == '['.code.toByte() || PlentyProtect.isLocked(bytes))
+                            if (isFile) app.import(this, bytes, null) else app.importText(this, bytes.toString(Charsets.UTF_8)) ?: getString(R.string.plenty_move_not_understood, app.appName)
+                        }
                     } catch (e: Exception) {
                         e.message ?: s(R.string.plenty_move_failed)
                     }

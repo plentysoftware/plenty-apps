@@ -32,28 +32,43 @@ class SendOnce(
     private val file: File? = null,
     private val mimeType: String = "text/plain",
 ) {
+    private var sender: PlentyLan.Sender? = null
+
     init {
         val pad = (20 * activity.resources.displayMetrics.density).toInt()
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, 0, pad, 0)
         }
-        val qr = qr(text, (260 * activity.resources.displayMetrics.density).toInt())
-        if (qr != null) {
+        val size = (260 * activity.resources.displayMetrics.density).toInt()
+        // Small things go inside the QR code itself (any phone's camera reads a contact, an event or text).
+        // Too big for that: the QR code holds a one-time link and key, and the other phone fetches it over Wi-Fi,
+        // encrypted, straight from this one. With neither, Bluetooth or another app through Android's share sheet.
+        var qr = qr(text, size)
+        var hint = R.string.plenty_send_once_hint
+        if (qr == null) {
+            sender = PlentyLan.send(activity.packageName, title, text.toByteArray()) {}
+            sender?.let {
+                qr = qr(it.offer.link(), size)
+                hint = R.string.plenty_send_once_wifi
+            }
+        }
+        qr?.let { bitmap ->
             box.addView(ImageView(activity).apply {
-                setImageBitmap(qr)
+                setImageBitmap(bitmap)
                 contentDescription = activity.getString(R.string.plenty_send_once_qr, title)
                 adjustViewBounds = true
             })
         }
         box.addView(TextView(activity).apply {
-            setText(if (qr != null) R.string.plenty_send_once_hint else R.string.plenty_send_once_too_big)
+            setText(if (qr != null) hint else R.string.plenty_send_once_too_big)
             setTextColor(activity.getProperTextColor())
             setPadding(0, pad / 2, 0, 0)
         })
         activity.getAlertDialogBuilder()
             .setPositiveButton(R.string.plenty_send_another_way) { _, _ -> shareSheet(title) }
             .setNegativeButton(R.string.plenty_done, null)
+            .setOnDismissListener { sender?.stop() }
             .apply { activity.setupDialogStuff(box, this, titleText = activity.getString(R.string.plenty_send_once_title, title)) }
     }
 
