@@ -105,6 +105,7 @@
         <activity
             android:name="family.plenty.connect.ConnectAutoJoinActivity"
             android:exported="true"
+            android:permission="family.plenty.permission.FAMILY"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
