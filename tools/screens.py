@@ -121,9 +121,14 @@ def signature(root):
 
 
 def top():
-    out = shell("dumpsys window | grep -E 'mCurrentFocus' | head -1")
-    m = re.search(r"([a-zA-Z0-9_.]+)/([a-zA-Z0-9_.$]+)", out)
-    return (m.group(1), m.group(2)) if m else ("", "")
+    # the resumed activity (mCurrentFocus can be empty or a popup window on newer Android)
+    for cmd in ("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | head -1",
+                "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2"):
+        out = shell(cmd)
+        m = re.search(r"([a-zA-Z0-9_.]+)/([a-zA-Z0-9_.$]+)", out)
+        if m:
+            return (m.group(1), m.group(2))
+    return ("", "")
 
 
 def tap(n):
