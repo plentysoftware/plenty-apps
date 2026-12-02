@@ -294,11 +294,15 @@ def run(mode):
     shot(f"{mode}: main screen")
     # every tab in the bottom bar, and the top bar buttons
     root = dump()
+    main_screen = top()
     for name, n in clickables(root):
         b = bounds(n)
         if b and b[1] > 1700 and not SKIP.search(name):
             tap(n)
             shot(f"{mode}: tab {name}")
+            # a button that opened another screen (a + button): back to the main screen for the next tab
+            if top() != main_screen:
+                back()
     crash = crashed()
     if crash:
         problems.append(f"CRASH on the main screens ({mode})\n```\n{crash}\n```")
