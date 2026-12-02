@@ -91,8 +91,9 @@ object ConnectPage {
                 SettingsRow.Action(s(R.string.plenty_connect_encrypted), s(R.string.plenty_connect_encrypted_info), value = {
                     s(if (client.isEncrypted) R.string.plenty_connect_encrypted_yes else R.string.plenty_connect_encrypted_no)
                 }) {},
-                SettingsRow.Action(s(R.string.plenty_connect_local), s(R.string.plenty_connect_home_info), value = { client.home ?: s(R.string.plenty_connect_none) }) {},
-                SettingsRow.Action(s(R.string.plenty_connect_public), s(R.string.plenty_connect_away_info), value = { client.away ?: s(R.string.plenty_connect_public_none) }) {},
+                // each address on its own lines, label above and the whole address below it (long ones wrap)
+                SettingsRow.Custom(s(R.string.plenty_connect_local)) { a -> addressRow(a, a.getString(R.string.plenty_connect_local), client.home?.takeIf { it.isNotBlank() } ?: a.getString(R.string.plenty_connect_none)) },
+                SettingsRow.Custom(s(R.string.plenty_connect_public)) { a -> addressRow(a, a.getString(R.string.plenty_connect_public), client.away?.takeIf { it.isNotBlank() } ?: a.getString(R.string.plenty_connect_public_none)) },
             )))
             sections.add(SettingsSection(s(R.string.plenty_connect_what_label), kinds.map { (kind, title) ->
                 SettingsRow.Toggle(title = title, get = { Connect.sends(activity, kind) }, set = {
@@ -180,6 +181,18 @@ object ConnectPage {
             }
         })
         return SettingsSection(null, rows)
+    }
+
+    private fun addressRow(a: Activity, label: String, value: String): View = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        val pad = PlentyUi.dp(a, 16)
+        setPadding(pad, PlentyUi.dp(a, 12), pad, PlentyUi.dp(a, 12))
+        addView(PlentyUi.text(a, label, 1f))
+        addView(PlentyUi.text(a, value, 0.9f, PlentyTheme.textAccent(a)).apply {
+            setPadding(0, PlentyUi.dp(a, 2), 0, 0)
+            setTextIsSelectable(true)
+        })
+        contentDescription = "$label: $value"
     }
 
     /** The big card at the top: all right or the problem, the server, who you are, this phone, the last sync. */
