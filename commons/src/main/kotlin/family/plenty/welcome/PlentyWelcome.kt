@@ -42,6 +42,27 @@ object PlentyWelcome {
         return true
     }
 
+    /**
+     * An app's own "bring in a backup" step, instead of the usual one (Plenty Maps: maps and saved places from a
+     * folder, or start by downloading the world map). [Restore.run] opens the app's own screen; the welcome moves
+     * on to the next step when you come back.
+     */
+    class Restore(val title: String, val body: String, val fresh: String, val restore: String, val run: (Activity) -> Unit)
+
+    var restore: Restore? = null
+
+    /** Whether to offer joining Plenty Connect as the last step (apps that don't sync yet leave it out). */
+    var offerJoin = true
+
+    /** One more point on the privacy page, for what's particular to this app (title to words). */
+    var privacyNote: Pair<String, String>? = null
+
+    /** Where "Read the full privacy policy" goes, if the app has its own. */
+    var privacyUrl: String = PRIVACY_URL
+
+    /** Called when the welcome is done (Plenty Maps carries on to its own first start from here). */
+    var then: ((Activity) -> Unit)? = null
+
     fun done(context: Context) = context.getSharedPreferences("Prefs", Context.MODE_PRIVATE).getBoolean(DONE, false)
     fun setDone(context: Context) = context.getSharedPreferences("Prefs", Context.MODE_PRIVATE).edit().putBoolean(DONE, true).apply()
 }
@@ -106,6 +127,10 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
             setPadding(dp(24), dp(8), dp(24), dp(20))
         }
         root.addView(buttons)
+        if (step >= steps) {
+            finishWelcome()
+            return
+        }
         when (step) {
             0 -> welcome(page, buttons)
             1 -> privacy(page, buttons)
@@ -118,8 +143,8 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
     private fun dots() = LinearLayout(this).apply {
         gravity = Gravity.CENTER
         setPadding(0, dp(16), 0, 0)
-        contentDescription = getString(R.string.plenty_welcome_step, step + 1, 4)
-        repeat(4) { i ->
+        contentDescription = getString(R.string.plenty_welcome_step, step + 1, steps)
+        repeat(steps) { i ->
             addView(View(this@PlentyWelcomeActivity).apply {
                 background = PlentyUi.rounded(this@PlentyWelcomeActivity,
                     if (i == step) getProperPrimaryColor() else PlentyTheme.mix(getProperTextColor(), getProperBackgroundColor(), 0.8f), 4)
@@ -174,13 +199,16 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
     }
 
+    private val steps get() = if (PlentyWelcome.offerJoin) 4 else 3
+
     private fun next() {
         step++
-        if (step > 3) finishWelcome() else draw()
+        if (step >= steps) finishWelcome() else draw()
     }
 
     private fun finishWelcome() {
         PlentyWelcome.setDone(this)
+        PlentyWelcome.then?.invoke(this)
         finish()
     }
 
@@ -196,16 +224,26 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
         point(page, getString(R.string.plenty_welcome_p2_title), getString(R.string.plenty_welcome_p2))
         point(page, getString(R.string.plenty_welcome_p3_title), getString(R.string.plenty_welcome_p3))
         point(page, getString(R.string.plenty_welcome_p4_title), getString(R.string.plenty_welcome_p4))
+        PlentyWelcome.privacyNote?.let { (t, b) -> point(page, t, b) }
         button(buttons, getString(R.string.plenty_welcome_agree), true) { next() }
         button(buttons, getString(R.string.plenty_welcome_read_more), false) {
             try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PlentyWelcome.PRIVACY_URL)))
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PlentyWelcome.privacyUrl)))
             } catch (_: Exception) {
             }
         }
     }
 
     private fun backup(page: LinearLayout, buttons: LinearLayout) {
+        PlentyWelcome.restore?.let { r ->
+            heading(page, null, r.title, r.body)
+            button(buttons, r.fresh, true) { next() }
+            button(buttons, r.restore, false) {
+                step++
+                r.run(this)
+            }
+            return
+        }
         heading(page, null, getString(R.string.plenty_welcome_backup_title), getString(R.string.plenty_welcome_backup_body, appName))
         // Start fresh is the usual answer, so it's the main button; bringing in a backup is the other choice.
         button(buttons, getString(R.string.plenty_welcome_backup_no), true) { next() }
