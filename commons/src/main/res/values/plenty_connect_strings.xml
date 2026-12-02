@@ -64,6 +64,8 @@
     <string name="plenty_connect_syncs_notes">Notes, household notes</string>
     <string name="plenty_connect_syncs_todo">To-do lists, household lists, Home Assistant</string>
     <string name="plenty_connect_syncs_maps">Saved places and lists, maps</string>
+    <string name="plenty_connect_syncs_clock">Alarms, timers and world clocks</string>
+    <string name="plenty_connect_syncs_recorder">Voice recordings</string>
     <string name="plenty_connect_syncs_connect">Looks after the server (admins)</string>
     <!-- 0.6: an app installed later, on a phone that's already joined -->
     <string name="plenty_connect_welcome_back">Welcome back, %1$s</string>

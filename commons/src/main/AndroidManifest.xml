@@ -24,6 +24,10 @@
         <package android:name="family.plenty.todo.debug" />
         <package android:name="family.plenty.maps.debug" />
         <package android:name="family.plenty.connect.debug" />
+        <package android:name="family.plenty.clock" />
+        <package android:name="family.plenty.recorder" />
+        <package android:name="family.plenty.clock.debug" />
+        <package android:name="family.plenty.recorder.debug" />
     </queries>
 
     <uses-feature
