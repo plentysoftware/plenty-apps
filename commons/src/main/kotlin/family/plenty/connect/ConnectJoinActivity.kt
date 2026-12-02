@@ -3,9 +3,10 @@ package family.plenty.connect
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.InputType
-import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -13,32 +14,35 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import com.google.android.material.button.MaterialButton
 import family.plenty.theme.PlentyTheme
+import family.plenty.ui.PlentyUi
 import org.fossify.commons.R
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.databinding.PlentyActivitySettingsBinding
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
-import org.fossify.commons.extensions.getBottomNavigationBackgroundColor
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
-import org.fossify.commons.extensions.getTextSize
 import org.fossify.commons.helpers.NavigationIcon
 import org.fossify.commons.helpers.ensureBackgroundThread
 
 /**
  * Joins a Plenty Connect server. Opened by the link in the server's QR code (point the phone's camera at
- * it), or with a link pasted in this app's Plenty Connect settings. Asks for your name if the code wasn't
- * made for someone already on the server, then joins.
+ * it), or with a link pasted in this app's Plenty Connect settings.
+ *
+ * It first asks the server who the code is for: a code made for someone shows their name, filled in and locked;
+ * any other code asks for a name. It shows both addresses on their own lines, and the other Plenty apps on this
+ * phone, ticked, so they join too (as the same person, without scanning again; see [ConnectFamily]).
  */
 class ConnectJoinActivity : BaseSimpleActivity() {
     private lateinit var binding: PlentyActivitySettingsBinding
+    private var drawn = false
 
     override fun getAppIconIDs() = arrayListOf<Int>()
     override fun getAppLauncherName() = ""
     override fun getRepositoryName() = null
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun dp(v: Int) = PlentyUi.dp(this, v)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,33 +55,28 @@ class ConnectJoinActivity : BaseSimpleActivity() {
     override fun onResume() {
         super.onResume()
         setupTopAppBar(binding.plentySettingsAppbar, NavigationIcon.Arrow)
-        draw()
+        if (!drawn) draw() // once: joining must not be undone by coming back to the screen
+        drawn = true
+    }
+
+    private fun line(value: String, scale: Float = 1f, bold: Boolean = false, faint: Boolean = false) = PlentyUi.text(this, value, scale, bold = bold).apply {
+        setPadding(0, dp(4), 0, dp(4))
+        if (faint) alpha = 0.8f
     }
 
     private fun draw() {
         val holder = binding.plentySettingsHolder
         holder.removeAllViews()
         binding.root.setBackgroundColor(getProperBackgroundColor())
-        val text = getProperTextColor()
-        val size = getTextSize()
         val link = (intent.dataString ?: intent.getStringExtra(EXTRA_LINK))?.let { ConnectProtocol.parseJoinLink(it) }
         val client = Connect.client(this)
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.plenty_card)
-            backgroundTintList = ColorStateList.valueOf(getBottomNavigationBackgroundColor())
             setPadding(dp(20), dp(20), dp(20), dp(20))
+            PlentyUi.card(this, 20)
         }
         holder.addView(card)
-
-        fun line(value: String, scale: Float = 1f, bold: Boolean = false) = TextView(this).apply {
-            this.text = value
-            setTextColor(text)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, size * scale)
-            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(4), 0, dp(4))
-        }
 
         when {
             link == null -> card.addView(line(getString(R.string.plenty_connect_bad_link)))
@@ -86,66 +85,161 @@ class ConnectJoinActivity : BaseSimpleActivity() {
                 card.addView(line(getString(R.string.plenty_connect_already_text)))
             }
 
-            else -> {
-                card.addView(line(getString(R.string.plenty_connect_join_title), 1.25f, true).apply { ViewCompat.setAccessibilityHeading(this, true) })
-                card.addView(line(getString(R.string.plenty_connect_join_text)).apply { alpha = 0.85f })
-                // Say exactly where this phone would send its data, so a link from somewhere else can't hide it.
-                val where = listOfNotNull(link.home, link.away).joinToString("\n") { java.net.URI(it).host ?: it }
-                card.addView(line(getString(R.string.plenty_connect_join_where, where), 0.9f, true))
-                card.addView(line(getString(if (link.keyFingerprint != null) R.string.plenty_connect_join_verified else R.string.plenty_connect_join_unverified), 0.85f).apply { alpha = 0.85f })
-                val name = EditText(this).apply {
-                    hint = getString(R.string.plenty_connect_your_name)
-                    contentDescription = getString(R.string.plenty_connect_your_name)
-                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
-                    setTextColor(text)
-                    minHeight = dp(56)
+            else -> joinForm(card, link, client)
+        }
+    }
+
+    private fun joinForm(card: LinearLayout, link: ConnectProtocol.JoinLink, client: ConnectClient) {
+        card.addView(line(getString(R.string.plenty_connect_join_title), 1.25f, true).apply { ViewCompat.setAccessibilityHeading(this, true) })
+        val house = line(getString(R.string.plenty_connect_checking), 1f, bold = true).apply { setTextColor(PlentyTheme.textAccent(this@ConnectJoinActivity)) }
+        card.addView(house)
+        card.addView(line(getString(R.string.plenty_connect_join_text), faint = true))
+
+        // Where this phone would send its data, each address on its own line, so a link from elsewhere can't hide it
+        val where = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = PlentyUi.rounded(context, PlentyTheme.mix(getProperTextColor(), getProperBackgroundColor(), 0.92f), 14)
+        }
+        fun addressRows(home: String?, away: String?) {
+            where.removeAllViews()
+            fun row(label: String, value: String) {
+                where.addView(line(label, 0.85f, bold = true).apply { setPadding(0, dp(2), 0, 0) })
+                where.addView(line(value, 0.95f, faint = true).apply { setPadding(0, 0, 0, dp(4)) })
+            }
+            row(getString(R.string.plenty_connect_local), home?.let(::host) ?: getString(R.string.plenty_connect_none))
+            row(getString(R.string.plenty_connect_public), away?.let(::host) ?: getString(R.string.plenty_connect_public_none))
+        }
+        addressRows(link.home, link.away)
+        card.addView(where, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8); bottomMargin = dp(4) })
+        card.addView(line(getString(if (link.keyFingerprint != null) R.string.plenty_connect_join_verified else R.string.plenty_connect_join_unverified), 0.85f, faint = true))
+
+        val name = EditText(this).apply {
+            hint = getString(R.string.plenty_connect_your_name)
+            contentDescription = getString(R.string.plenty_connect_your_name)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            setTextColor(getProperTextColor())
+            minHeight = dp(56)
+        }
+        val nameNote = line(getString(R.string.plenty_connect_name_note), 0.8f, faint = true)
+        card.addView(name)
+        card.addView(nameNote)
+
+        // The other Plenty apps on this phone, ticked: they join too
+        val others = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        card.addView(others)
+        val picks = LinkedHashMap<String, CheckBox>()
+
+        val status = line("").apply { beGone() }
+        val progress = ProgressBar(this).apply { beGone() }
+        val button = MaterialButton(this).apply {
+            text = getString(R.string.plenty_connect_join)
+            minHeight = dp(56)
+            backgroundTintList = ColorStateList.valueOf(getProperPrimaryColor())
+            setTextColor(PlentyTheme.onColor(getProperPrimaryColor()))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) }
+        }
+        card.addView(button)
+        card.addView(progress.apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(12) } })
+        card.addView(status)
+
+        var locked: String? = null
+        ensureBackgroundThread {
+            val preview = try {
+                client.preview(link)
+            } catch (e: Exception) {
+                null // the join itself says what's wrong
+            }
+            val apps = ConnectFamily.others(this).map { it to ConnectFamily.status(this, it) }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                house.text = preview?.house?.takeIf { it.isNotEmpty() }?.let { getString(R.string.plenty_connect_join_house, it) } ?: getString(R.string.plenty_connect)
+                if (preview != null) addressRows(preview.home, preview.away)
+                preview?.person?.let { who ->
+                    locked = who
+                    name.setText(who)
+                    name.isEnabled = false
+                    name.alpha = 0.7f
+                    name.contentDescription = getString(R.string.plenty_connect_join_as, who)
+                    nameNote.text = getString(R.string.plenty_connect_name_locked, who)
                 }
-                card.addView(name)
-                card.addView(line(getString(R.string.plenty_connect_name_note), 0.8f).apply { alpha = 0.75f })
-                val status = line("").apply { beGone() }
-                val progress = ProgressBar(this).apply { beGone() }
-                val button = MaterialButton(this).apply {
-                    this.text = getString(R.string.plenty_connect_join)
-                    minHeight = dp(56)
-                    backgroundTintList = ColorStateList.valueOf(getProperPrimaryColor())
-                    setTextColor(PlentyTheme.onColor(getProperPrimaryColor()))
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) }
-                }
-                card.addView(button)
-                card.addView(progress.apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(12) } })
-                card.addView(status)
-                button.setOnClickListener {
-                    button.isEnabled = false
-                    progress.beVisible()
-                    status.beGone()
-                    val given = name.text.toString().trim().ifEmpty { null }
-                    ensureBackgroundThread {
-                        val problem = try {
-                            client.join(link, Connect.deviceName(), given)
-                            null
-                        } catch (e: Exception) {
-                            e.message ?: getString(R.string.plenty_connect_failed)
+                if (apps.isNotEmpty()) {
+                    others.addView(line(getString(R.string.plenty_connect_others_title), 1.05f, bold = true).apply { setPadding(0, dp(18), 0, dp(2)) })
+                    others.addView(line(getString(R.string.plenty_connect_others_text), 0.85f, faint = true))
+                    for ((pkg, st) in apps) {
+                        val already = st?.joined == true
+                        val box = CheckBox(this).apply {
+                            text = ConnectFamily.appName(context, pkg)
+                            setTextColor(getProperTextColor())
+                            isChecked = !already && st != null
+                            isEnabled = !already && st != null
+                            minHeight = dp(48)
+                            buttonTintList = ColorStateList.valueOf(getProperPrimaryColor())
                         }
-                        runOnUiThread {
-                            progress.beGone()
-                            if (problem == null) {
-                                Connect.setLastSync(this, 0)
-                                status.text = getString(R.string.plenty_connect_joined, client.serverName ?: "")
-                                status.announceForAccessibility(status.text)
-                                button.text = getString(R.string.plenty_got_it)
-                                button.isEnabled = true
-                                button.setOnClickListener { finish() }
-                            } else {
-                                status.text = problem
-                                status.announceForAccessibility(problem)
-                                button.isEnabled = true
-                            }
-                            status.beVisible()
-                        }
+                        val sub = line(
+                            when {
+                                already -> getString(R.string.plenty_connect_already_joined)
+                                st == null -> getString(R.string.plenty_connect_needs_update)
+                                else -> ConnectFamily.whatItSyncs(this, pkg)
+                            }, 0.8f, faint = true,
+                        ).apply { setPadding(dp(32), 0, 0, dp(6)) }
+                        others.addView(box)
+                        others.addView(sub)
+                        if (!already && st != null) picks[pkg] = box
                     }
                 }
             }
         }
+
+        button.setOnClickListener {
+            button.isEnabled = false
+            progress.beVisible()
+            status.beGone()
+            val given = if (locked != null) null else name.text.toString().trim().ifEmpty { null }
+            val want = picks.filter { it.value.isChecked }.keys.toList()
+            ensureBackgroundThread {
+                var problem: String? = null
+                var also: Map<String, String?> = emptyMap()
+                try {
+                    client.join(link, Connect.deviceName(), given)
+                    Connect.setLastSync(this, 0)
+                    ConnectSync.schedule(this)
+                    ConnectSync.soon(this, 2)
+                    also = ConnectFamily.joinOthers(this, client, want)
+                } catch (e: Exception) {
+                    problem = e.message ?: getString(R.string.plenty_connect_failed)
+                }
+                runOnUiThread {
+                    progress.beGone()
+                    if (problem == null) {
+                        val ok = also.filter { it.value == null }.keys.map { ConnectFamily.appName(this, it) }
+                        val bad = also.filter { it.value != null }.map { getString(R.string.plenty_connect_joined_problem, ConnectFamily.appName(this, it.key), it.value) }
+                        status.text = listOfNotNull(
+                            getString(R.string.plenty_connect_joined, client.serverName ?: ""),
+                            ok.takeIf { it.isNotEmpty() }?.let { getString(R.string.plenty_connect_joined_too, it.joinToString(", ")) },
+                            bad.takeIf { it.isNotEmpty() }?.joinToString("\n"),
+                        ).joinToString("\n\n")
+                        status.announceForAccessibility(status.text)
+                        others.visibility = View.GONE
+                        button.text = getString(R.string.plenty_got_it)
+                        button.isEnabled = true
+                        button.setOnClickListener { finish() }
+                    } else {
+                        status.text = problem
+                        status.announceForAccessibility(problem)
+                        button.isEnabled = true
+                    }
+                    status.beVisible()
+                }
+            }
+        }
+    }
+
+    private fun host(url: String) = try {
+        val u = java.net.URI(url)
+        (u.host ?: url) + if (u.port > 0) ":${u.port}" else ""
+    } catch (_: Exception) {
+        url
     }
 
     companion object {

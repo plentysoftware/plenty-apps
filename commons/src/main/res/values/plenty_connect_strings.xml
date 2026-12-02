@@ -3,7 +3,7 @@
 <resources>
     <string name="plenty_connect">Plenty Connect</string>
     <string name="plenty_connect_desc">Your household\'s own server. Keeps your phones in step, and keeps a copy at home.</string>
-    <string name="plenty_connect_bad_link">That isn\'t a Plenty Connect join link. On the server\'s web page, open Phones and tap Add a phone for a new one.</string>
+    <string name="plenty_connect_bad_link">That isn\'t a Plenty Connect join link. On the server\'s web page, tap Add a device for a new one.</string>
     <string name="plenty_connect_already">Already connected to %1$s</string>
     <string name="plenty_connect_already_text">To join a different server, leave this one first in Plenty Connect settings.</string>
     <string name="plenty_connect_join_title">Join your Plenty Connect server</string>
@@ -13,13 +13,15 @@
     <string name="plenty_connect_join">Join</string>
     <string name="plenty_connect_failed">Couldn\'t join. Check the phone can reach the server and try again.</string>
     <string name="plenty_connect_joined">Joined %1$s. Your data will start syncing now.</string>
+    <string name="plenty_connect_joined_too">Also connected: %1$s.</string>
+    <string name="plenty_connect_joined_problem">%1$s: %2$s</string>
     <string name="plenty_connect_status">Status</string>
     <string name="plenty_connect_not_set_up">Not set up</string>
     <string name="plenty_connect_connected">Connected to %1$s</string>
-    <string name="plenty_connect_how">To join: on the server\'s web page, open Phones and tap Add a phone, then scan the QR code with the button below. You can also copy the link and paste it.</string>
+    <string name="plenty_connect_how">To join: on the server\'s web page, tap Add a device, then scan the QR code with the button below. You can also copy the link and paste it.</string>
     <string name="plenty_connect_paste">Paste a join link</string>
     <string name="plenty_connect_scan">Scan the QR code</string>
-    <string name="plenty_connect_scan_info">On your Plenty Connect server\'s web page, open Phones and tap Add a phone, then scan the code it shows. The code holds the server\'s key, so this phone knows it\'s really your server, and everything it sends is encrypted, even at home over plain http.</string>
+    <string name="plenty_connect_scan_info">On your Plenty Connect server\'s web page, tap Add a device, then scan the code it shows. The code holds the server\'s key, so this phone knows it\'s really your server, and everything it sends is encrypted, even at home over plain http.</string>
     <string name="plenty_connect_encrypted">Encrypted link</string>
     <string name="plenty_connect_encrypted_info">Everything this phone sends to the server and gets back is encrypted with the server\'s own key, which came in the QR code. Each request is also signed with this phone\'s key, so no one else can pretend to be it.</string>
     <string name="plenty_connect_encrypted_yes">On</string>
@@ -42,4 +44,49 @@
     <string name="plenty_connect_join_where">This phone will sync with:\n%s</string>
     <string name="plenty_connect_join_verified">The QR code carries the server\'s key, so the phone checks it\'s really your server before sending anything, and everything is encrypted.</string>
     <string name="plenty_connect_join_unverified">This code doesn\'t carry the server\'s key (an older server), so only join if you scanned it from your own server\'s web page.</string>
+    <!-- 0.6: the join screen -->
+    <string name="plenty_connect_join_house">Joining %1$s</string>
+    <string name="plenty_connect_join_as">Joining as %1$s</string>
+    <string name="plenty_connect_name_locked">This code was made for %1$s, so the name comes from the server.</string>
+    <string name="plenty_connect_checking">Checking the code…</string>
+    <string name="plenty_connect_local">Local (at home)</string>
+    <string name="plenty_connect_public">Public (away from home)</string>
+    <string name="plenty_connect_public_none">Not set: syncs only at home</string>
+    <string name="plenty_connect_others_title">Connect the other Plenty apps on this phone too</string>
+    <string name="plenty_connect_others_text">They join as you, with no more scanning. Untick any you don\'t want.</string>
+    <string name="plenty_connect_already_joined">Already connected</string>
+    <string name="plenty_connect_needs_update">Update this app to connect it here</string>
+    <string name="plenty_connect_syncs_talk">Contacts, calls and texts</string>
+    <string name="plenty_connect_syncs_phone">Contacts and calls</string>
+    <string name="plenty_connect_syncs_messages">Texts</string>
+    <string name="plenty_connect_syncs_contacts">Contacts and family contacts</string>
+    <string name="plenty_connect_syncs_calendar">Calendars and events, household calendars</string>
+    <string name="plenty_connect_syncs_notes">Notes, household notes</string>
+    <string name="plenty_connect_syncs_todo">To-do lists, household lists, Home Assistant</string>
+    <string name="plenty_connect_syncs_maps">Saved places and lists, maps</string>
+    <string name="plenty_connect_syncs_connect">Looks after the server (admins)</string>
+    <!-- 0.6: an app installed later, on a phone that's already joined -->
+    <string name="plenty_connect_welcome_back">Welcome back, %1$s</string>
+    <string name="plenty_connect_welcome_back_text">You\'re already connected to %1$s on this phone. Connect this app too: no QR code needed.</string>
+    <string name="plenty_connect_connect_this">Connect this app</string>
+    <string name="plenty_connect_connecting">Connecting…</string>
+    <string name="plenty_connect_or_scan">Or scan a different QR code</string>
+    <!-- 0.6: the status card and settings -->
+    <string name="plenty_connect_card_ok">Connected</string>
+    <string name="plenty_connect_card_problem">Problem</string>
+    <string name="plenty_connect_card_waiting">Not synced yet</string>
+    <string name="plenty_connect_card_server">%1$s · as %2$s</string>
+    <string name="plenty_connect_card_device">This phone: %1$s</string>
+    <string name="plenty_connect_card_last">Last sync: %1$s</string>
+    <string name="plenty_connect_every">Sync in the background</string>
+    <string name="plenty_connect_every_info">For every Plenty app on this phone. Changes are also sent a few seconds after you make them.</string>
+    <string name="plenty_connect_every_15">Every 15 minutes</string>
+    <string name="plenty_connect_every_30">Every 30 minutes</string>
+    <string name="plenty_connect_every_60">Every hour</string>
+    <string name="plenty_connect_every_360">Every 6 hours</string>
+    <string name="plenty_connect_every_720">Every 12 hours</string>
+    <string name="plenty_connect_every_1440">Once a day</string>
+    <string name="plenty_connect_leave_all">Leave on all apps</string>
+    <string name="plenty_connect_leave_all_confirm">Every Plenty app on this phone will stop syncing with %1$s. What\'s already on the server stays there.</string>
+    <string name="plenty_connect_leave_one_confirm">Only this app will stop syncing with %1$s. The other Plenty apps on this phone stay connected.</string>
 </resources>

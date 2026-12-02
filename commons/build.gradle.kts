@@ -111,6 +111,7 @@ dependencies {
     implementation(libs.androidx.biometric.ktx)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.startup)
+    api(libs.androidx.work.runtime.ktx)
     implementation(libs.ez.vcard)
 
     implementation(libs.bundles.lifecycle)

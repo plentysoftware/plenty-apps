@@ -12,7 +12,7 @@
     <!-- Scanning -->
     <string name="plenty_scan_join_prompt">Point at the QR code on your Plenty Connect server\'s web page</string>
     <string name="plenty_scan_receive_prompt">Point at the QR code on the other phone</string>
-    <string name="plenty_scan_not_join">That isn\'t a Plenty Connect code. On the server\'s web page, open Phones and tap Add a phone.</string>
+    <string name="plenty_scan_not_join">That isn\'t a Plenty Connect code. On the server\'s web page, tap Add a device.</string>
 
     <!-- Move your data -->
     <string name="plenty_move_data">Move your data</string>

@@ -21,6 +21,7 @@ import java.security.SecureRandom
  * Same rules and wording as Restock. Call from a background thread.
  */
 class ConnectClient(context: Context, private val app: String, private val appVersion: String) {
+    private val group = Connect.group(context)
     private val prefs = context.applicationContext.getSharedPreferences("plenty_connect", Context.MODE_PRIVATE)
     private val keys = ConnectKeys("plenty-connect-$app")
     private val random = SecureRandom()
@@ -38,6 +39,12 @@ class ConnectClient(context: Context, private val app: String, private val appVe
     val lastWorked: String? get() = prefs.getString(LAST, null)
     val deviceId: String? get() = prefs.getString(DEVICE, null)
     val serverId: String? get() = prefs.getString(SERVER, null)
+    /** What the server calls this phone (the same for every Plenty app on it). */
+    val deviceName: String? get() = prefs.getString(DEVICE_NAME, null)
+    /** The Plenty apps on this phone that are joined, as the server last said ("talk", "calendar"...). */
+    val appsHere: List<String> get() = prefs.getString(APPS_HERE, null)?.split(',')?.filter { it.isNotEmpty() }.orEmpty()
+    /** When this app last heard from the server (any answer), or 0. */
+    val lastHeard: Long get() = prefs.getLong(HEARD, 0)
 
     /** The server's key for the encrypted link (SPKI, base64url), once known. */
     val boxKey: String? get() = prefs.getString(BOX, null)
@@ -88,6 +95,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
                 put("pub", keys.publicKey())
                 put("app", app)
                 put("version", appVersion)
+                if (group != null) put("group", group)
             })
         }
         val order = ConnectProtocol.addressOrder(link.home, link.away, null)
@@ -104,14 +112,69 @@ class ConnectClient(context: Context, private val app: String, private val appVe
             .putString(HOME, addresses?.get("home")?.jsonPrimitive?.contentOrNull ?: link.home)
             .putString(AWAY, addresses?.get("away")?.jsonPrimitive?.contentOrNull ?: link.away)
             .putString(BOX, key)
+            .putString(DEVICE_NAME, o["deviceName"]?.jsonPrimitive?.contentOrNull ?: deviceName)
+            .putLong(HEARD, System.currentTimeMillis())
             .apply()
         return o
     }
 
-    /** Leaves the server (tells it, if it can) and forgets everything about it on this phone. */
-    fun leave() {
+    /**
+     * Before joining: who the code is for and the household's name, so the join screen can show the name filled
+     * in (and locked). Doesn't use the code up. Null from a server older than 0.6.
+     */
+    fun preview(link: ConnectProtocol.JoinLink): Preview? {
+        val order = ConnectProtocol.addressOrder(link.home, link.away, null)
+        val key = fetchBoxKey(order, link.serverId, link.keyFingerprint)
+        val body = buildJsonObject { put("code", link.code) }
+        val o = try {
+            send("POST", "/api/v1/join/preview", json.encodeToString(JsonObject.serializer(), body).toByteArray(), order, signed = false, box = key?.let { ConnectBox.forServer(it) }).jsonObject
+        } catch (e: ConnectException) {
+            if (e.status == 404) return null
+            throw e
+        }
+        val a = o["addresses"] as? JsonObject
+        return Preview(
+            house = o["house"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            person = (o["person"] as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull,
+            home = a?.get("home")?.jsonPrimitive?.contentOrNull ?: link.home,
+            away = a?.get("away")?.jsonPrimitive?.contentOrNull ?: link.away,
+        )
+    }
+
+    class Preview(val house: String, val person: String?, val home: String?, val away: String?)
+
+    /**
+     * Says hello: which app and version this is, and which phone (so the server shows every Plenty app on it as
+     * one device). Learns the household's name, yours, this phone's name and the other apps joined on it.
+     */
+    fun hello(): JsonObject {
+        val q = "app=$app&version=${java.net.URLEncoder.encode(appVersion, "UTF-8")}" + (group?.let { "&group=$it" } ?: "")
+        val o = call("GET", "/api/v1/hello?$q").jsonObject
+        val you = o["you"] as? JsonObject
+        val person = you?.get("person") as? JsonObject
+        prefs.edit()
+            .putString(HOUSE, o["house"]?.jsonPrimitive?.contentOrNull ?: serverName)
+            .putString(PERSON_NAME, person?.get("name")?.jsonPrimitive?.contentOrNull ?: personName)
+            .putString(DEVICE_NAME, you?.get("deviceName")?.jsonPrimitive?.contentOrNull ?: deviceName)
+            .putString(APPS_HERE, (you?.get("apps") as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonObject)?.get("app")?.jsonPrimitive?.contentOrNull }?.joinToString(","))
+            .apply()
+        return o
+    }
+
+    /** Join-once codes for other Plenty apps on this phone (by package id), each joining as you. */
+    fun joinCodes(apps: List<String>): Map<String, String> {
+        val body = buildJsonObject { put("apps", kotlinx.serialization.json.JsonArray(apps.map { kotlinx.serialization.json.JsonPrimitive(it) })) }
+        val codes = call("POST", "/api/v1/join-codes", body).jsonObject["codes"] as? JsonObject ?: return emptyMap()
+        return codes.mapNotNull { (k, v) -> v.jsonPrimitive.contentOrNull?.let { k to it } }.toMap()
+    }
+
+    /**
+     * Leaves the server (tells it, if it can) and forgets everything about it on this phone. [all]: every Plenty
+     * app on this phone leaves (the server takes them all off; tell the other apps with ConnectFamily.leaveAll).
+     */
+    fun leave(all: Boolean = false) {
         try {
-            if (isJoined) call("POST", "/api/v1/leave")
+            if (isJoined) call("POST", "/api/v1/leave", if (all) buildJsonObject { put("all", true) } else null)
         } catch (e: IOException) {
             // Still leave on this phone; the server can remove it from the web page.
         }
@@ -213,7 +276,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
             val isHome = base == home && addresses.size > 1 && i == 0
             try {
                 val out = once(method, base, path, body, signed, contentType, if (isHome) HOME_TIMEOUT else AWAY_TIMEOUT, box)
-                prefs.edit().putString(LAST, base).apply()
+                prefs.edit().putString(LAST, base).putLong(HEARD, System.currentTimeMillis()).apply()
                 return out
             } catch (e: ConnectException) {
                 throw e // the server answered: no point trying the other address
@@ -321,6 +384,9 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         const val LAST = "last_worked"
         const val BOX = "box_key"
         const val BOX_TRIED = "box_tried"
+        const val DEVICE_NAME = "device_name"
+        const val APPS_HERE = "apps_here"
+        const val HEARD = "heard"
         const val BOX_RETRY = 24 * 60 * 60 * 1000L
     }
 }

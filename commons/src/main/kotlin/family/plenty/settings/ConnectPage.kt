@@ -1,23 +1,46 @@
 package family.plenty.settings
 
+import android.app.Activity
 import android.content.Intent
 import android.text.format.DateUtils
+import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Toast
 import family.plenty.connect.Connect
+import family.plenty.connect.ConnectClient
+import family.plenty.connect.ConnectFamily
+import family.plenty.connect.ConnectFamilyProvider
 import family.plenty.connect.ConnectJoinActivity
-import family.plenty.connect.ConnectPush
+import family.plenty.connect.ConnectSync
+import family.plenty.theme.PlentyTheme
+import family.plenty.ui.PlentyUi
 import org.fossify.commons.R
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.extensions.getAlertDialogBuilder
+import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.helpers.ensureBackgroundThread
 
-/** The Plenty Connect settings page, the same in every Plenty app. Each app says what it sends ([kinds]). */
+/**
+ * The Plenty Connect settings page, the same in every Plenty app. Each app says what it sends ([kinds]).
+ *
+ * Joined: a big status card at the top (connected or the problem, the server's full name, who you are, this
+ * phone's name, the last sync), Sync now, how often to sync in the background (for every Plenty app on the phone),
+ * the addresses, what this app sends, and leaving (this app, or every Plenty app on the phone).
+ *
+ * Not joined, on a phone where another Plenty app is: "Welcome back, Declan", and one tap connects this app too.
+ */
 object ConnectPage {
     const val ID = "plenty_connect"
+
+    /** Another Plenty app on this phone that's joined, looked up once per visit (it asks the other apps). */
+    @Volatile
+    private var here: ConnectFamily.Status? = null
+    @Volatile
+    private var lookedUp = 0L
 
     fun page(
         activity: BaseSimpleActivity,
@@ -27,14 +50,23 @@ object ConnectPage {
     ): SettingsPage {
         val client = Connect.client(activity)
         val joined = client.isJoined
-        val rows = ArrayList<SettingsRow>()
         val s = { id: Int -> activity.getString(id) }
 
         val sections = ArrayList<SettingsSection>()
         if (!joined) {
+            if (System.currentTimeMillis() - lookedUp > 5_000) {
+                lookedUp = System.currentTimeMillis()
+                ensureBackgroundThread {
+                    val found = ConnectFamily.joinedHere(activity)
+                    val changed = found?.pkg != here?.pkg
+                    here = found
+                    if (changed) activity.runOnUiThread { redraw() }
+                }
+            }
+            here?.let { st -> sections.add(welcomeBack(activity, st, kinds, redraw)) }
             sections.add(
                 SettingsSection(
-                    null, listOf(
+                    if (here != null) s(R.string.plenty_connect_or_scan) else null, listOf(
                         SettingsRow.Note(s(R.string.plenty_connect_how)),
                         SettingsRow.Action(s(R.string.plenty_connect_scan), s(R.string.plenty_connect_scan_info)) {
                             family.plenty.share.PlentyScanActivity.start(activity, family.plenty.share.PlentyScanActivity.JOIN)
@@ -44,32 +76,53 @@ object ConnectPage {
                 )
             )
         } else {
-            rows.add(SettingsRow.Action(s(R.string.plenty_connect_status), value = { activity.getString(R.string.plenty_connect_connected, client.serverName ?: "") }) {})
-            rows.add(SettingsRow.Action(s(R.string.plenty_connect_you), value = { client.personName ?: "" }) {})
-            rows.add(SettingsRow.Action(s(R.string.plenty_connect_encrypted), s(R.string.plenty_connect_encrypted_info), value = {
-                s(if (client.isEncrypted) R.string.plenty_connect_encrypted_yes else R.string.plenty_connect_encrypted_no)
-            }) {})
-            rows.add(SettingsRow.Action(s(R.string.plenty_connect_home), s(R.string.plenty_connect_home_info), value = { client.home ?: s(R.string.plenty_connect_none) }) {})
-            rows.add(SettingsRow.Action(s(R.string.plenty_connect_away), s(R.string.plenty_connect_away_info), value = { client.away ?: s(R.string.plenty_connect_none) }) {})
-            rows.add(SettingsRow.Action(s(R.string.plenty_connect_last_sync), value = {
-                Connect.lastProblem(activity) ?: Connect.lastSync(activity).let {
-                    if (it == 0L) s(R.string.plenty_connect_never)
-                    else DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
-                }
-            }) {})
-            rows.add(SettingsRow.Action(s(R.string.plenty_connect_sync_now)) { syncNow() })
-            sections.add(SettingsSection(null, rows))
+            sections.add(SettingsSection(null, listOf(SettingsRow.Custom(s(R.string.plenty_connect_status)) { statusCard(it, client) })))
+            sections.add(SettingsSection(null, listOf(
+                SettingsRow.Action(s(R.string.plenty_connect_sync_now)) { syncNow() },
+                SettingsRow.Choice(
+                    title = s(R.string.plenty_connect_every),
+                    info = s(R.string.plenty_connect_every_info),
+                    options = { Connect.INTERVALS.map { it to intervalName(activity, it) } },
+                    get = { Connect.syncMinutes(activity) },
+                    set = { ConnectSync.setInterval(activity, it) },
+                ),
+            )))
+            sections.add(SettingsSection(null, listOf(
+                SettingsRow.Action(s(R.string.plenty_connect_encrypted), s(R.string.plenty_connect_encrypted_info), value = {
+                    s(if (client.isEncrypted) R.string.plenty_connect_encrypted_yes else R.string.plenty_connect_encrypted_no)
+                }) {},
+                SettingsRow.Action(s(R.string.plenty_connect_local), s(R.string.plenty_connect_home_info), value = { client.home ?: s(R.string.plenty_connect_none) }) {},
+                SettingsRow.Action(s(R.string.plenty_connect_public), s(R.string.plenty_connect_away_info), value = { client.away ?: s(R.string.plenty_connect_public_none) }) {},
+            )))
             sections.add(SettingsSection(s(R.string.plenty_connect_what_label), kinds.map { (kind, title) ->
-                SettingsRow.Toggle(title = title, get = { Connect.sends(activity, kind) }, set = { Connect.setSends(activity, kind, it) })
+                SettingsRow.Toggle(title = title, get = { Connect.sends(activity, kind) }, set = {
+                    Connect.setSends(activity, kind, it)
+                    if (it) ConnectSync.soon(activity)
+                })
             }))
             sections.add(SettingsSection(null, listOf(
                 SettingsRow.Action(s(R.string.plenty_connect_leave), danger = true) {
-                    ConfirmationDialog(activity, activity.getString(R.string.plenty_connect_leave_confirm, client.serverName ?: ""), 0, R.string.plenty_connect_leave, R.string.cancel) {
+                    ConfirmationDialog(activity, activity.getString(R.string.plenty_connect_leave_one_confirm, client.serverName ?: ""), 0, R.string.plenty_connect_leave, R.string.cancel) {
                         ensureBackgroundThread {
-                            client.leave()
-                            ConnectPush(activity, client).forget()
-                            Connect.setLastSync(activity, 0)
-                            Connect.setLastProblem(activity, null)
+                            ConnectFamilyProvider.forget(activity, client)
+                            here = null
+                            lookedUp = 0
+                            activity.runOnUiThread { redraw() }
+                        }
+                    }
+                },
+                SettingsRow.Action(s(R.string.plenty_connect_leave_all), danger = true) {
+                    ConfirmationDialog(activity, activity.getString(R.string.plenty_connect_leave_all_confirm, client.serverName ?: ""), 0, R.string.plenty_connect_leave_all, R.string.cancel) {
+                        ensureBackgroundThread {
+                            val server = client.serverId
+                            try {
+                                client.leave(all = true)
+                            } catch (_: Exception) {
+                            }
+                            ConnectFamilyProvider.forget(activity, client)
+                            ConnectFamily.leaveAll(activity, server)
+                            here = null
+                            lookedUp = 0
                             activity.runOnUiThread { redraw() }
                         }
                     }
@@ -78,6 +131,89 @@ object ConnectPage {
         }
 
         return SettingsPage(ID, s(R.string.plenty_connect), R.drawable.plenty_ic_sync, s(R.string.plenty_connect_desc), sections)
+    }
+
+    fun intervalName(activity: Activity, minutes: Int) = activity.getString(
+        when (minutes) {
+            30 -> R.string.plenty_connect_every_30
+            60 -> R.string.plenty_connect_every_60
+            360 -> R.string.plenty_connect_every_360
+            720 -> R.string.plenty_connect_every_720
+            1440 -> R.string.plenty_connect_every_1440
+            else -> R.string.plenty_connect_every_15
+        }
+    )
+
+    /** "Welcome back, Declan": this phone is already joined in another Plenty app, so this one joins with a tap. */
+    private fun welcomeBack(activity: BaseSimpleActivity, st: ConnectFamily.Status, kinds: List<Pair<String, String>>, redraw: () -> Unit): SettingsSection {
+        val s = { id: Int -> activity.getString(id) }
+        val rows = ArrayList<SettingsRow>()
+        rows.add(SettingsRow.Custom(s(R.string.plenty_connect_welcome_back)) { a ->
+            LinearLayout(a).apply {
+                orientation = LinearLayout.VERTICAL
+                val pad = PlentyUi.dp(a, 16)
+                setPadding(pad, pad, pad, pad / 2)
+                addView(PlentyUi.text(a, a.getString(R.string.plenty_connect_welcome_back, st.person ?: ""), 1.25f, bold = true))
+                addView(PlentyUi.text(a, a.getString(R.string.plenty_connect_welcome_back_text, st.house ?: ""), 0.95f).apply {
+                    alpha = 0.85f
+                    setPadding(0, PlentyUi.dp(a, 6), 0, 0)
+                })
+            }
+        })
+        rows.addAll(kinds.map { (kind, title) -> SettingsRow.Toggle(title = title, get = { Connect.sends(activity, kind) }, set = { Connect.setSends(activity, kind, it) }) })
+        rows.add(SettingsRow.Action(s(R.string.plenty_connect_connect_this), icon = R.drawable.plenty_ic_sync) {
+            Toast.makeText(activity, R.string.plenty_connect_connecting, Toast.LENGTH_SHORT).show()
+            ensureBackgroundThread {
+                val problem = try {
+                    ConnectFamily.joinThrough(activity, st)
+                    ConnectSync.soon(activity, 2)
+                    null
+                } catch (e: Exception) {
+                    e.message ?: activity.getString(R.string.plenty_connect_failed)
+                }
+                activity.runOnUiThread {
+                    if (problem != null) Toast.makeText(activity, problem, Toast.LENGTH_LONG).show()
+                    redraw()
+                }
+            }
+        })
+        return SettingsSection(null, rows)
+    }
+
+    /** The big card at the top: all right or the problem, the server, who you are, this phone, the last sync. */
+    private fun statusCard(a: Activity, client: ConnectClient): View {
+        val problem = Connect.lastProblem(a)
+        val last = Connect.lastSync(a)
+        val ok = problem == null && last > 0
+        val accent = when {
+            problem != null -> PlentyTheme.readableAccent(a.getColor(R.color.md_red_700), a.getProperBackgroundColor(), true)
+            ok -> PlentyTheme.textAccent(a)
+            else -> a.getProperTextColor()
+        }
+        val pad = PlentyUi.dp(a, 18)
+        return LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+            addView(PlentyUi.text(a, a.getString(
+                when {
+                    problem != null -> R.string.plenty_connect_card_problem
+                    ok -> R.string.plenty_connect_card_ok
+                    else -> R.string.plenty_connect_card_waiting
+                }
+            ), 1.45f, accent, bold = true))
+            addView(PlentyUi.text(a, a.getString(R.string.plenty_connect_card_server, client.serverName ?: "Plenty Connect", client.personName ?: ""), 1.05f, bold = true).apply {
+                setPadding(0, PlentyUi.dp(a, 6), 0, 0)
+            })
+            client.deviceName?.let { addView(PlentyUi.text(a, a.getString(R.string.plenty_connect_card_device, it), 0.95f).apply { alpha = 0.85f }) }
+            val when_ = if (last == 0L) a.getString(R.string.plenty_connect_never)
+            else DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+            addView(PlentyUi.text(a, a.getString(R.string.plenty_connect_card_last, when_), 0.95f).apply { alpha = 0.85f })
+            if (problem != null) addView(PlentyUi.text(a, problem, 0.95f, accent).apply { setPadding(0, PlentyUi.dp(a, 8), 0, 0) })
+            contentDescription = listOfNotNull(
+                a.getString(if (problem != null) R.string.plenty_connect_card_problem else if (ok) R.string.plenty_connect_card_ok else R.string.plenty_connect_card_waiting),
+                client.serverName, client.personName, client.deviceName, when_, problem,
+            ).joinToString(". ")
+        }
     }
 
     private fun pasteLink(activity: BaseSimpleActivity) {

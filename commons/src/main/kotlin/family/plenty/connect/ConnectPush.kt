@@ -74,7 +74,10 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
     }
 
     private fun send(batch: List<JsonObject>, state: MutableMap<String, Known>, retry: MutableList<JsonObject>): Triple<Int, Int, Int> {
-        val body = buildJsonObject { put("changes", JsonArray(batch.map { it.withoutLocal() })) }
+        val body = buildJsonObject {
+            put("lastWins", true) // 0.6 servers: the phone's copy wins straight away (older ones answer with a conflict)
+            put("changes", JsonArray(batch.map { it.withoutLocal() }))
+        }
         val answer = client.call("POST", "/api/v1/sync", body).jsonObject
         val results = answer["results"] as? JsonArray ?: return Triple(0, 0, batch.size)
         var sent = 0

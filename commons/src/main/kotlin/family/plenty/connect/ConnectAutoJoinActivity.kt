@@ -8,9 +8,9 @@ import family.plenty.PlentyApps
 import org.fossify.commons.helpers.ensureBackgroundThread
 
 /**
- * Join once: the Plenty Connect app, having joined the server, asks the server for a code for each other Plenty
+ * Join once (the older way, still used by Plenty Connect 0.2): a Plenty app, having joined the server, asks the server for a code for each other Plenty
  * app on the phone and hands each its code here. The app joins with its own key, as the same person, without
- * anyone scanning again. Only the Plenty Connect app may ask (it has to be signed with the same key as this app,
+ * anyone scanning again. Only another Plenty app may ask (it has to be signed with the same key as this app,
  * and has to wait for an answer, so Android says who's asking); anything else is refused without a word.
  *
  * Answers: RESULT_OK, or RESULT_CANCELED with [EXTRA_PROBLEM] in words. An app that's already joined says so.
@@ -33,6 +33,7 @@ class ConnectAutoJoinActivity : Activity() {
             val problem = try {
                 client.join(link, deviceName, null)
                 Connect.setLastSync(this, 0)
+                ConnectSync.schedule(this)
                 null
             } catch (e: Exception) {
                 e.message ?: "failed"
@@ -42,7 +43,7 @@ class ConnectAutoJoinActivity : Activity() {
     }
 
     private fun trusted(caller: String): Boolean {
-        if (PlentyApps.id(caller) != PlentyApps.CONNECT) return false
+        if (!PlentyApps.id(caller).startsWith("family.plenty.")) return false
         // a debug build of Connect only for debug builds of the apps, and the release one for release ones
         if (caller.endsWith(".debug") != packageName.endsWith(".debug")) return false
         return packageManager.checkSignatures(caller, packageName) == PackageManager.SIGNATURE_MATCH

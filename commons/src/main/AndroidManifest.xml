@@ -13,6 +13,17 @@
         <package android:name="family.plenty.contacts.debug" />
         <package android:name="family.plenty.phone.debug" />
         <package android:name="family.plenty.messages.debug" />
+        <!-- join once for the whole phone, and one sync interval for every Plenty app (ConnectFamily) -->
+        <package android:name="family.plenty.calendar" />
+        <package android:name="family.plenty.notes" />
+        <package android:name="family.plenty.todo" />
+        <package android:name="family.plenty.maps" />
+        <package android:name="family.plenty.connect" />
+        <package android:name="family.plenty.calendar.debug" />
+        <package android:name="family.plenty.notes.debug" />
+        <package android:name="family.plenty.todo.debug" />
+        <package android:name="family.plenty.maps.debug" />
+        <package android:name="family.plenty.connect.debug" />
     </queries>
 
     <uses-feature
@@ -100,6 +111,14 @@
                 <data android:scheme="plentyconnect" android:host="join" />
             </intent-filter>
         </activity>
+
+        <!-- Join once for the whole phone: other Plenty apps (same signing key only) ask this one whether it's joined,
+             for a one-time code, or to join with one (ConnectFamily). call() checks the permission and signature itself. -->
+        <provider
+            android:name="family.plenty.connect.ConnectFamilyProvider"
+            android:authorities="${applicationId}.plentyconnect"
+            android:exported="true"
+            android:permission="family.plenty.permission.FAMILY" />
 
         <!-- Join once: the Plenty Connect app hands this app a code to join with (checked: same signing key) -->
         <activity

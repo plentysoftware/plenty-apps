@@ -60,6 +60,9 @@ object PlentyWelcome {
     /** Where "Read the full privacy policy" goes, if the app has its own. */
     var privacyUrl: String = PRIVACY_URL
 
+    /** What this app sends to Plenty Connect (kind to words), so "Welcome back" can ask what to sync. */
+    var connectKinds: List<Pair<String, String>> = emptyList()
+
     /** Called when the welcome is done (Plenty Maps carries on to its own first start from here). */
     var then: ((Activity) -> Unit)? = null
 
@@ -74,6 +77,10 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
 
     private var step = 0
     private lateinit var root: LinearLayout
+    /** Another Plenty app on this phone that's joined ("Welcome back"), looked up when the welcome opens. */
+    @Volatile
+    private var here: family.plenty.connect.ConnectFamily.Status? = null
+    private var joining = false
     private val appName get() = applicationInfo.loadLabel(packageManager).toString()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,6 +93,12 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
             insets
         }
         setContentView(root)
+        if (PlentyWelcome.offerJoin && !family.plenty.connect.Connect.client(this).isJoined) {
+            org.fossify.commons.helpers.ensureBackgroundThread {
+                here = family.plenty.connect.ConnectFamily.joinedHere(this)
+                if (here != null) runOnUiThread { if (!isFinishing && step == steps - 1) draw() }
+            }
+        }
     }
 
     override fun onResume() {
@@ -256,9 +269,56 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
     }
 
     private fun join(page: LinearLayout, buttons: LinearLayout) {
+        val st = here
+        if (st != null && !family.plenty.connect.Connect.client(this).isJoined) return welcomeBack(page, buttons, st)
         heading(page, null, getString(R.string.plenty_welcome_join_title), getString(R.string.plenty_welcome_join_body))
         button(buttons, getString(R.string.plenty_welcome_join_no), true) { finishWelcome() }
         button(buttons, getString(R.string.plenty_welcome_join_yes), false) {
+            PlentyWelcome.setDone(this)
+            PlentyScanActivity.start(this, PlentyScanActivity.JOIN)
+            finish()
+        }
+    }
+
+    /** This phone's already joined in another Plenty app: "Welcome back, Declan", what to sync, and one tap. */
+    private fun welcomeBack(page: LinearLayout, buttons: LinearLayout, st: family.plenty.connect.ConnectFamily.Status) {
+        val c = family.plenty.connect.Connect
+        heading(page, null, getString(R.string.plenty_connect_welcome_back, st.person ?: ""), getString(R.string.plenty_connect_welcome_back_text, st.house ?: ""))
+        for ((kind, title) in PlentyWelcome.connectKinds) {
+            page.addView(android.widget.CheckBox(this).apply {
+                text = title
+                isChecked = c.sends(this@PlentyWelcomeActivity, kind)
+                setTextColor(getProperTextColor())
+                minHeight = dp(48)
+                buttonTintList = android.content.res.ColorStateList.valueOf(getProperPrimaryColor())
+                setOnCheckedChangeListener { _, on -> c.setSends(this@PlentyWelcomeActivity, kind, on) }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val status = PlentyUi.text(this, "", 0.95f).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0) }
+        page.addView(status)
+        button(buttons, getString(R.string.plenty_connect_connect_this), true) {
+            if (joining) return@button
+            joining = true
+            status.text = getString(R.string.plenty_connect_connecting)
+            org.fossify.commons.helpers.ensureBackgroundThread {
+                val problem = try {
+                    family.plenty.connect.ConnectFamily.joinThrough(this, st)
+                    family.plenty.connect.ConnectSync.soon(this, 2)
+                    null
+                } catch (e: Exception) {
+                    e.message ?: getString(R.string.plenty_connect_failed)
+                }
+                runOnUiThread {
+                    joining = false
+                    if (problem == null) finishWelcome() else {
+                        status.text = problem
+                        status.announceForAccessibility(problem)
+                    }
+                }
+            }
+        }
+        button(buttons, getString(R.string.plenty_welcome_join_no), false) { finishWelcome() }
+        button(buttons, getString(R.string.plenty_connect_or_scan), false) {
             PlentyWelcome.setDone(this)
             PlentyScanActivity.start(this, PlentyScanActivity.JOIN)
             finish()
