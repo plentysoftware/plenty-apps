@@ -208,7 +208,7 @@ Android only shows Allow restricted settings after it has said no once, which is
     <string name="plenty_app_language">Language</string>
     <string name="plenty_app_language_info">Plenty Apps are in English for now.</string>
     <string name="plenty_region_label">Region</string>
-    <string name="plenty_device_default_value">Device default (%1$s)</string>
+    <string name="plenty_device_default_value">As the phone: %1$s</string>
     <string name="plenty_time_format">Time format</string>
     <string name="plenty_12_hour_short">12-hour</string>
     <string name="plenty_24_hour_short">24-hour</string>

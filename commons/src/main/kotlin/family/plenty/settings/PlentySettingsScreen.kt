@@ -336,7 +336,7 @@ class PlentySettingsScreen(
             is SettingsRow.Page -> row.summary()
             is SettingsRow.Choice<*> -> choiceText(row)
             // only a short value (On, 3 lists...): longer words are what the ⓘ is for
-            is SettingsRow.Action -> row.value()?.takeIf { it.length <= 24 }
+            is SettingsRow.Action -> row.value()?.takeIf { it.length <= 32 }
             else -> null
         }?.takeIf { row !is SettingsRow.Page || it.length <= 32 }
         if (!summary.isNullOrEmpty()) {
