@@ -7,7 +7,7 @@ import org.fossify.commons.models.contacts.Contact
  * QR code holds when sharing a contact. Any phone's camera offers to save it.
  */
 object PlentyVCard {
-    private fun esc(v: String) = v.replace("\\", "\\\\").replace(";", "\;").replace(",", "\\,").replace("\n", "\\n")
+    private fun esc(v: String) = v.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
 
     fun compact(contact: Contact) = buildString {
         append("BEGIN:VCARD\nVERSION:3.0\n")
@@ -21,7 +21,7 @@ object PlentyVCard {
             if (contact.organization.jobPosition.isNotEmpty()) append("TITLE:${esc(contact.organization.jobPosition)}\n")
         }
         contact.addresses.forEach { append("ADR:;;${esc(it.value)};;;;\n") }
-        contact.birthdays.firstOrNull()?.let { append("BDAY:$it\n") }
+        contact.events.firstOrNull { it.type == android.provider.ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY }?.value?.let { append("BDAY:$it\n") }
         contact.websites.forEach { append("URL:$it\n") }
         if (contact.notes.isNotEmpty()) append("NOTE:${esc(contact.notes)}\n")
         append("END:VCARD")
