@@ -139,6 +139,59 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         return send("PUT", path, bytes, order, signed = true, contentType = type, box = boxFor(order))
     }
 
+    /**
+     * A big file up (a map region), streamed instead of held in memory. It goes without the encrypted link, so
+     * the signature covers its [sha256] (base64url) and the server checks the file against it as it arrives.
+     * [open] is called again for each address tried. Only to addresses that are safe to send to in the open
+     * (https, or your own network).
+     */
+    fun uploadStream(path: String, size: Long, sha256: String, type: String = "application/octet-stream", open: () -> java.io.InputStream): JsonElement {
+        if (!isJoined) throw ConnectException("not-joined", "This phone isn't connected to a Plenty Connect server.")
+        val order = ConnectProtocol.addressOrder(home, away, lastWorked).filter { family.plenty.PlentyNet.safeToUse(it.trimEnd('/') + path) }
+        if (order.isEmpty()) throw ConnectException("insecure", "Big files are only sent at home or over https. Try again at home.")
+        var lastError: IOException? = null
+        for (base in order) {
+            val c = URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection
+            try {
+                c.requestMethod = "PUT"
+                c.connectTimeout = AWAY_TIMEOUT
+                c.readTimeout = READ_TIMEOUT
+                c.instanceFollowRedirects = false
+                c.setRequestProperty("Accept", "application/json")
+                c.setRequestProperty("X-Plenty-App", "$app/$appVersion")
+                val t = System.currentTimeMillis()
+                val nonce = ConnectProtocol.b64u(ByteArray(18).also { random.nextBytes(it) })
+                val sig = keys.sign(ConnectProtocol.signingString("PUT", path, t, nonce, null, sha256).toByteArray())
+                c.setRequestProperty("Authorization", ConnectProtocol.authorization(prefs.getString(DEVICE, "")!!, t, nonce, sig))
+                c.setRequestProperty("X-Content-SHA256", sha256)
+                c.setRequestProperty("Content-Type", type)
+                c.doOutput = true
+                c.setFixedLengthStreamingMode(size)
+                open().use { input -> c.outputStream.use { input.copyTo(it, 64 * 1024) } }
+                val status = c.responseCode
+                val bytes = (if (status in 200..299) c.inputStream else c.errorStream)?.use { readLimited(it) } ?: ByteArray(0)
+                val answer = try {
+                    json.parseToJsonElement(String(bytes))
+                } catch (_: Exception) {
+                    JsonObject(emptyMap())
+                }
+                if (status !in 200..299) {
+                    val o = answer as? JsonObject
+                    throw ConnectException(o?.get("error")?.jsonPrimitive?.contentOrNull ?: "server", o?.get("message")?.jsonPrimitive?.contentOrNull ?: "The server answered $status.", status)
+                }
+                prefs.edit().putString(LAST, base).apply()
+                return answer
+            } catch (e: ConnectException) {
+                throw e
+            } catch (e: IOException) {
+                lastError = e
+            } finally {
+                c.disconnect()
+            }
+        }
+        throw ConnectException("unreachable", "Can't reach the server. Check the server is running, and try again at home.").also { it.initCause(lastError) }
+    }
+
     /** Raw bytes down (pictures, backup files). */
     fun download(path: String): ByteArray {
         val order = ConnectProtocol.addressOrder(home, away, lastWorked)
