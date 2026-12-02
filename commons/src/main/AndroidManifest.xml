@@ -96,6 +96,10 @@
             android:exported="false"
             android:theme="@style/PlentyTranslucent" />
         <activity
+            android:name="family.plenty.share.PlentyEverythingActivity"
+            android:exported="false"
+            android:theme="@style/PlentyTranslucent" />
+        <activity
             android:name="family.plenty.share.PlentyTransferActivity"
             android:exported="false"
             android:label="@string/plenty_move_data" />

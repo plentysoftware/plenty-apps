@@ -47,6 +47,8 @@ object SharedPages {
     /** Set by apps that show distances or temperatures (Plenty Maps): Language and region then offers Units. */
     var usesUnits = false
     const val ADVANCED = "advanced"
+    /** Your data: moving it (a folder, another app, a phone nearby) and the app's own import and export. */
+    const val YOUR_DATA = "your_data"
 
     private fun s(c: Context, id: Int) = c.getString(id)
     private fun s(c: Context, id: Int, vararg args: Any) = c.getString(id, *args)
@@ -415,6 +417,8 @@ object SharedPages {
         connect: Boolean = true,
         bin: Boolean = true,
         moveData: Boolean = true,
+        /** The app's own Your data page (with [moveSection] first), or the shared one. */
+        dataPage: String = YOUR_DATA,
         helpUrl: String,
         aboutPage: String,
         extraHelp: List<SettingsRow> = emptyList(),
@@ -438,9 +442,7 @@ object SharedPages {
                 listOfNotNull(
                     if (connect) SettingsRow.Page(s(context, R.string.plenty_connect), R.drawable.plenty_ic_sync, ConnectPage.ID) else null,
                 ) + syncRows + listOfNotNull(
-                    if (moveData) SettingsRow.Action(s(context, R.string.plenty_move_data), s(context, R.string.plenty_move_row_info), icon = R.drawable.plenty_ic_data) {
-                        it.startActivity(android.content.Intent(it, family.plenty.share.PlentyTransferActivity::class.java))
-                    } else null,
+                    if (moveData || dataPage != YOUR_DATA) SettingsRow.Page(s(context, R.string.plenty_your_data), R.drawable.plenty_ic_data, dataPage) else null,
                     if (bin) SettingsRow.Action(s(context, R.string.plenty_bin), s(context, R.string.plenty_bin_info, family.plenty.bin.PlentyBin.DAYS), icon = R.drawable.plenty_ic_bin) { a ->
                         (openBin ?: { x -> family.plenty.bin.PlentyBin.open(x) })(a)
                     } else null,
@@ -479,8 +481,37 @@ object SharedPages {
         LANGUAGE -> language(context)
         PRIVACY -> privacy(context, redraw)
         ADVANCED -> advanced(context)
+        YOUR_DATA -> yourData(context)
         else -> null
     }
+
+    // ------------------------------------------------------------------ Your data
+
+    /**
+     * The top of every app's Your data page: what it's for, in plain words, and Move your data (save everything to
+     * a folder, share it to another app, send it to a phone nearby by QR code, or bring it in from any of those).
+     */
+    fun moveSection(context: Context) = SettingsSection(null, listOf(
+        SettingsRow.Note(s(context, R.string.plenty_your_data_note)),
+        SettingsRow.Action(s(context, R.string.plenty_everything_export_all), s(context, R.string.plenty_everything_export_all_info), icon = R.drawable.plenty_ic_backup) {
+            family.plenty.share.PlentyEverythingActivity.start(it, family.plenty.share.PlentyEverythingActivity.EVERYTHING)
+        },
+        SettingsRow.Action(s(context, R.string.plenty_everything_export_some), s(context, R.string.plenty_everything_export_some_info), icon = R.drawable.plenty_ic_data) {
+            family.plenty.share.PlentyEverythingActivity.start(it, family.plenty.share.PlentyEverythingActivity.PICK)
+        },
+        SettingsRow.Action(s(context, R.string.plenty_everything_import_row), s(context, R.string.plenty_everything_import_info), icon = R.drawable.plenty_ic_data) {
+            family.plenty.share.PlentyEverythingActivity.start(it, family.plenty.share.PlentyEverythingActivity.IMPORT)
+        },
+        SettingsRow.Action(s(context, R.string.plenty_move_data), s(context, R.string.plenty_move_row_info), icon = R.drawable.plenty_ic_send) {
+            it.startActivity(android.content.Intent(it, family.plenty.share.PlentyTransferActivity::class.java))
+        },
+    ))
+
+    /** The Your data page: [moveSection], then the app's own import and export sections. */
+    fun yourData(context: Context, appSections: List<SettingsSection> = emptyList(), id: String = YOUR_DATA) = SettingsPage(
+        id, s(context, R.string.plenty_your_data), R.drawable.plenty_ic_data, s(context, R.string.plenty_your_data_desc),
+        listOf(moveSection(context)) + appSections,
+    )
 
     // ------------------------------------------------------------------ Privacy and security
 
