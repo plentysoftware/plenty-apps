@@ -16,7 +16,7 @@ import kotlinx.serialization.json.longOrNull
 class ConnectPull(context: Context, private val client: ConnectClient, private val name: String) {
     private val prefs = context.applicationContext.getSharedPreferences("plenty_connect_pull", Context.MODE_PRIVATE)
 
-    class Change(val collection: String, val id: String, val owner: String, val share: String, val deleted: Boolean, val data: JsonObject?)
+    class Change(val collection: String, val id: String, val owner: String, val share: String, val deleted: Boolean, val data: JsonObject?, val rev: Long = 0)
 
     /** All changes since last time, oldest first. [handle] runs for each page before the position is saved. */
     fun pull(collections: List<String>, handle: (List<Change>) -> Unit) {
@@ -31,6 +31,7 @@ class ConnectPull(context: Context, private val client: ConnectClient, private v
                     share = c["share"]?.jsonPrimitive?.contentOrNull ?: "private",
                     deleted = c["deleted"]?.jsonPrimitive?.booleanOrNull == true,
                     data = c["data"] as? JsonObject,
+                    rev = c["rev"]?.jsonPrimitive?.longOrNull ?: 0,
                 )
             }
             handle(list)
