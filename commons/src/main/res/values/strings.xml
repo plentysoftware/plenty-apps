@@ -68,7 +68,7 @@
     <string name="value_cannot_be_empty">Value cannot be empty</string>
     <string name="create_new_contact">Create new contact</string>
     <string name="add_to_existing_contact">Add to an existing contact</string>
-    <string name="app_corrupt">App Corrupt</string>
+    <string name="app_corrupt">App corrupt</string>
     <string name="disclaimer">Disclaimer</string>
     <string name="take_photo">Take photo</string>
     <string name="choose_photo">Choose photo</string>
@@ -94,15 +94,15 @@
     <!-- Phone numbers -->
     <string name="mobile">Mobile</string>
     <string name="main_number">Main</string>
-    <string name="work_fax">Work Fax</string>
-    <string name="home_fax">Home Fax</string>
+    <string name="work_fax">Work fax</string>
+    <string name="home_fax">Home fax</string>
     <string name="pager">Pager</string>
     <string name="no_phone_number_found">No phone number has been found</string>
 
     <!-- View types -->
     <string name="change_view_type">Change view type</string>
     <string name="grid">Grid</string>
-    <string name="uneven_grid">Uneven Grid</string>
+    <string name="uneven_grid">Uneven grid</string>
     <string name="list">List</string>
     <string name="increase_column_count">Increase column count</string>
     <string name="reduce_column_count">Reduce column count</string>
@@ -197,8 +197,8 @@
     <string name="allow_alarm_scheduled_messages">You must allow the app accessing internal alarms, else it cannot send scheduled messages.</string>
     <string name="allow_alarm_sleep_timer">You must allow the app accessing internal alarms, else it cannot turn off the application after sleep timer.</string>
     <string name="allow_location_permission">You must allow the app accessing your location, else it won\'t know it.</string>
-    <string name="grant_permission">Grant Permission</string>
-    <string name="permission_required">Permission Required</string>
+    <string name="grant_permission">Grant permission</string>
+    <string name="permission_required">Permission required</string>
 
     <!-- Renaming -->
     <string name="rename_file">Rename file</string>
@@ -326,8 +326,8 @@
     <string name="select_storage">Select storage</string>
     <string name="storage">Storage</string>
     <string name="internal">Internal</string>
-    <string name="internal_storage">Internal Storage</string>
-    <string name="sd_card">SD Card</string>
+    <string name="internal_storage">Internal storage</string>
+    <string name="sd_card">SD card</string>
     <string name="root">Root</string>
     <string name="wrong_root_selected">Wrong folder selected, please select the main folder of your SD card</string>
     <string name="sd_card_usb_same">SD card and USB device paths cannot be the same</string>
@@ -774,7 +774,7 @@
     <string name="default_tab_to_open">Tab to open at app start</string>
     <string name="contacts_tab">Contacts</string>
     <string name="favorites_tab">Favourites</string>
-    <string name="call_history_tab">Call History</string>
+    <string name="call_history_tab">Call history</string>
     <string name="groups_tab">Groups</string>
     <string name="last_used_tab">Last used one</string>
     <string name="files_tab">Files</string>
@@ -942,7 +942,7 @@
         ]]>
     </string>
 
-    <string name="app_launcher_short">App Launcher</string>
+    <string name="app_launcher_short">App launcher</string>
     <string name="calculator_short">Calculator</string>
     <string name="calendar_short">Calendar</string>
     <string name="camera_short">Camera</string>
@@ -950,16 +950,16 @@
     <string name="contacts_short">Contacts</string>
     <string name="dialer_short">Dialer</string>
     <string name="draw_short">Draw</string>
-    <string name="file_manager_short">File Manager</string>
+    <string name="file_manager_short">File manager</string>
     <string name="flashlight_short">Flashlight</string>
     <string name="gallery_short">Gallery</string>
     <string name="keyboard_short">Keyboard</string>
     <string name="launcher_short">Launcher</string>
-    <string name="music_player_short">Music Player</string>
+    <string name="music_player_short">Music player</string>
     <string name="notes_short">Notes</string>
-    <string name="sms_messenger_short">SMS Messenger</string>
-    <string name="thank_you_short">Thank You</string>
-    <string name="voice_recorder_short">Voice Recorder</string>
+    <string name="sms_messenger_short">SMS messenger</string>
+    <string name="thank_you_short">Thank you</string>
+    <string name="voice_recorder_short">Voice recorder</string>
     <string name="sideloaded_app">
         <![CDATA[
             It looks like your app version is corrupt. Please download the original version <a href="%s">here</a>.
