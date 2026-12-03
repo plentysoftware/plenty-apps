@@ -271,9 +271,9 @@ def run(mode):
     for i in range(6):
         root = dump()
         s = " ".join(signature(root)).lower()
-        if "welcome" in s or "privacy" in s or "backup" in s or "household" in s or "look" in s:
+        if "welcome" in s or "privacy" in s or "backup" in s or "household" in s or "look" in s or "by default" in s:
             shot(f"{mode}: first open {i + 1}")
-            for choice in ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Sticky note", "Done", "OK"):
+            for choice in ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Sticky note", "Got it", "Done", "OK"):
                 n = find(choice, root)
                 if n is not None:
                     tap(n)
