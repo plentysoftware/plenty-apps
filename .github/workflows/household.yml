@@ -12,7 +12,7 @@ on:
         type: string
         default: ':app:assembleFossDebug'
       apk:
-        description: Where that APK ends up
+        description: Where that APK ends up, from the repo's top
         type: string
         default: 'app/build/outputs/apk/foss/debug'
       dir:
@@ -48,7 +48,7 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon ${{ inputs.build }} 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
-          cp "$(ls ${{ inputs.apk }}/*.apk | head -1)" "$GITHUB_WORKSPACE/household.apk"
+          cp "$(ls "$GITHUB_WORKSPACE/${{ inputs.apk }}"/*.apk | head -1)" "$GITHUB_WORKSPACE/household.apk"
       - name: Start the test household
         run: |
           node ${{ inputs.shared }}/tools/household.mjs .household/plenty-connect .household/out
