@@ -320,6 +320,10 @@ def run(mode):
         if b and b[1] > 1700 and not SKIP.search(name):
             tap(n)
             shot(f"{mode}: tab {name}")
+            # a + button opens a sheet or editor over the tabs: close it before the next tab
+            if re.match(r"(new |add)", name, re.I):
+                back()
+                back()
             # a button that opened another screen (a + button): back to the main screen for the next tab
             if top() != main_screen:
                 back()
