@@ -1,0 +1,77 @@
+# Shared code for Plenty Connect 0.11: what each app does
+
+Everything here is in `plenty-apps` from commit `922a7a9` on. Point your app at it with `tools/bump_shared.sh` (or
+`git -C plenty-apps checkout <commit>` and commit the submodule). Plenty Connect 0.11.0 (server and app) is needed for
+restoring; older servers ignore it.
+
+## 1. Your own things come back: ConnectRestore (every app that syncs its own things)
+
+A reinstall, the new app ID or a new phone used to lose your own things: records are named
+`<device id, 12 characters>.<the phone's own id>`, a reinstall numbers its things from 1 again, and the server gave a
+reinstall the old install's device. Now each install has its own id (`Connect.install`, kept out of Android backups),
+the server gives a new install its own device and marks the old one replaced, and `ConnectRestore` takes the old
+install's (or an old phone's) things back.
+
+What your app does:
+
+1. Implement `ConnectRestore.App`:
+   - `collections`: your collections, parents first (`listOf("calendars", "events")`).
+   - `isHere(change, localId)`: is the record named with this install's own prefix on the phone already? (Only asked
+     for those: a reinstall that joined a 0.10 server got the old install's device.)
+   - `restore(change)`: make the thing again on the phone and return its local id (what `ConnectPush.push` is given as
+     the map key). Return an existing local id for the same thing made at first start (the default "Local calendar")
+     and the two merge. A child's parent reference (`calendar`, `listId`, `folder`, `group`, `recipe`) already names
+     the parent's **new** record id: `ConnectRestore.localIdOf(client, id)` gives its local id. Return null to skip.
+   - `discard(change, localId)`: the move was refused (another phone took it first): delete what `restore` made.
+2. Call `ConnectRestore.run(context, client, yourApp)` at the start of every sync, before sending anything. It does
+   nothing unless there's something to take back, and runs once per old install or phone.
+3. Stop skipping your own records from other prefixes in your pull (Maps: `if (!lid.startsWith(prefix)) continue`;
+   Calendar: `if (mine && ch.id.startsWith(pre)) continue` with `ownLocal`). Records from an old install are moved by
+   `ConnectRestore`; records from a phone of yours that's still on the server are that phone's, shown as now.
+4. Leaving: nothing to do (`ConnectFamilyProvider.forget` resets it).
+
+Collections: Calendar `calendars, events`; Notes `notes`; To Do `todo` (its ids aren't per device, so it has nothing
+to move: check only); Maps `places, tracks`; Clock `alarms`; Voice Recorder `recordings`; Wallet `wallet`; Recipes
+`recipes, mealplan`; Talk `contacts, calls, messages` (Talk already restores calls and texts its own way: use
+ConnectRestore for contacts at least).
+
+## 2. "Use Plenty Connect?" in first-time setup (every app: nothing to do)
+
+When another Plenty app (or the Plenty Connect app) on the phone is joined, the first question after the privacy
+promise is "Use Plenty Connect?". Yes joins, runs your registered sync (`ConnectSync.register`) and opens the app.
+Make sure `ConnectSync.register` runs before `PlentyWelcome.maybeShow` (in `Application.onCreate` or before it in your
+main screen's `onCreate`), and that your sync calls `ConnectRestore.run`, so everything comes down then.
+`PlentyWelcome.connectKinds` shows as tick boxes on that page.
+
+## 3. One settings order (every app)
+
+`SharedPages.main` now makes the main page in a fixed order: search, your sections, Look and feel, Notifications,
+Plenty Connect, Backups and moving, Privacy and security, Help and About. A debug build whose main page isn't made by
+`SharedPages.main` stops with an error. New parameters:
+
+- `notificationRows`: your notification settings (reminders, sounds). Android's notification settings for the app are
+  added after them; `notifications = false` if the app has none.
+- `connectRows`: rows for the Plenty Connect section after the Plenty Connect page (accounts that sync through other
+  apps, like DAVx⁵).
+- `backupRows`: your backups (automatic backups, backup folder), after Your data.
+- `privacyRows`: extra rows on the main page's Privacy and security section.
+- `syncRows` still works (it goes in the Plenty Connect section) but split it into `connectRows` and `backupRows`.
+
+Move notification rows out of your own sections into `notificationRows`, and backup rows into `backupRows`.
+
+## 4. Crash note (every app: nothing to do)
+
+After a crash, the next start says "<App> closed unexpectedly" and offers Copy details (stack trace, app and Android
+version, phone). Stored on the phone only. It starts by itself (androidx Startup).
+
+## 5. Testing
+
+- `household.yml` now installs and joins the **Plenty Connect app first**, the app joins through "Use Plenty
+  Connect?", and it runs for **debug and release** (R8 on). Release builds are signed with a throwaway key in CI.
+  If your release task or folder differs, pass `release-build` and `release-apk`; to run one only, `variants: '["debug"]'`.
+  Maps: its build takes an hour, so pass `variants: '["release"]'` (the release build is what crashed).
+- After the screens it runs the **scenarios** and checks them on the server: Declan's old phone's things came back,
+  uninstall and install again (nothing lost or doubled, the old install replaced), leave and join again (same
+  device), and Declan's work phone's things stay its own. Problems are listed at the top of
+  `household/latest.md` and `household-release/latest.md` on your repo's `ci-results` branch.
+- Until your app calls `ConnectRestore`, the "didn't come back" problems are expected.
