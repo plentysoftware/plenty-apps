@@ -311,6 +311,30 @@ def run(mode):
     crash = crashed()
     if crash:
         problems.append(f"CRASH on the main screens ({mode})\n```\n{crash}\n```")
+        launch()
+    # the buttons in the top bar too (⋮ More, filters, Today…): each opened, checked, closed again
+    root = dump()
+    for name, n in clickables(root):
+        b = bounds(n)
+        if not b or b[1] > 650 or SKIP.search(name) or name.lower() in ("search", "settings", "navigate up", "back"):
+            continue
+        before = signature(dump())
+        before_top = top()
+        n2 = find(name)
+        if n2 is None:
+            continue
+        tap(n2)
+        crash = crashed()
+        if crash:
+            problems.append(f"CRASH after tapping **{mode}: top bar {name}**\n```\n{crash}\n```")
+            note(f"- top bar {name}: **crashed**")
+            launch()
+            continue
+        if top() != before_top or signature(dump()) != before:
+            shot(f"{mode}: top bar {name}")
+            back()
+            if top() != main_screen:
+                launch()
     # settings, every page and button
     open_settings()
     shot(f"{mode}: settings")
