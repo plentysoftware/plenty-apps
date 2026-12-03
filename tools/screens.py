@@ -11,7 +11,17 @@ Usage: screens.py <apk> <out dir>
 
 With PLENTY_HOUSEHOLD set to a plentyconnect://join link (tools/household.mjs makes one), the app first joins that
 test household, waits for it to sync, and then goes through everything once, joined: the "Household" check.
+
+With PLENTY_CONNECT_APK set too (the Plenty Connect app, signed with the same key as the app), the Plenty Connect
+app is installed and joined first, the way most people set up, and the app joins through "Use Plenty Connect?" in
+its first-time setup. Then come the scenarios, each checked on the server itself (tools/household_check.mjs, with
+PLENTY_HOUSEHOLD_DIR the household's out folder), not only on screen:
+  - a fresh install after Plenty Connect is joined, with Declan's old phone's things coming back
+  - uninstalling and installing again: the old install is replaced, and nothing is lost or doubled
+  - leaving Plenty Connect and joining again: the same device, nothing lost or doubled
+  - Declan's second phone: its things stay its own
 """
+import json
 import os
 import re
 import subprocess
@@ -21,13 +31,16 @@ import xml.etree.ElementTree as ET
 
 APK, OUT = sys.argv[1], sys.argv[2]
 HOUSEHOLD = os.environ.get("PLENTY_HOUSEHOLD", "").strip()
+CONNECT_APK = os.environ.get("PLENTY_CONNECT_APK", "").strip()
+HOUSEHOLD_DIR = os.environ.get("PLENTY_HOUSEHOLD_DIR", "").strip()
+HERE = os.path.dirname(os.path.abspath(__file__))
 SHOTS = os.path.join(OUT, "shots")
 os.makedirs(SHOTS, exist_ok=True)
 report = []
 problems = []
 
 # Never tapped: they would wipe the test phone, leave, or send something somewhere.
-SKIP = re.compile(r"delete|clear|erase|reset all|remove|forget|leave|sign out|empty|send feedback|report a problem|"
+SKIP = re.compile(r"delete|clear|erase|reset all|remove|forget|leave|disconnect|sign out|empty|send feedback|report a problem|"
                   r"\bcall\b|call back|text |github|website|source code|privacy policy|licen[cs]e|donate|\brate\b", re.I)
 
 
@@ -58,6 +71,12 @@ def package_of(apk):
 
 
 PKG = package_of(APK)
+CONNECT_PKG = package_of(CONNECT_APK) if CONNECT_APK else None
+if CONNECT_PKG == PKG:
+    # checking the Plenty Connect app itself: it's the one that joins
+    CONNECT_APK, CONNECT_PKG = "", None
+# the app's key on the server (Connect.appKey): its id after "org.plentysoftware.", without ".debug"
+APP_KEY = re.sub(r"\.debug$", "", PKG).split(".")[-1]
 counter = [0]
 
 
@@ -278,12 +297,18 @@ def first_open(mode):
     for i in range(8):
         root = dump()
         s = " ".join(signature(root)).lower()
-        if "welcome" in s or "privacy" in s or "backup" in s or "household" in s or "look" in s or "by default" in s:
+        if "welcome" in s or "privacy" in s or "backup" in s or "household" in s or "look" in s or "by default" in s or "plenty connect" in s:
             shot(f"{mode}: first open {i + 1}")
-            for choice in ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Sticky note", "Got it", "Done", "OK"):
+            choices = ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Sticky note", "Got it", "Done", "OK")
+            if CONNECT_APK:
+                # the Plenty Connect app is joined: setup's first question is "Use Plenty Connect?", and the answer is yes
+                choices = ("Yes, use Plenty Connect",) + choices
+            for choice in choices:
                 n = find(choice, root)
                 if n is not None:
                     tap(n)
+                    if choice.startswith("Yes, use"):
+                        wait_for_sync(mode)
                     break
             else:
                 break
@@ -373,7 +398,7 @@ def run(mode):
     note(f"\n## {mode}\n")
     launch()
     first_open(mode)
-    if HOUSEHOLD:
+    if HOUSEHOLD and not CONNECT_APK:
         join_household(mode)
         first_open(f"{mode} (joined)")
     shot(f"{mode}: main screen")
@@ -468,6 +493,183 @@ def join_household(mode):
     note(f"- joined the test household ({mode})")
 
 
+def wait_for_sync(mode):
+    """After "Yes, use Plenty Connect": joining and the first sync, until setup closes (up to 2 minutes)."""
+    for _ in range(40):
+        time.sleep(3)
+        s = " ".join(signature(dump()))
+        if "Getting your things" not in s and "Connecting" not in s:
+            break
+    shot(f"{mode}: after Use Plenty Connect")
+    crash = crashed()
+    if crash:
+        problems.append(f"CRASH while joining through Use Plenty Connect? ({mode})\n```\n{crash}\n```")
+
+
+def state():
+    """What the server holds for Declan for this app (see household_check.mjs), or None."""
+    if not HOUSEHOLD_DIR:
+        return None
+    out = sh("node", "--disable-warning=ExperimentalWarning", os.path.join(HERE, "household_check.mjs"), HOUSEHOLD_DIR, "state", APP_KEY, timeout=60)
+    try:
+        return json.loads(out)
+    except ValueError:
+        note(f"- couldn't read the server: {out[:300]}")
+        return None
+
+
+def live(st):
+    """This app's devices on the server that are still on it."""
+    return [d for d in st["devices"] if not d["removed"]]
+
+
+def counts(st, prefix):
+    return sum(r["byPrefix"].get(prefix, 0) for r in st["records"].values())
+
+
+def totals(st):
+    return {c: r["total"] for c, r in st["records"].items()}
+
+
+def describe(st):
+    return json.dumps({"devices": [(d["name"], d["prefix"], "removed" if d["removed"] else "on", d["replacedBy"]) for d in st["devices"]],
+                       "records": {c: r["byPrefix"] for c, r in st["records"].items()}})
+
+
+def join_connect_app():
+    """The Plenty Connect app first, joined to the household, as most people set up."""
+    note("\n## Plenty Connect app first\n")
+    adb("install", "-r", "-g", CONNECT_APK, timeout=300)
+    shell(f"monkey -p {CONNECT_PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+    time.sleep(4)
+    # its own first-time setup: the plain choice each time
+    for _ in range(6):
+        root = dump()
+        n = None
+        for choice in ("Let's start", "I agree, carry on", "Start fresh", "Not now", "Got it", "OK"):
+            n = next((c for c in nodes(root) if c.get("package") == CONNECT_PKG and label(c).lower() == choice.lower()), None)
+            if n is not None:
+                break
+        if n is None:
+            break
+        tap(n)
+    shell(f"am start -a android.intent.action.VIEW -d '{HOUSEHOLD}' -p {CONNECT_PKG}")
+    time.sleep(4)
+    root = dump()
+    n = next((c for c in nodes(root) if c.get("package") == CONNECT_PKG and label(c) == "Join"), None)
+    if n is None:
+        shot("Plenty Connect app: no Join button")
+        problems.append("The Plenty Connect app's join screen had no Join button")
+        return
+    tap(n)
+    for _ in range(20):
+        time.sleep(1.5)
+        root = dump()
+        s = " ".join((c.get("text") or "") for c in nodes(root) if c.get("package") == CONNECT_PKG)
+        if "Joined" in s:
+            shot("Plenty Connect app: joined")
+            b = next((c for c in nodes(root) if c.get("package") == CONNECT_PKG and label(c) in ("OK", "Done", "Close")), None)
+            if b is not None:
+                tap(b)
+            note("- the Plenty Connect app joined the test household")
+            return
+    shot("Plenty Connect app: didn't join")
+    problems.append("The Plenty Connect app didn't join the test household")
+
+
+def scenarios():
+    """Reinstalling, leaving and joining again, and a second phone: checked on the server (see the top of this file)."""
+    note("\n## Scenarios (checked on the server)\n")
+    st = state()
+    if st is None:
+        problems.append("Scenarios: couldn't read the test server")
+        return
+    on = live(st)
+    note(f"- first install, after the Plenty Connect app: {describe(st)}")
+    if not on:
+        problems.append("Fresh install after Plenty Connect was joined: the app didn't join through Use Plenty Connect?")
+        return
+    first = on[-1]
+    if st["oldPhone"] and counts(st, st["oldPhone"]):
+        problems.append(f"Fresh install: {counts(st, st['oldPhone'])} things from Declan's old phone didn't come back "
+                        f"(still on the old phone's name: the app doesn't take them over with ConnectRestore yet)")
+    if st["otherPhone"] and not counts(st, st["otherPhone"]):
+        problems.append("Second phone: the work phone's things were taken over, but that phone is still on the server")
+    before = totals(st)
+
+    # uninstall and install again
+    adb("uninstall", PKG, timeout=120)
+    adb("install", "-r", "-g", APK, timeout=300)
+    adb("logcat", "-c", "-b", "crash")
+    launch()
+    first_open("reinstalled")
+    time.sleep(20)
+    st = state()
+    note(f"- uninstalled and installed again: {describe(st)}")
+    on = live(st)
+    if not on or on[-1]["id"] == first["id"]:
+        problems.append("Reinstall: the new install didn't get a device of its own (it would write over the old install's things)")
+    else:
+        old = next((d for d in st["devices"] if d["id"] == first["id"]), None)
+        if not old or old["replacedBy"] != on[-1]["id"]:
+            problems.append("Reinstall: the old install wasn't marked as replaced (it shows as \"your other phone\")")
+        if counts(st, first["prefix"]):
+            problems.append(f"Reinstall: {counts(st, first['prefix'])} things are still on the old install's name (not taken back)")
+        if len(on) > 1:
+            problems.append(f"Reinstall: {len(on)} devices for this app are on the server")
+    if totals(st) != before:
+        problems.append(f"Reinstall: Declan's things went from {before} to {totals(st)} (lost or doubled)")
+    shot("reinstalled: main screen")
+    before = totals(st)
+    second = live(st)[-1] if live(st) else None
+
+    # leave Plenty Connect in the app, then join again with a new code
+    open_settings()
+    n = find("Plenty Connect")
+    if n is not None:
+        tap(n)
+        for _ in range(6):
+            d = find("Disconnect this app")
+            if d is not None:
+                break
+            scroll_down()
+        if d is not None:
+            tap(d)
+            # the dialog's own button (not the row under it)
+            ok = next((c for c in nodes(dump()) if c.get("resource-id") == "android:id/button1"), None)
+            if ok is not None:
+                tap(ok)
+            time.sleep(3)
+            shot("left Plenty Connect")
+            link = sh("node", "--disable-warning=ExperimentalWarning", os.path.join(HERE, "household_check.mjs"), HOUSEHOLD_DIR, "code", timeout=60).strip()
+            shell(f"am start -a android.intent.action.VIEW -d '{link}' -p {PKG}")
+            time.sleep(4)
+            j = find("Join")
+            if j is not None:
+                tap(j)
+                time.sleep(6)
+                for choice in ("OK", "Done", "Close"):
+                    b = find(choice)
+                    if b is not None:
+                        tap(b)
+                        break
+            time.sleep(25)
+            st = state()
+            note(f"- left and joined again: {describe(st)}")
+            on = live(st)
+            if second and (not on or on[-1]["id"] != second["id"]):
+                problems.append("Leave and join again: the app got a new device instead of its own back (its things aren't its own any more)")
+            if totals(st) != before:
+                problems.append(f"Leave and join again: Declan's things went from {before} to {totals(st)} (lost or doubled)")
+        else:
+            problems.append("Leave and join again: no \"Disconnect this app\" on the Plenty Connect page")
+    else:
+        problems.append("Leave and join again: no Plenty Connect page in Settings")
+    crash = crashed()
+    if crash:
+        problems.append(f"CRASH during the scenarios\n```\n{crash}\n```")
+
+
 def icons():
     note("\n## The icon on the home screen\n")
     shell("input keyevent KEYCODE_HOME")
@@ -482,7 +684,11 @@ def main():
     adb("logcat", "-c", "-b", "all")
     shell("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
     shell("cmd uimode night no")
+    if CONNECT_APK and HOUSEHOLD:
+        join_connect_app()
     run("light")
+    if CONNECT_APK and HOUSEHOLD:
+        scenarios()
     if HOUSEHOLD:
         # joined: one go through is the point (a second, in dark mode, would need the household set up again)
         with open(os.path.join(OUT, "report.md"), "w") as f:

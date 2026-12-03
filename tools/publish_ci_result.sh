@@ -46,7 +46,19 @@ if [ "${CI_RESULTS_FRESH:-}" = "1" ]; then
   git -c user.name="Plenty CI" -c user.email="ci@users.noreply.github.com" commit -q -m "$kind $status ${GITHUB_SHA:0:9}"
   git push -q -f origin HEAD:ci-results || true
 else
-  git push -q origin HEAD:ci-results || true
+  # two checks finishing together (debug and release): the second puts its folder on top of the first's push
+  saved=$(mktemp -d)
+  cp -r "$kind" "$saved/"
+  for _ in 1 2 3 4; do
+    git push -q origin HEAD:ci-results && break
+    sleep $((RANDOM % 10 + 3))
+    git fetch -q --depth 1 origin ci-results || break
+    git checkout -q -B ci-results FETCH_HEAD
+    rm -rf "$kind"
+    cp -r "$saved/$kind" "$kind"
+    git add -A
+    git -c user.name="Plenty CI" -c user.email="ci@users.noreply.github.com" commit -q -m "$kind $status ${GITHUB_SHA:0:9}" || break
+  done
 fi
 # a crash on any screen fails the check, so it can't be missed
 if [ "$crashed" = 1 ]; then

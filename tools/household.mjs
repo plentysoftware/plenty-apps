@@ -68,10 +68,12 @@ async function req(method, path, body, headers = {}) {
 }
 
 /** Another phone in the house (signed requests, as the apps make them). */
-async function phone(name, person) {
+async function phone(name, person, { app = 'talk', device = `${name}'s phone`, group = null } = {}) {
   const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   const inv = await req('POST', '/api/v1/web/invite', person ? { person } : {});
-  const j = await req('POST', '/api/v1/join', { code: inv.code, name, device: { pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64url'), name: `${name}'s phone`, app: 'talk', version: '0.7.1' } });
+  const dev = { pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64url'), name: device, app, version: '0.11.0', install: randomBytes(16).toString('base64url') };
+  if (group) dev.group = group;
+  const j = await req('POST', '/api/v1/join', { code: inv.code, name, device: dev });
   const call = async (method, path, body) => {
     const bytes = body ? Buffer.from(JSON.stringify(body)) : Buffer.alloc(0);
     const t = String(Date.now());
@@ -80,7 +82,7 @@ async function phone(name, person) {
     const r = await fetch(BASE + path, { method, headers: { Authorization: `PlentyConnect1 d=${j.deviceId}, t=${t}, n=${n}, s=${s}`, 'Content-Type': 'application/json' }, body: bytes.length ? bytes : undefined });
     return r.json();
   };
-  return { person: j.person.id, device: j.deviceId, sync: (changes) => call('POST', '/api/v1/sync', { changes }) };
+  return { person: j.person.id, device: j.deviceId, prefix: `${j.deviceId.slice(0, 12)}.`, sync: (changes) => call('POST', '/api/v1/sync', { changes }) };
 }
 
 const now = Date.now();
@@ -111,9 +113,46 @@ await sam.sync([
   { c: 'wallet', id: 'sam.w1', base: 0, share: 'household', data: { kind: 'card', name: 'Library card', number: '1234 5678', format: 'CODE_128' } },
 ]);
 
+// Declan's old phone (taken off the server) and his second phone (still on it), for every app that syncs: what the
+// old phone sent must come back when the app on the emulator joins (ConnectRestore), and what the second phone sends
+// must stay that phone's (it's a phone of its own). The scenario check (screens.py, with PLENTY_CONNECT_APK) reads
+// the server's database to see that it did (tools/household_check.mjs).
+const OLD = 'From your old phone';
+const OTHER = 'From your other phone';
+const seeds = (p, label, n) => {
+  const id = (x) => `${p}${x}`;
+  return {
+    calendar: [
+      { c: 'calendars', id: id(`c${n}`), base: 0, data: { name: `${label} (calendar)`, color: '#1565C0', kind: 'own' } },
+      { c: 'events', id: id(`e${n}`), base: 0, data: { calendar: id(`c${n}`), title: `${label} (event)`, start: now + 30 * hour, end: now + 31 * hour, allDay: false } },
+    ],
+    notes: [{ c: 'notes', id: id(`n${n}`), base: 0, data: { title: `${label} (note)`, path: `${label} (note).md`, text: `${label}.` } }],
+    todo: [
+      { c: 'todo', id: id(`l${n}`), base: 0, data: { kind: 'list', name: `${label} (list)`, list: `${label} (list)` } },
+      { c: 'todo', id: id(`t${n}`), base: 0, data: { listId: id(`l${n}`), list: `${label} (list)`, title: `${label} (to-do)`, done: false } },
+    ],
+    maps: [{ c: 'places', id: id(`p${n}`), base: 0, data: { name: `${label} (place)`, lat: -35.3, lon: 149.1, note: label } }],
+    clock: [{ c: 'alarms', id: id(`a${n}`), base: 0, data: { kind: 'alarm', hour: 6, minute: 30, days: [1, 2, 3, 4, 5], label: `${label} (alarm)`, on: false } }],
+    wallet: [{ c: 'wallet', id: id(`w${n}`), base: 0, data: { kind: 'card', name: `${label} (card)`, number: '9999 0000', format: 'CODE_128', made: now } }],
+    recipes: [{ c: 'recipes', id: id(`r${n}`), base: 0, data: { name: `${label} (recipe)`, ingredients: ['1 cup of rice'], steps: ['Cook it.'], created: now, modified: now } }],
+    talk: [{ c: 'contacts', id: id(`k${n}`), base: 0, data: { name: { display: `${label} (contact)` }, phones: [{ type: 'mobile', number: `0400 000 11${n}` }] } }],
+  };
+};
+const extra = { old: {}, other: {} };
+for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'recipes', 'talk']) {
+  const old = await phone('Declan', declan, { app, device: 'Old Pixel', group: 'household-old-phone-of-declan' });
+  await old.sync(seeds(old.prefix, OLD, 1)[app]);
+  await req('DELETE', `/api/v1/web/phones/${old.device}`);
+  const other = await phone('Declan', declan, { app, device: 'Work phone', group: 'household-work-phone-of-declan' });
+  await other.sync(seeds(other.prefix, OTHER, 2)[app]);
+  extra.old[app] = old.prefix;
+  extra.other[app] = other.prefix;
+}
+
 // Declan's own join code, for the app on the emulator
 const inv = await req('POST', '/api/v1/web/invite', { person: declan });
 writeFileSync(join(OUT, 'join.txt'), inv.link.replace(/h=[^&]+/, `h=${encodeURIComponent('http://10.0.2.2:8787')}`));
+writeFileSync(join(OUT, 'household.json'), JSON.stringify({ data, base: BASE, pass: PASS, declan, oldPhone: extra.old, otherPhone: extra.other, markers: { old: OLD, other: OTHER } }, null, 2));
 writeFileSync(join(OUT, 'household.md'), [
   '# The test household',
   '',
@@ -122,6 +161,8 @@ writeFileSync(join(OUT, 'household.md'), [
   '  keeps a diary note and a text to himself (Declan must not see them).',
   '- The household: Family calendar (with Dinner at Nan\'s), School terms (a calendar link, from the server),',
   '  Groceries list, a Wi-Fi note (view only), Aunty May (a family contact), a library card in Wallet.',
+  `- Declan's old phone (removed from the server): one of each thing for every app, "${OLD} (…)". They must come back.`,
+  `- Declan's work phone (still on the server): one of each, "${OTHER} (…)". They stay that phone's.`,
   '',
 ].join('\n'));
 console.log('household ready:', inv.link);
