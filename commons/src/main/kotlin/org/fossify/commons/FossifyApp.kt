@@ -15,8 +15,8 @@ open class FossifyApp : Application() {
         checkUseEnglish()
         setupAppLockManager()
         // Plenty Talk, Phone, Messages and Contacts: what this app kept itself goes to the shared store, if another holds it
-        if (family.plenty.family.PlentyFamily.isMember(this)) {
-            org.fossify.commons.helpers.ensureBackgroundThread { family.plenty.family.PlentyFamily.moveToHome(this) }
+        if (org.plentysoftware.family.PlentyFamily.isMember(this)) {
+            org.fossify.commons.helpers.ensureBackgroundThread { org.plentysoftware.family.PlentyFamily.moveToHome(this) }
         }
     }
 

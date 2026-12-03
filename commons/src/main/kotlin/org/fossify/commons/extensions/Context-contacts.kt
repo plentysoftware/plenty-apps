@@ -27,11 +27,11 @@ import java.io.File
 
 // Plenty: Talk, Phone, Messages and Contacts share one store of private contacts (see PlentyFamily)
 val Context.contactsDB: ContactsDao
-    get() = family.plenty.family.PlentyFamily.remoteHome(this)?.let { family.plenty.family.PlentyFamily.contactsDao(this, it) }
+    get() = org.plentysoftware.family.PlentyFamily.remoteHome(this)?.let { org.plentysoftware.family.PlentyFamily.contactsDao(this, it) }
         ?: ContactsDatabase.getInstance(applicationContext).ContactsDao()
 
 val Context.groupsDB: GroupsDao
-    get() = family.plenty.family.PlentyFamily.remoteHome(this)?.let { family.plenty.family.PlentyFamily.groupsDao(this, it) }
+    get() = org.plentysoftware.family.PlentyFamily.remoteHome(this)?.let { org.plentysoftware.family.PlentyFamily.groupsDao(this, it) }
         ?: ContactsDatabase.getInstance(applicationContext).GroupsDao()
 
 fun Context.getEmptyContact(): Contact {

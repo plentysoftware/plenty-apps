@@ -185,7 +185,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        family.plenty.theme.PlentyTheme.apply(this)
+        org.plentysoftware.theme.PlentyTheme.apply(this)
         if (useDynamicTheme) {
             setTheme(getThemeId(showTransparentTop = true))
         }
@@ -210,7 +210,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
                 val textView = view as? TextView ?: return view
                 applyFontToTextView(textView)
                 // Plenty: Accessibility > Bold text, Easier reading spacing, Bigger buttons
-                family.plenty.ui.PlentyA11y.text(textView)
+                org.plentysoftware.ui.PlentyA11y.text(textView)
                 return view
             }
 
@@ -223,7 +223,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
     override fun onResume() {
         super.onResume()
         // Plenty: "Hide from screenshots" (Privacy) keeps screens out of screenshots, recordings and recent apps.
-        if (family.plenty.theme.PlentyTheme.secureScreen(this)) {
+        if (org.plentysoftware.theme.PlentyTheme.secureScreen(this)) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
@@ -233,7 +233,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
             return
         }
         // Plenty: colours follow Make it yours, Accessibility and (on "Follow phone") the phone's dark mode
-        if (family.plenty.theme.PlentyTheme.apply(this)) {
+        if (org.plentysoftware.theme.PlentyTheme.apply(this)) {
             recreate()
             return
         }
@@ -244,7 +244,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
 
         updateRecentsAppIcon()
         maybeLaunchAppUnlockActivity(requestCode = REQUEST_APP_UNLOCK)
-        family.plenty.bin.PlentyBin.tellIfPending(this)
+        org.plentysoftware.bin.PlentyBin.tellIfPending(this)
     }
 
     override fun onDestroy() {
@@ -689,7 +689,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
     // synchronous return value determines only if we are showing the SAF dialog, callback result tells if the SD or OTG permission has been granted
     fun handleSAFDialog(path: String, callback: (success: Boolean) -> Unit): Boolean {
         hideKeyboard()
-        return if (!family.plenty.PlentyApps.isOurs(packageName)) {
+        return if (!org.plentysoftware.PlentyApps.isOurs(packageName)) {
             callback(true)
             false
         } else if (isShowingSAFDialog(path) || isShowingOTGDialog(path)) {
@@ -707,7 +707,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
         callback: (success: Boolean) -> Unit
     ): Boolean {
         hideKeyboard()
-        return if (!family.plenty.PlentyApps.isOurs(packageName)) {
+        return if (!org.plentysoftware.PlentyApps.isOurs(packageName)) {
             callback(true)
             false
         } else if (isShowingSAFDialogSdk30(path, showRationale)) {
@@ -737,7 +737,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
         callback: (success: Boolean) -> Unit
     ): Boolean {
         hideKeyboard()
-        return if (!family.plenty.PlentyApps.isOurs(packageName)) {
+        return if (!org.plentysoftware.PlentyApps.isOurs(packageName)) {
             callback(true)
             false
         } else if (isShowingSAFCreateDocumentDialogSdk30(path)) {
@@ -755,7 +755,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
         callback: (success: Boolean) -> Unit
     ): Boolean {
         hideKeyboard()
-        return if (!family.plenty.PlentyApps.isOurs(packageName)) {
+        return if (!org.plentysoftware.PlentyApps.isOurs(packageName)) {
             callback(true)
             false
         } else if (isShowingAndroidSAFDialog(path, openInSystemAppAllowed)) {

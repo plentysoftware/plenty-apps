@@ -11,7 +11,7 @@ plugins {
     `maven-publish`
 }
 
-group = "family.plenty"
+group = "org.plentysoftware"
 version = findProperty("VERSION")?.toString() ?: System.getenv("VERSION") ?: "1.0.0"
 
 android {

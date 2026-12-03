@@ -36,7 +36,7 @@ This is the shared code: the encrypted link, signing, the app lock, Move your da
 ## Reporting a problem
 
 Found a way to get at someone's data, or anything else that weakens the promises below? Please tell us privately
-first: open a [security advisory](https://github.com/d-plenty/plenty-apps/security/advisories/new) on this repo
+first: open a [security advisory](https://github.com/plentysoftware/plenty-apps/security/advisories/new) on this repo
 (only the maintainers can see it). Say what you found and how to repeat it. You'll get an answer within a week,
 and credit in the release notes if you'd like it.
 

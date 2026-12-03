@@ -5,31 +5,37 @@
     <!-- the other Plenty apps: Talk, Phone, Messages and Contacts share private contacts and the recycle bin, and
          Calendar shows their birthdays (see PlentyFamily) -->
     <queries>
-        <package android:name="family.plenty.talk" />
-        <package android:name="family.plenty.contacts" />
-        <package android:name="family.plenty.phone" />
-        <package android:name="family.plenty.messages" />
-        <package android:name="family.plenty.talk.debug" />
-        <package android:name="family.plenty.contacts.debug" />
-        <package android:name="family.plenty.phone.debug" />
-        <package android:name="family.plenty.messages.debug" />
+        <package android:name="org.plentysoftware.talk" />
+        <package android:name="org.plentysoftware.contacts" />
+        <package android:name="org.plentysoftware.phone" />
+        <package android:name="org.plentysoftware.messages" />
+        <package android:name="org.plentysoftware.talk.debug" />
+        <package android:name="org.plentysoftware.contacts.debug" />
+        <package android:name="org.plentysoftware.phone.debug" />
+        <package android:name="org.plentysoftware.messages.debug" />
         <!-- join once for the whole phone, and one sync interval for every Plenty app (ConnectFamily) -->
-        <package android:name="family.plenty.calendar" />
-        <package android:name="family.plenty.notes" />
-        <package android:name="family.plenty.todo" />
-        <package android:name="family.plenty.maps" />
-        <package android:name="family.plenty.connect" />
-        <package android:name="family.plenty.calendar.debug" />
-        <package android:name="family.plenty.notes.debug" />
-        <package android:name="family.plenty.todo.debug" />
-        <package android:name="family.plenty.maps.debug" />
-        <package android:name="family.plenty.connect.debug" />
-        <package android:name="family.plenty.clock" />
-        <package android:name="family.plenty.recorder" />
-        <package android:name="family.plenty.clock.debug" />
-        <package android:name="family.plenty.recorder.debug" />
-        <package android:name="family.plenty.wallet" />
-        <package android:name="family.plenty.wallet.debug" />
+        <package android:name="org.plentysoftware.calendar" />
+        <package android:name="org.plentysoftware.notes" />
+        <package android:name="org.plentysoftware.todo" />
+        <package android:name="org.plentysoftware.maps" />
+        <package android:name="org.plentysoftware.connect" />
+        <package android:name="org.plentysoftware.calendar.debug" />
+        <package android:name="org.plentysoftware.notes.debug" />
+        <package android:name="org.plentysoftware.todo.debug" />
+        <package android:name="org.plentysoftware.maps.debug" />
+        <package android:name="org.plentysoftware.connect.debug" />
+        <package android:name="org.plentysoftware.clock" />
+        <package android:name="org.plentysoftware.recorder" />
+        <package android:name="org.plentysoftware.clock.debug" />
+        <package android:name="org.plentysoftware.recorder.debug" />
+        <package android:name="org.plentysoftware.wallet" />
+        <package android:name="org.plentysoftware.wallet.debug" />
+        <package android:name="org.plentysoftware.files" />
+        <package android:name="org.plentysoftware.music" />
+        <package android:name="org.plentysoftware.recipes" />
+        <package android:name="org.plentysoftware.files.debug" />
+        <package android:name="org.plentysoftware.music.debug" />
+        <package android:name="org.plentysoftware.recipes.debug" />
     </queries>
 
     <uses-feature
@@ -56,10 +62,10 @@
     <!-- Plenty Talk, Phone, Messages and Contacts share their private contacts and recycle bin (PlentyFamily).
          "signature": only apps signed with the same key as this one (the Plenty Apps key) get it. -->
     <permission
-        android:name="family.plenty.permission.FAMILY"
+        android:name="org.plentysoftware.permission.FAMILY"
         android:label="Plenty Apps"
         android:protectionLevel="signature" />
-    <uses-permission android:name="family.plenty.permission.FAMILY" />
+    <uses-permission android:name="org.plentysoftware.permission.FAMILY" />
 
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -75,7 +81,7 @@
         android:usesCleartextTraffic="true">
         <!-- Plenty: scanning QR codes (joining Plenty Connect, receiving from another phone) -->
         <activity
-            android:name="family.plenty.share.PlentyScanActivity"
+            android:name="org.plentysoftware.share.PlentyScanActivity"
             android:exported="false"
             android:theme="@style/PlentyTranslucent" />
         <activity
@@ -83,7 +89,7 @@
             android:screenOrientation="fullSensor"
             tools:replace="android:screenOrientation" />
         <provider
-            android:name="family.plenty.share.PlentyFileProvider"
+            android:name="org.plentysoftware.share.PlentyFileProvider"
             android:authorities="${applicationId}.plentyfiles"
             android:exported="false"
             android:grantUriPermissions="true">
@@ -92,26 +98,26 @@
                 android:resource="@xml/plenty_file_paths" />
         </provider>
         <activity
-            android:name="family.plenty.bin.PlentyBinActivity"
+            android:name="org.plentysoftware.bin.PlentyBinActivity"
             android:exported="false" />
         <activity
-            android:name="family.plenty.welcome.PlentyWelcomeActivity"
+            android:name="org.plentysoftware.welcome.PlentyWelcomeActivity"
             android:exported="false" />
         <activity
-            android:name="family.plenty.settings.PlentySettingsFileActivity"
+            android:name="org.plentysoftware.settings.PlentySettingsFileActivity"
             android:exported="false"
             android:theme="@style/PlentyTranslucent" />
         <activity
-            android:name="family.plenty.share.PlentyEverythingActivity"
+            android:name="org.plentysoftware.share.PlentyEverythingActivity"
             android:exported="false"
             android:theme="@style/PlentyTranslucent" />
         <activity
-            android:name="family.plenty.share.PlentyTransferActivity"
+            android:name="org.plentysoftware.share.PlentyTransferActivity"
             android:exported="false"
             android:label="@string/plenty_move_data" />
         <!-- Plenty Connect: the server's QR code holds a plentyconnect://join link; the phone's camera opens it here -->
         <activity
-            android:name="family.plenty.connect.ConnectJoinActivity"
+            android:name="org.plentysoftware.connect.ConnectJoinActivity"
             android:exported="true"
             android:label="@string/plenty_connect">
             <intent-filter>
@@ -125,21 +131,21 @@
         <!-- Join once for the whole phone: other Plenty apps (same signing key only) ask this one whether it's joined,
              for a one-time code, or to join with one (ConnectFamily). call() checks the permission and signature itself. -->
         <provider
-            android:name="family.plenty.connect.ConnectFamilyProvider"
+            android:name="org.plentysoftware.connect.ConnectFamilyProvider"
             android:authorities="${applicationId}.plentyconnect"
             android:exported="true"
-            android:permission="family.plenty.permission.FAMILY" />
+            android:permission="org.plentysoftware.permission.FAMILY" />
 
         <!-- Join once: the Plenty Connect app hands this app a code to join with (checked: same signing key) -->
         <activity
-            android:name="family.plenty.connect.ConnectAutoJoinActivity"
+            android:name="org.plentysoftware.connect.ConnectAutoJoinActivity"
             android:exported="true"
-            android:permission="family.plenty.permission.FAMILY"
+            android:permission="org.plentysoftware.permission.FAMILY"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
-                <action android:name="family.plenty.connect.JOIN_ONCE" />
+                <action android:name="org.plentysoftware.connect.JOIN_ONCE" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
@@ -193,9 +199,9 @@
 
         <!-- Plenty Talk, Phone, Messages and Contacts: the shared private contacts and recycle bin -->
         <provider
-            android:name="family.plenty.family.PlentyFamilyProvider"
+            android:name="org.plentysoftware.family.PlentyFamilyProvider"
             android:authorities="${applicationId}.family"
             android:exported="true"
-            android:permission="family.plenty.permission.FAMILY" />
+            android:permission="org.plentysoftware.permission.FAMILY" />
     </application>
 </manifest>

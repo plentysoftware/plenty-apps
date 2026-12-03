@@ -87,7 +87,7 @@ class PinTab(context: Context, attrs: AttributeSet) : BaseSecurityTab(context, a
 
     private fun confirmPIN() {
         if (!isLockedOut()) {
-            val newHash = family.plenty.PlentyHash.forCompare(getHashedPin(), computedHash)
+            val newHash = org.plentysoftware.PlentyHash.forCompare(getHashedPin(), computedHash)
             when {
                 pin.isEmpty() -> {
                     context.toast(id = R.string.please_enter_pin, length = Toast.LENGTH_LONG)

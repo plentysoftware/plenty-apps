@@ -159,7 +159,7 @@ abstract class EdgeToEdgeActivity : AppCompatActivity() {
         window.setNavigationBarAppearance(getProperBackgroundColor())
         if (!isSearchBarEnabled) {
             // Plenty: the bar has curved bottom corners (square in the Simple style)
-            topAppBar.background = family.plenty.ui.PlentyUi.rounded(this, color, 24, top = false)
+            topAppBar.background = org.plentysoftware.ui.PlentyUi.rounded(this, color, 24, top = false)
             topAppBar.toolbar?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             topAppBar.toolbar?.setTitleTextColor(contrastColor)
             topAppBar.toolbar?.navigationIcon?.applyColorFilter(contrastColor)

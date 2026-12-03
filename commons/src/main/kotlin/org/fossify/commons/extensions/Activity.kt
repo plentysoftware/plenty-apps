@@ -639,7 +639,7 @@ fun BaseSimpleActivity.launchCallIntent(recipient: String, handle: PhoneAccountH
 
             if (isDefaultDialer()) {
                 // Plenty: the in-call screen is in this app (Plenty Talk / Plenty Phone), not a separate one
-                if (family.plenty.PlentyApps.hasCallScreen(packageName)) {
+                if (org.plentysoftware.PlentyApps.hasCallScreen(packageName)) {
                     setClassName(packageName, "org.fossify.phone.activities.DialerActivity")
                 }
             }
@@ -653,7 +653,7 @@ fun Activity.launchSendSMSIntent(recipient: String) {
     Intent(Intent.ACTION_SENDTO).apply {
         data = Uri.fromParts("smsto", recipient, null)
         // Plenty Talk writes messages itself: keep it in the app instead of asking which app to use
-        if (family.plenty.PlentyApps.hasMessages(packageName)) {
+        if (org.plentysoftware.PlentyApps.hasMessages(packageName)) {
             setPackage(packageName)
         }
         launchActivityIntent(this)
@@ -1560,7 +1560,7 @@ fun Activity.setupDialogStuff(
 
             applyFontToViewRecursively(view)
             // Plenty: the same rounded card and filled main button with Material You colours too
-            family.plenty.ui.PlentyDialogs.style(this@setupDialogStuff, this)
+            org.plentysoftware.ui.PlentyDialogs.style(this@setupDialogStuff, this)
             callback?.invoke(this)
         }
     } else {
@@ -1616,7 +1616,7 @@ fun Activity.setupDialogStuff(
 
             window?.setBackgroundDrawable(bgDrawable)
             // Plenty: rounded cards in the page's colours, the main button filled with the accent colour.
-            family.plenty.ui.PlentyDialogs.style(this@setupDialogStuff, this)
+            org.plentysoftware.ui.PlentyDialogs.style(this@setupDialogStuff, this)
             callback?.invoke(this)
         }
     }

@@ -87,7 +87,7 @@ class ManageBlockedNumbersActivity : BaseSimpleActivity() {
             val isBlockingUnknownNumbers by config.isBlockingUnknownNumbers.collectAsStateWithLifecycle(initialValue = config.blockUnknownNumbers)
             val showCheckmarksOnSwitches by config.showCheckmarksOnSwitchesFlow.collectAsStateWithLifecycle(initialValue = config.showCheckmarksOnSwitches)
             val isDialer = remember {
-                family.plenty.PlentyApps.hasCallScreen(config.appId)
+                org.plentysoftware.PlentyApps.hasCallScreen(config.appId)
             }
             val isDefaultDialer: Boolean = onEventValue {
                 context.isDefaultDialer()
@@ -223,7 +223,7 @@ class ManageBlockedNumbersActivity : BaseSimpleActivity() {
     }
 
     private fun maybeSetDefaultCallerIdApp() {
-        if (isQPlus() && family.plenty.PlentyApps.hasCallScreen(baseConfig.appId)) {
+        if (isQPlus() && org.plentysoftware.PlentyApps.hasCallScreen(baseConfig.appId)) {
             setDefaultCallerIdApp()
         }
     }

@@ -1,7 +1,7 @@
 package org.fossify.commons.helpers
 
 import android.content.Context
-import family.plenty.PlentyApps
+import org.plentysoftware.PlentyApps
 import android.database.Cursor
 import android.net.Uri
 import com.google.gson.Gson

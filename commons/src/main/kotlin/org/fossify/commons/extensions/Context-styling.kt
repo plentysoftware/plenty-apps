@@ -66,7 +66,7 @@ fun Context.getProperBackgroundColor() = when {
 }
 
 /** Plenty: the accent for text and thin lines, made readable on the page (yellow shows as gold on white). */
-fun Context.getProperAccentText(): Int = if (isDynamicTheme()) getProperPrimaryColor() else family.plenty.theme.PlentyTheme.textAccent(this)
+fun Context.getProperAccentText(): Int = if (isDynamicTheme()) getProperPrimaryColor() else org.plentysoftware.theme.PlentyTheme.textAccent(this)
 
 fun Context.getProperPrimaryColor() = when {
     isDynamicTheme() -> resources.getColor(R.color.you_primary_color, theme)
@@ -77,14 +77,14 @@ fun Context.getProperPrimaryColor() = when {
 // Plenty: the top bar has its own colour (Make it yours), the same as the app icon's background
 fun Context.getProperStatusBarColor() = when {
     isDynamicTheme() -> resources.getColor(R.color.you_status_bar_color, theme)
-    else -> family.plenty.theme.PlentyTheme.shownBarColor(this)
+    else -> org.plentysoftware.theme.PlentyTheme.shownBarColor(this)
 }
 
 // get the color of the status bar with material activity, if the layout is scrolled down a bit
 fun Context.getColoredMaterialStatusBarColor(): Int {
     return when {
         isDynamicTheme() -> resources.getColor(R.color.you_status_bar_color, theme)
-        else -> family.plenty.theme.PlentyTheme.shownBarColor(this)
+        else -> org.plentysoftware.theme.PlentyTheme.shownBarColor(this)
     }
 }
 

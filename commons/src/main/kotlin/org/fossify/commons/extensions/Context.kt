@@ -143,7 +143,7 @@ val Context.isRTLLayout: Boolean get() = resources.configuration.layoutDirection
 
 val Context.areSystemAnimationsEnabled: Boolean
     get() = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f) > 0f &&
-        !family.plenty.theme.PlentyTheme.reduceMotion(this)
+        !org.plentysoftware.theme.PlentyTheme.reduceMotion(this)
 
 val Context.appLockManager
     get() = AppLockManager.getInstance(applicationContext as Application)
@@ -170,7 +170,7 @@ fun Context.toast(msg: String, length: Int = Toast.LENGTH_SHORT) {
 
 private fun doToast(context: Context, message: String, asked: Int) {
     // Plenty: Accessibility > Messages stay longer
-    val length = if (family.plenty.theme.PlentyTheme.longMessages(context)) Toast.LENGTH_LONG else asked
+    val length = if (org.plentysoftware.theme.PlentyTheme.longMessages(context)) Toast.LENGTH_LONG else asked
     if (context is Activity) {
         if (!context.isFinishing && !context.isDestroyed) {
             Toast.makeText(context, message, length).show()
@@ -552,7 +552,7 @@ fun Context.getMyContactsCursor(favoritesOnly: Boolean, withPhoneNumbersOnly: Bo
     val getFavoritesOnly = if (favoritesOnly) "1" else "0"
     val getWithPhoneNumbersOnly = if (withPhoneNumbersOnly) "1" else "0"
     val args = arrayOf(getFavoritesOnly, getWithPhoneNumbersOnly)
-    CursorLoader(this, family.plenty.PlentyApps.privateContactsUri(this), null, null, args, null).loadInBackground()
+    CursorLoader(this, org.plentysoftware.PlentyApps.privateContactsUri(this), null, null, args, null).loadInBackground()
 } catch (e: Exception) {
     null
 }
@@ -1081,7 +1081,7 @@ fun Context.getCornerRadius() = resources.getDimension(R.dimen.rounded_corner_ra
 
 // we need the Default Dialer functionality only in Simple Dialer and in Simple Contacts for now
 fun Context.isDefaultDialer(): Boolean {
-    return if (!family.plenty.PlentyApps.isDialer(packageName)) {
+    return if (!org.plentysoftware.PlentyApps.isDialer(packageName)) {
         true
     } else if (isQPlus()) {
         val roleManager = getSystemService(RoleManager::class.java)

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // A test household for the "Household" screen check (see .github/workflows/household.yml): starts Plenty Connect
-// from a checkout of d-plenty/plenty-connect, sets it up the way a family would have it, and writes the join link
+// from a checkout of plentysoftware/plenty-connect, sets it up the way a family would have it, and writes the join link
 // the emulator's app joins with. Nothing here is real data.
 //
 //   node household.mjs <plenty-connect checkout> <out dir>
