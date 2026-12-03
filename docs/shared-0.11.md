@@ -72,9 +72,10 @@ version, phone). Stored on the phone only. It starts by itself (androidx Startup
 
 ## 5. Before releasing anything that touches your data
 
-After the move on 4 Dec (Declan: "we need to be more careful"), proposed and waiting for his yes: any release that changes how an app sends, pulls, restores or deletes
-data waits for Declan's OK, even a 0.x one, and its household check (debug and release) must show no scenario
-problems. Say in the release note what it does to data already on the phone and the server.
+After the move on 4 Dec: any release that changes how an app sends, pulls, restores or deletes data is tested on
+data shaped like Declan's first (old installs, duplicates, a reinstall that kept its device), and its household
+check (debug and release) must show no scenario problems. It still goes out straight away when it's ready. Say in
+the release note what it does to data already on the phone and the server.
 
 ## 6. Testing
 
