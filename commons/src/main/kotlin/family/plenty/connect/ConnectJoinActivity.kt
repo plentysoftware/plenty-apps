@@ -221,6 +221,12 @@ class ConnectJoinActivity : BaseSimpleActivity() {
                         ).joinToString("\n\n")
                         status.announceForAccessibility(status.text)
                         others.visibility = View.GONE
+                        // joined: the name box is done with, and what happened reads before the button that closes it
+                        name.beGone()
+                        nameNote.beGone()
+                        card.removeView(status)
+                        card.addView(status, card.indexOfChild(button))
+                        status.setPadding(0, dp(8), 0, dp(12))
                         button.text = getString(R.string.plenty_got_it)
                         button.isEnabled = true
                         button.setOnClickListener { finish() }

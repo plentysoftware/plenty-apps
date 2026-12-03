@@ -496,10 +496,10 @@ object SharedPages {
         SettingsRow.Action(s(context, R.string.plenty_everything_export_all), s(context, R.string.plenty_everything_export_all_info), icon = R.drawable.plenty_ic_backup) {
             family.plenty.share.PlentyEverythingActivity.start(it, family.plenty.share.PlentyEverythingActivity.EVERYTHING)
         },
-        SettingsRow.Action(s(context, R.string.plenty_everything_export_some), s(context, R.string.plenty_everything_export_some_info), icon = R.drawable.plenty_ic_data) {
+        SettingsRow.Action(s(context, R.string.plenty_everything_export_some), s(context, R.string.plenty_everything_export_some_info), icon = R.drawable.plenty_ic_checklist) {
             family.plenty.share.PlentyEverythingActivity.start(it, family.plenty.share.PlentyEverythingActivity.PICK)
         },
-        SettingsRow.Action(s(context, R.string.plenty_everything_import_row), s(context, R.string.plenty_everything_import_info), icon = R.drawable.plenty_ic_data) {
+        SettingsRow.Action(s(context, R.string.plenty_everything_import_row), s(context, R.string.plenty_everything_import_info), icon = R.drawable.plenty_ic_import) {
             family.plenty.share.PlentyEverythingActivity.start(it, family.plenty.share.PlentyEverythingActivity.IMPORT)
         },
         SettingsRow.Action(s(context, R.string.plenty_move_data), s(context, R.string.plenty_move_row_info), icon = R.drawable.plenty_ic_send) {
@@ -587,7 +587,7 @@ object SharedPages {
     fun advanced(context: Context, more: List<SettingsSection> = emptyList()) = SettingsPage(
         id = ADVANCED,
         title = s(context, R.string.plenty_advanced),
-        icon = R.drawable.plenty_ic_data,
+        icon = R.drawable.plenty_ic_key,
         description = s(context, R.string.plenty_advanced_desc),
         sections = more + listOf(
             SettingsSection(
