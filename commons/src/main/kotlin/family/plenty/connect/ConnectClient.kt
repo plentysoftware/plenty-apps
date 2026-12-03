@@ -34,6 +34,18 @@ class ConnectClient(context: Context, private val app: String, private val appVe
     val serverName: String? get() = prefs.getString(HOUSE, null)
     val personName: String? get() = prefs.getString(PERSON_NAME, null)
     val personId: String? get() = prefs.getString(PERSON, null)
+
+    /** Everyone on the server (id and name), as last heard in [hello]: who things can be shared with. */
+    val people: List<Pair<String, String>>
+        get() = try {
+            kotlinx.serialization.json.Json.parseToJsonElement(prefs.getString(PEOPLE, null) ?: "[]").let { it as kotlinx.serialization.json.JsonArray }.mapNotNull { e ->
+                val o = e as? JsonObject ?: return@mapNotNull null
+                val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                id to (o["name"]?.jsonPrimitive?.contentOrNull ?: "Someone")
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
     val home: String? get() = prefs.getString(HOME, null)
     val away: String? get() = prefs.getString(AWAY, null)
     val lastWorked: String? get() = prefs.getString(LAST, null)
@@ -157,6 +169,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
             .putString(PERSON_NAME, person?.get("name")?.jsonPrimitive?.contentOrNull ?: personName)
             .putString(DEVICE_NAME, you?.get("deviceName")?.jsonPrimitive?.contentOrNull ?: deviceName)
             .putString(APPS_HERE, (you?.get("apps") as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonObject)?.get("app")?.jsonPrimitive?.contentOrNull }?.joinToString(","))
+            .putString(PEOPLE, (o["people"] as? kotlinx.serialization.json.JsonArray)?.toString() ?: prefs.getString(PEOPLE, null))
             .apply()
         return o
     }
@@ -387,6 +400,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         const val DEVICE_NAME = "device_name"
         const val APPS_HERE = "apps_here"
         const val HEARD = "heard"
+        const val PEOPLE = "people"
         const val BOX_RETRY = 24 * 60 * 60 * 1000L
     }
 }
