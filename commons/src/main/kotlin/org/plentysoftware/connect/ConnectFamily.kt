@@ -234,6 +234,7 @@ class ConnectFamilyProvider : ContentProvider() {
             } catch (_: Exception) {
             }
             ConnectPush(context, client).forget()
+            ConnectRestore.reset(context)
             Connect.setLastSync(context, 0)
             Connect.setLastProblem(context, null)
             ConnectSync.schedule(context)

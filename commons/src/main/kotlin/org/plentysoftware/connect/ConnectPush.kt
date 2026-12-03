@@ -21,7 +21,7 @@ import java.io.File
  * server's. Records are named "<this phone's id>.<the phone's own id>" so two phones never overwrite each
  * other's call logs. Call from a background thread.
  */
-class ConnectPush(context: Context, private val client: ConnectClient) {
+class ConnectPush(context: Context, private val client: ConnectClient?) {
     private val dir = File(context.applicationContext.filesDir, "plenty_connect").apply { mkdirs() }
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -46,6 +46,25 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
             val big = deleting > SMALL && deleting * 2 > known
             if (!big) return Deletes.SEND
             return if (heldSince != null && now - heldSince >= CONFIRM_MS) Deletes.SEND else Deletes.HOLD
+        }
+
+        private fun stateFile(context: Context, collection: String) = File(File(context.applicationContext.filesDir, "plenty_connect").apply { mkdirs() }, "$collection.json")
+
+        /** The server ids this app has sent in [collection] (and not deleted since). */
+        fun sentIds(context: Context, collection: String): Set<String> =
+            ConnectPush(context, null).load(stateFile(context, collection)).keys
+
+        /**
+         * Notes that [id] is on the server at [rev] as this app's own (ConnectRestore moved it here), so the next push
+         * sends it on top of that rev instead of as new. Its data is sent once more then (the phone's copy of it).
+         */
+        @Synchronized
+        fun remember(context: Context, collection: String, id: String, rev: Long, share: String) {
+            val push = ConnectPush(context, null)
+            val f = stateFile(context, collection)
+            val state = push.load(f)
+            state[id] = Known(rev, "", share)
+            push.save(f, state)
         }
 
         /**
@@ -74,7 +93,7 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
      * newest are sent): they're left as they are on the server, not deleted.
      */
     fun push(collection: String, records: Map<String, JsonObject>, stillThere: Set<String>, shareOf: (String) -> String): Result {
-        val device = client.deviceId ?: throw ConnectClient.ConnectException("not-joined", "This phone isn't connected to a Plenty Connect server.")
+        val device = client?.deviceId ?: throw ConnectClient.ConnectException("not-joined", "This phone isn't connected to a Plenty Connect server.")
         val prefix = device.take(12) + "."
         val stateFile = File(dir, "$collection.json")
         val state = load(stateFile)
@@ -130,7 +149,7 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
             put("lastWins", true) // 0.6 servers: the phone's copy wins straight away (older ones answer with a conflict)
             put("changes", JsonArray(batch.map { it.withoutLocal() }))
         }
-        val answer = client.call("POST", "/api/v1/sync", body).jsonObject
+        val answer = client!!.call("POST", "/api/v1/sync", body).jsonObject
         val results = answer["results"] as? JsonArray ?: return Triple(0, 0, batch.size)
         var sent = 0
         var deleted = 0
@@ -180,9 +199,9 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
 
     private fun JsonObject.withoutLocal() = JsonObject(this - "_hash")
 
-    private class Known(val rev: Long, val hash: String, val share: String)
+    internal class Known(val rev: Long, val hash: String, val share: String)
 
-    private fun load(file: File): MutableMap<String, Known> {
+    internal fun load(file: File): MutableMap<String, Known> {
         if (!file.exists()) return HashMap()
         return try {
             val o = json.parseToJsonElement(file.readText()).jsonObject
@@ -195,7 +214,7 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
         }
     }
 
-    private fun save(file: File, state: Map<String, Known>) {
+    internal fun save(file: File, state: Map<String, Known>) {
         val o = buildJsonObject {
             state.forEach { (id, k) ->
                 put(id, buildJsonObject {

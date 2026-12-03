@@ -39,6 +39,34 @@ object Connect {
         null
     }
 
+    @Volatile
+    private var installId: String? = null
+
+    /**
+     * Which install of this app this is (0.11): made once, kept until the app is uninstalled. It's kept in Android's
+     * no-backup folder, so a reinstall that gets the app's settings back from a backup is still a new install: the
+     * server then gives it a device of its own instead of the old install's (whose ids it would write over).
+     */
+    @Synchronized
+    fun install(context: Context): String {
+        installId?.let { return it }
+        val f = java.io.File(context.applicationContext.noBackupFilesDir, "plenty_connect_install")
+        try {
+            f.readText().trim().takeIf { it.matches(Regex("[A-Za-z0-9_-]{16,64}")) }?.let {
+                installId = it
+                return it
+            }
+        } catch (_: Exception) {
+        }
+        val id = ConnectProtocol.b64u(ByteArray(16).also { java.security.SecureRandom().nextBytes(it) })
+        try {
+            f.writeText(id)
+        } catch (_: Exception) {
+        }
+        installId = id
+        return id
+    }
+
     /** How often to sync in the background, in minutes: the same for every Plenty app on the phone. */
     val INTERVALS = listOf(15, 30, 60, 360, 720, 1440)
     fun syncMinutes(context: Context) = prefs(context).getInt("sync_minutes", 15).let { if (it in INTERVALS) it else 15 }

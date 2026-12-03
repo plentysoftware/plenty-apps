@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   pull_request:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,4 +16,12 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - name: Build the shared library and run its tests
-        run: ./gradlew --no-daemon :commons:assembleRelease :commons:testDebugUnitTest
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :commons:assembleRelease :commons:testDebugUnitTest 2>&1 | tee build.log
+      # the result, errors included, on the ci-results branch (build/latest.md), for when the API can't be reached
+      - name: Save the report
+        if: always() && github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash tools/publish_ci_result.sh build "${{ job.status }}" build.log

@@ -23,6 +23,8 @@ import java.security.SecureRandom
  */
 class ConnectClient(context: Context, private val app: String, private val appVersion: String) {
     private val group = Connect.group(context)
+    private val appContext = context.applicationContext
+    private val install by lazy { Connect.install(appContext) }
     private val prefs = context.applicationContext.getSharedPreferences("plenty_connect", Context.MODE_PRIVATE)
     private val keys = ConnectKeys("plenty-connect-$app")
     private val random = SecureRandom()
@@ -109,6 +111,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
                 put("app", app)
                 put("version", appVersion)
                 if (group != null) put("group", group)
+                // which install of the app this is: a reinstall is a new one, and takes the old one's things back
+                put("install", install)
             })
         }
         val order = ConnectProtocol.addressOrder(link.home, link.away, null)
@@ -126,10 +130,35 @@ class ConnectClient(context: Context, private val app: String, private val appVe
             .putString(AWAY, addresses?.get("away")?.jsonPrimitive?.contentOrNull ?: link.away)
             .putString(BOX, key)
             .putString(DEVICE_NAME, o["deviceName"]?.jsonPrimitive?.contentOrNull ?: deviceName)
+            .putString(RESTORE, (o["restore"] as? kotlinx.serialization.json.JsonArray)?.toString())
             .putLong(HEARD, System.currentTimeMillis())
             .apply()
         return o
     }
+
+    /** The start of the ids of the records this app sends ("dev_abcdefgh."): see [ConnectPush]. */
+    val prefix: String? get() = deviceId?.take(12)?.let { "$it." }
+
+    /**
+     * Where this app can take its things back from, as the server last said (0.11): its old installs on this phone
+     * (reinstalled, or the new app ID) and your old phones that are off the server. See [ConnectRestore].
+     */
+    val restoreSources: List<RestoreSource>
+        get() = try {
+            (json.parseToJsonElement(prefs.getString(RESTORE, null) ?: "[]") as kotlinx.serialization.json.JsonArray).mapNotNull { e ->
+                val o = e as? JsonObject ?: return@mapNotNull null
+                RestoreSource(
+                    prefix = o["prefix"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null,
+                    name = o["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    samePhone = (o["samePhone"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull == "true",
+                    records = o["records"]?.jsonPrimitive?.longOrNull ?: 0,
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+    class RestoreSource(val prefix: String, val name: String, val samePhone: Boolean, val records: Long)
 
     /**
      * Before joining: who the code is for and the household's name, so the join screen can show the name filled
@@ -161,7 +190,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
      * one device). Learns the household's name, yours, this phone's name and the other apps joined on it.
      */
     fun hello(): JsonObject {
-        val q = "app=$app&version=${java.net.URLEncoder.encode(appVersion, "UTF-8")}" + (group?.let { "&group=$it" } ?: "")
+        val q = "app=$app&version=${java.net.URLEncoder.encode(appVersion, "UTF-8")}" + (group?.let { "&group=$it" } ?: "") + "&install=$install"
         val o = call("GET", "/api/v1/hello?$q").jsonObject
         val you = o["you"] as? JsonObject
         val person = you?.get("person") as? JsonObject
@@ -171,6 +200,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
             .putString(DEVICE_NAME, you?.get("deviceName")?.jsonPrimitive?.contentOrNull ?: deviceName)
             .putString(APPS_HERE, (you?.get("apps") as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonObject)?.get("app")?.jsonPrimitive?.contentOrNull }?.joinToString(","))
             .putString(PEOPLE, (o["people"] as? kotlinx.serialization.json.JsonArray)?.toString() ?: prefs.getString(PEOPLE, null))
+            .putString(RESTORE, (o["restore"] as? kotlinx.serialization.json.JsonArray)?.toString() ?: prefs.getString(RESTORE, null))
             .apply()
         return o
     }
@@ -375,7 +405,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
                 }
                 val code = err?.get("error")?.jsonPrimitive?.contentOrNull ?: "server"
                 val message = err?.get("message")?.jsonPrimitive?.contentOrNull ?: "The server answered $status."
-                if (code == "removed") prefs.edit().clear().apply()
+                // taken off the server, or a newer install of this app on this phone took over: not joined any more
+                if (code == "removed" || code == "replaced") prefs.edit().clear().apply()
                 throw ConnectException(code, message, status)
             }
             return bytes
@@ -418,6 +449,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         const val APPS_HERE = "apps_here"
         const val HEARD = "heard"
         const val PEOPLE = "people"
+        const val RESTORE = "restore"
         const val BOX_RETRY = 24 * 60 * 60 * 1000L
     }
 }
