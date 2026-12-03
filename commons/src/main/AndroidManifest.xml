@@ -28,6 +28,8 @@
         <package android:name="family.plenty.recorder" />
         <package android:name="family.plenty.clock.debug" />
         <package android:name="family.plenty.recorder.debug" />
+        <package android:name="family.plenty.wallet" />
+        <package android:name="family.plenty.wallet.debug" />
     </queries>
 
     <uses-feature

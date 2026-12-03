@@ -123,6 +123,7 @@ object ConnectFamily {
             PlentyApps.CONNECT -> org.fossify.commons.R.string.plenty_connect_syncs_connect
             PlentyApps.CLOCK -> org.fossify.commons.R.string.plenty_connect_syncs_clock
             PlentyApps.RECORDER -> org.fossify.commons.R.string.plenty_connect_syncs_recorder
+            PlentyApps.WALLET -> org.fossify.commons.R.string.plenty_connect_syncs_wallet
             else -> org.fossify.commons.R.string.plenty_connect_syncs_maps
         }
         return context.getString(id)

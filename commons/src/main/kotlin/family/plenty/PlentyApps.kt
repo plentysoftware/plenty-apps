@@ -21,9 +21,10 @@ object PlentyApps {
     const val CLOCK = "family.plenty.clock"
     const val RECORDER = "family.plenty.recorder"
     const val CALCULATOR = "family.plenty.calculator"
+    const val WALLET = "family.plenty.wallet"
 
     /** Every Plenty app that syncs with Plenty Connect, in the order the Connect app lists them. */
-    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, "family.plenty.maps", CLOCK, RECORDER)
+    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, "family.plenty.maps", CLOCK, RECORDER, WALLET)
 
     fun id(packageName: String) = packageName.removeSuffix(".debug")
 
