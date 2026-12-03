@@ -30,6 +30,19 @@ object PlentyDialogs {
         dialog.findViewById<android.widget.TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(text)
         dialog.findViewById<android.widget.TextView>(android.R.id.message)?.setTextColor(text)
         if (dialog !is AlertDialog) return
+        // a list of choices (setItems / setSingleChoiceItems) in the page's text colour too: on some themes its rows
+        // came out white on the white card, so the dialog looked empty
+        dialog.listView?.let { list ->
+            fun paint(v: android.view.View) {
+                (v as? android.widget.TextView)?.setTextColor(text)
+                (v as? android.view.ViewGroup)?.let { g -> for (i in 0 until g.childCount) paint(g.getChildAt(i)) }
+            }
+            for (i in 0 until list.childCount) paint(list.getChildAt(i))
+            list.setOnHierarchyChangeListener(object : android.view.ViewGroup.OnHierarchyChangeListener {
+                override fun onChildViewAdded(parent: android.view.View?, child: android.view.View?) { child?.let { paint(it) } }
+                override fun onChildViewRemoved(parent: android.view.View?, child: android.view.View?) {}
+            })
+        }
         val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         positive?.let { filled(activity, it, PlentyTheme.buttonColor(activity)) }
         listOfNotNull(dialog.getButton(AlertDialog.BUTTON_NEGATIVE), dialog.getButton(AlertDialog.BUTTON_NEUTRAL)).forEach {
