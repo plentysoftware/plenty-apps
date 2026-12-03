@@ -311,8 +311,8 @@ def open_items(where, count=2):
     root = dump()
     home_sig = signature(root)
     rows = [(name, n) for name, n in clickables(root)
-            if (b := bounds(n)) and 330 < b[1] and b[3] < 1750 and b[3] - b[1] > 90 and not SKIP.search(name)
-            and not re.match(r"(new |add|search|filter|sort)", name, re.I)]
+            if (b := bounds(n)) and 480 < b[1] and b[3] < 1750 and b[3] - b[1] > 150 and not SKIP.search(name)
+            and not re.match(r"(new |add|search|filter|sort|all$|pinned$|shared$|archived$)", name, re.I)]
     for name, _ in rows[:count]:
         n = find(name)
         if n is None:
