@@ -268,11 +268,14 @@ def explore_visible(page_name, depth, path, done, root):
             note(f"- {key}: **nothing happened**")
 
 
-def run(mode):
-    note(f"\n## {mode}\n")
-    launch()
-    # first open: every step of the welcome, with the plain choice each time
-    for i in range(6):
+def first_open(mode):
+    """Every step of the welcome, with the plain choice each time, then Android's own permission prompts."""
+    # the app's first screen can take a few seconds on a cold emulator: wait for it before reading it
+    for _ in range(8):
+        if signature(dump()):
+            break
+        time.sleep(2)
+    for i in range(8):
         root = dump()
         s = " ".join(signature(root)).lower()
         if "welcome" in s or "privacy" in s or "backup" in s or "household" in s or "look" in s or "by default" in s:
@@ -286,7 +289,6 @@ def run(mode):
                 break
         else:
             break
-    # permission prompts from Android itself
     for _ in range(4):
         n = None
         for t in ("While using the app", "Allow", "Don't allow", "Cancel", "Not now"):
@@ -300,8 +302,15 @@ def run(mode):
         if n is None:
             break
         tap(n)
+
+
+def run(mode):
+    note(f"\n## {mode}\n")
+    launch()
+    first_open(mode)
     if HOUSEHOLD:
         join_household(mode)
+        first_open(f"{mode} (joined)")
     shot(f"{mode}: main screen")
     # every tab in the bottom bar, and the top bar buttons
     root = dump()
