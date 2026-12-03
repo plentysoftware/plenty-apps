@@ -78,13 +78,23 @@ class PlentySettingsScreen(
         page = pages(pageId) ?: pages(MAIN) ?: return
         // every app's main page has the same sections in the same order (SharedPages.main): a debug build that drifted
         // stops here, so the screen checks catch it before a release does
-        if (pageId == MAIN && page.shape != SharedPages.MAIN_SHAPE && (activity.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+        if (pageId == MAIN && page.shape != SharedPages.MAIN_SHAPE && (activity.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && isAppSettings()) {
+            // (only the app's settings screen, the one Android opens for "app settings": other screens drawn this way,
+            // like Plenty Connect's Run the server, have main pages of their own)
             throw IllegalStateException("The main settings page must be made with SharedPages.main, so every Plenty app's settings are in the same order.")
         }
         // The page's name is in the big title (main page) or the header card (other pages), Restock style.
         binding.plentySettingsToolbar.title = ""
         activity.setupTopAppBar(binding.plentySettingsAppbar, NavigationIcon.Arrow)
         draw()
+    }
+
+    /** Whether this is the app's settings screen: the one that answers Android's "app settings" (APPLICATION_PREFERENCES). */
+    private fun isAppSettings(): Boolean = try {
+        val i = Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(activity.packageName)
+        activity.packageManager.queryIntentActivities(i, 0).any { it.activityInfo.name == activity.javaClass.name }
+    } catch (_: Exception) {
+        false
     }
 
     /** Redraws the page (after a setting changed something else on it). */
