@@ -28,7 +28,7 @@ problems = []
 
 # Never tapped: they would wipe the test phone, leave, or send something somewhere.
 SKIP = re.compile(r"delete|clear|erase|reset all|remove|forget|leave|sign out|empty|send feedback|report a problem|"
-                  r"call|text |github|website|source code|privacy policy|licen[cs]e|donate|rate", re.I)
+                  r"\bcall\b|call back|text |github|website|source code|privacy policy|licen[cs]e|donate|\brate\b", re.I)
 
 
 def sh(*args, timeout=60):
@@ -309,6 +309,7 @@ def open_items(where, count=2):
     and taps the buttons along its top (star, edit, ⋮), so the screens behind the list get checked too."""
     home = top()
     root = dump()
+    home_sig = signature(root)
     rows = [(name, n) for name, n in clickables(root)
             if (b := bounds(n)) and 330 < b[1] and b[3] < 1750 and b[3] - b[1] > 90 and not SKIP.search(name)
             and not re.match(r"(new |add|search|filter|sort)", name, re.I)]
@@ -358,8 +359,9 @@ def open_items(where, count=2):
                     back()
             if top() != inside:
                 break
-        for _ in range(3):
-            if top() == home:
+        # back to the list: another screen, or a dialog or sheet over the same screen, is closed with Back
+        for _ in range(4):
+            if top() == home and len(set(signature(dump())) ^ set(home_sig)) <= 3:
                 break
             back()
         if top() != home:
