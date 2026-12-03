@@ -72,7 +72,7 @@ version, phone). Stored on the phone only. It starts by itself (androidx Startup
 
 ## 5. Before releasing anything that touches your data
 
-Agreed with Declan on 4 Dec after the move: any release that changes how an app sends, pulls, restores or deletes
+After the move on 4 Dec (Declan: "we need to be more careful"), proposed and waiting for his yes: any release that changes how an app sends, pulls, restores or deletes
 data waits for Declan's OK, even a 0.x one, and its household check (debug and release) must show no scenario
 problems. Say in the release note what it does to data already on the phone and the server.
 
