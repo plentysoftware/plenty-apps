@@ -13,9 +13,11 @@ import { createServer } from 'node:http';
 import { generateKeyPairSync, sign, randomBytes } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync, openSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-const [CONNECT, OUT] = process.argv.slice(2);
+const [connectArg, OUT] = process.argv.slice(2);
+const CONNECT = connectArg && resolve(connectArg);
 if (!CONNECT || !OUT) {
   console.error('usage: household.mjs <plenty-connect checkout> <out dir>');
   process.exit(2);
@@ -24,7 +26,7 @@ mkdirSync(OUT, { recursive: true });
 const BASE = 'http://127.0.0.1:8787';
 const SETUP = 'TEST-HOUS-EHLD';
 const PASS = 'bin night kettle reef';
-const { signingString } = await import(join(CONNECT, 'src', 'auth.mjs'));
+const { signingString } = await import(pathToFileURL(join(CONNECT, 'src', 'auth.mjs')).href);
 
 // ---- a calendar the household's link points at (school terms, say)
 const day = (n) => new Date(Date.UTC(2026, 11, 1 + n)).toISOString().slice(0, 10).replace(/-/g, '');
