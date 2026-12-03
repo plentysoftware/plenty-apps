@@ -27,4 +27,26 @@ class ConnectPushTest {
         assertEquals(Deletes.HOLD, ConnectPush.deletes(known = 5000, deleting = 5000, heldSince = 0, now = hour - 1))
         assertEquals(Deletes.SEND, ConnectPush.deletes(known = 5000, deleting = 5000, heldSince = 0, now = hour))
     }
+
+    @Test
+    fun goneIsWhatWasSentAndIsntThereNow() {
+        val sent = listOf("abc.1", "abc.2", "abc.3", "other.9")
+        assertEquals(listOf("abc.2"), ConnectPush.gone(sent, "abc.", present = listOf("1", "3")))
+        // another phone's records are never this phone's to delete
+        assertEquals(emptyList<String>(), ConnectPush.gone(listOf("other.1"), "abc.", present = emptyList()))
+    }
+
+    @Test
+    fun olderThingsLeftOutAreNotDeleted() {
+        // only the newest texts are sent: the older ones still on the phone stay on the server
+        val sent = listOf("abc.sms1", "abc.sms2", "abc.sms3")
+        assertEquals(emptyList<String>(), ConnectPush.gone(sent, "abc.", present = listOf("sms3"), stillThere = listOf("sms1", "sms2")))
+        assertEquals(listOf("abc.sms1"), ConnectPush.gone(sent, "abc.", present = listOf("sms3"), stillThere = listOf("sms2")))
+    }
+
+    @Test
+    fun longIdsMatchTheWayTheyWereSent() {
+        val long = "x".repeat(200)
+        assertEquals(emptyList<String>(), ConnectPush.gone(listOf("abc." + long.take(110)), "abc.", present = listOf(long)))
+    }
 }

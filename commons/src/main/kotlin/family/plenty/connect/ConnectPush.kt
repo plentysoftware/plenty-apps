@@ -47,6 +47,18 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
             if (!big) return Deletes.SEND
             return if (heldSince != null && now - heldSince >= CONFIRM_MS) Deletes.SEND else Deletes.HOLD
         }
+
+        /**
+         * What this phone sent before ([sent], the server's ids) that's gone from the phone now: not in [present] (the
+         * phone's own ids sent this time) and not in [stillThere] (ones still on the phone but left out this time, such
+         * as texts older than the newest 20,000).
+         */
+        fun gone(sent: Collection<String>, prefix: String, present: Collection<String>, stillThere: Collection<String> = emptyList()): List<String> {
+            val keep = HashSet<String>()
+            present.forEach { keep.add(prefix + it.take(110)) }
+            stillThere.forEach { keep.add(prefix + it.take(110)) }
+            return sent.filter { it.startsWith(prefix) && it !in keep }
+        }
     }
 
     /** [records]: the phone's own id → the record's data. [share]: who in the household can see them. */
@@ -54,7 +66,14 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
         push(collection, records) { share }
 
     /** As above, with each record's sharing picked by [shareOf] (the phone's own id → "private", "household"...). */
-    fun push(collection: String, records: Map<String, JsonObject>, shareOf: (String) -> String): Result {
+    fun push(collection: String, records: Map<String, JsonObject>, shareOf: (String) -> String): Result =
+        push(collection, records, emptySet(), shareOf)
+
+    /**
+     * As above. [stillThere]: the phone's ids of things still on the phone but not in [records] this time (only the
+     * newest are sent): they're left as they are on the server, not deleted.
+     */
+    fun push(collection: String, records: Map<String, JsonObject>, stillThere: Set<String>, shareOf: (String) -> String): Result {
         val device = client.deviceId ?: throw ConnectClient.ConnectException("not-joined", "This phone isn't connected to a Plenty Connect server.")
         val prefix = device.take(12) + "."
         val stateFile = File(dir, "$collection.json")
@@ -70,8 +89,7 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
                 changes.add(change(collection, id, known?.rev ?: 0, share, data, deleted = false, hash = hash))
             }
         }
-        val present = records.keys.map { prefix + it.take(110) }.toSet()
-        val gone = state.keys.filter { it.startsWith(prefix) && it !in present }
+        val gone = gone(state.keys, prefix, records.keys, stillThere)
         // A read that comes back empty, or with most things missing, is more often a hiccup (a permission just taken
         // away, a provider that didn't answer) than the person deleting them. The server keeps these as their backup,
         // so a big delete waits: it goes ahead only if the next sync, an hour or more later, still sees it.
