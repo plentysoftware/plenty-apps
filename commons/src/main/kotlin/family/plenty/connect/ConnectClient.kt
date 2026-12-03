@@ -8,6 +8,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -193,6 +194,22 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         }
         prefs.edit().clear().apply()
         keys.forget()
+    }
+
+    /**
+     * Leaves the server altogether: every phone of yours comes off it and you're off the household. Your data is
+     * kept there (an admin can bring you back), or with [deleteData] it's deleted in 30 days (until then an admin
+     * can download it). Throws if the server can't be told (offline, or you're its only admin): nothing changes then.
+     * Returns when the data will be deleted (ms), or null when it's kept.
+     */
+    fun leaveServer(deleteData: Boolean): Long? {
+        val out = call("POST", "/api/v1/leave", buildJsonObject {
+            put("everywhere", true)
+            put("deleteData", deleteData)
+        }).jsonObject
+        prefs.edit().clear().apply()
+        keys.forget()
+        return out["deleteAt"]?.jsonPrimitive?.longOrNull
     }
 
     /** A signed call. `body` is JSON. Returns the answer's JSON. */

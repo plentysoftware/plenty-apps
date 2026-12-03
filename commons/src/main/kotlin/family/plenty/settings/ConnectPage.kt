@@ -23,6 +23,7 @@ import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.helpers.ensureBackgroundThread
+import org.fossify.commons.extensions.toast
 
 /**
  * The Plenty Connect settings page, the same in every Plenty app. Each app says what it sends ([kinds]).
@@ -114,26 +115,52 @@ object ConnectPage {
                         }
                     }
                 },
-                SettingsRow.Action(s(R.string.plenty_connect_leave_all), danger = true) {
-                    ConfirmationDialog(activity, activity.getString(R.string.plenty_connect_leave_all_confirm, client.serverName ?: ""), 0, R.string.plenty_connect_leave_all, R.string.cancel) {
-                        ensureBackgroundThread {
-                            val server = client.serverId
-                            try {
-                                client.leave(all = true)
-                            } catch (_: Exception) {
-                            }
-                            ConnectFamilyProvider.forget(activity, client)
-                            ConnectFamily.leaveAll(activity, server)
-                            here = null
-                            lookedUp = 0
-                            activity.runOnUiThread { redraw() }
-                        }
-                    }
+                SettingsRow.Action(s(R.string.plenty_connect_leave_all), s(R.string.plenty_connect_leave_all_info), danger = true) {
+                    leaveServer(activity, client, redraw)
                 },
             )))
         }
 
         return SettingsPage(ID, s(R.string.plenty_connect), R.drawable.plenty_ic_sync, s(R.string.plenty_connect_desc), sections)
+    }
+
+    /**
+     * Leaving the server altogether: keep your data on it, or have it deleted (in 30 days, with a last warning).
+     * Every Plenty app on this phone leaves, and every other phone of yours comes off the server too.
+     */
+    private fun leaveServer(activity: Activity, client: ConnectClient, redraw: () -> Unit) {
+        val server = client.serverName ?: ""
+        fun go(deleteData: Boolean) = ensureBackgroundThread {
+            val id = client.serverId
+            val result = try {
+                client.leaveServer(deleteData)
+                null
+            } catch (e: Exception) {
+                e.message ?: e.javaClass.simpleName
+            }
+            if (result == null) {
+                ConnectFamilyProvider.forget(activity, client)
+                ConnectFamily.leaveAll(activity, id)
+                here = null
+                lookedUp = 0
+            }
+            activity.runOnUiThread {
+                if (result != null) {
+                    family.plenty.ui.PlentyDialogs.show(activity, activity.getString(R.string.plenty_connect_leave_all), activity.getString(R.string.plenty_connect_leave_failed, result), activity.getString(R.string.ok), {})
+                } else {
+                    activity.toast(if (deleteData) R.string.plenty_connect_left_delete else R.string.plenty_connect_left_keep)
+                }
+                redraw()
+            }
+        }
+        family.plenty.ui.PlentyDialogs.choose(activity, activity.getString(R.string.plenty_connect_leave_all_title, server), activity.getString(R.string.plenty_connect_leave_all_confirm, server), listOf(
+            family.plenty.ui.PlentyChoice(activity.getString(R.string.plenty_connect_leave_keep), activity.getString(R.string.plenty_connect_leave_keep_info)) { go(false) },
+            family.plenty.ui.PlentyChoice(activity.getString(R.string.plenty_connect_leave_delete), activity.getString(R.string.plenty_connect_leave_delete_info), danger = true) {
+                family.plenty.ui.PlentyDialogs.show(activity, activity.getString(R.string.plenty_connect_leave_sure_title),
+                    activity.getString(R.string.plenty_connect_leave_sure, server), activity.getString(R.string.plenty_connect_leave_delete), { go(true) },
+                    activity.getString(R.string.cancel))
+            },
+        ))
     }
 
     fun intervalName(activity: Activity, minutes: Int) = activity.getString(

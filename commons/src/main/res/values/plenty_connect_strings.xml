@@ -38,7 +38,7 @@
     <string name="plenty_connect_syncing">Syncing…</string>
     <string name="plenty_connect_sync_done">Synced</string>
     <string name="plenty_connect_what_label">What this app sends</string>
-    <string name="plenty_connect_leave">Leave this server</string>
+    <string name="plenty_connect_leave">Disconnect this app</string>
     <string name="plenty_connect_leave_confirm">This phone will stop syncing with %1$s. What\'s already on the server stays there until it\'s deleted on the server\'s web page.</string>
     <string name="plenty_connect_recommended">Recommended</string>
     <string name="plenty_connect_join_where">This phone will sync with:\n%s</string>
@@ -91,7 +91,18 @@
     <string name="plenty_connect_every_360">Every 6 hours</string>
     <string name="plenty_connect_every_720">Every 12 hours</string>
     <string name="plenty_connect_every_1440">Once a day</string>
-    <string name="plenty_connect_leave_all">Leave on all apps</string>
-    <string name="plenty_connect_leave_all_confirm">Every Plenty app on this phone will stop syncing with %1$s. What\'s already on the server stays there.</string>
-    <string name="plenty_connect_leave_one_confirm">Only this app will stop syncing with %1$s. The other Plenty apps on this phone stay connected.</string>
+    <string name="plenty_connect_leave_all">Leave the server</string>
+    <string name="plenty_connect_leave_all_confirm">You\'ll come off %1$s altogether: every Plenty app on this phone, and any other phone or tablet of yours, stops syncing. What\'s on this phone stays on this phone.</string>
+    <string name="plenty_connect_leave_all_title">Leave %1$s?</string>
+    <string name="plenty_connect_leave_all_info">Take yourself off the server, on every phone of yours. You choose whether your data on the server stays or goes.</string>
+    <string name="plenty_connect_leave_keep">Leave, keep my data</string>
+    <string name="plenty_connect_leave_keep_info">What you own stays on the server, and what you\'ve shared stays shared. An admin can bring you back later.</string>
+    <string name="plenty_connect_leave_delete">Leave, delete my data</string>
+    <string name="plenty_connect_leave_delete_info">Everything you own is deleted from the server and from everyone\'s phones in 30 days. This phone keeps its own copy.</string>
+    <string name="plenty_connect_leave_sure_title">Are you sure?</string>
+    <string name="plenty_connect_leave_sure">Your data on %1$s will be deleted in 30 days. Until then an admin can download it or delete it sooner. If you join again before then, it\'s kept.</string>
+    <string name="plenty_connect_leave_failed">Couldn\'t leave: %1$s Nothing has changed.</string>
+    <string name="plenty_connect_left_keep">You\'ve left the server. Your data is kept there.</string>
+    <string name="plenty_connect_left_delete">You\'ve left the server. Your data there will be deleted in 30 days.</string>
+    <string name="plenty_connect_leave_one_confirm">Only this app will stop syncing with %1$s. The other Plenty apps on this phone stay connected, and your data on the server stays.</string>
 </resources>

@@ -120,6 +120,64 @@ fun PlentyDialogs.steps(
     return builder.showPlenty(activity)
 }
 
+/** One choice in [choose]: what the button says, a line under it, whether it's the dangerous one, and what it does. */
+class PlentyChoice(val label: String, val info: String? = null, val danger: Boolean = false, val onPick: () -> Unit)
+
+/** A choice between a few things (each a big button with a line under it), and Cancel, in the Plenty look. */
+fun PlentyDialogs.choose(activity: Activity, title: String, message: String?, choices: List<PlentyChoice>): AlertDialog? {
+    if (activity.isFinishing || activity.isDestroyed) return null
+    val text = activity.getProperTextColor()
+    val card = PlentyUi.cardColor(activity)
+    val accent = PlentyTheme.readableAccent(activity.getProperPrimaryColor(), card, PlentyTheme.highContrast(activity))
+    val danger = PlentyTheme.readableAccent(0xFFC62828.toInt(), card, PlentyTheme.highContrast(activity))
+    val dp = { v: Int -> PlentyUi.dp(activity, v) }
+    var dialog: AlertDialog? = null
+    val list = android.widget.LinearLayout(activity).apply {
+        orientation = android.widget.LinearLayout.VERTICAL
+        setPadding(dp(24), dp(8), dp(24), dp(4))
+    }
+    if (!message.isNullOrEmpty()) list.addView(android.widget.TextView(activity).apply {
+        this.text = message
+        textSize = 15f
+        setTextColor(text)
+        setPadding(0, 0, 0, dp(12))
+    })
+    for (c in choices) {
+        val colour = if (c.danger) danger else accent
+        list.addView(android.widget.TextView(activity).apply {
+            this.text = c.label
+            textSize = 16f
+            gravity = android.view.Gravity.CENTER
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(PlentyTheme.onColor(colour))
+            background = PlentyUi.rounded(activity, colour, 24)
+            minHeight = dp(52)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            isClickable = true
+            isFocusable = true
+            contentDescription = listOfNotNull(c.label, c.info).joinToString(". ")
+            setOnClickListener {
+                dialog?.dismiss()
+                c.onPick()
+            }
+            layoutParams = android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
+        })
+        if (!c.info.isNullOrEmpty()) list.addView(android.widget.TextView(activity).apply {
+            this.text = c.info
+            textSize = 13f
+            alpha = 0.75f
+            setTextColor(text)
+            setPadding(dp(4), dp(6), dp(4), dp(4))
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        })
+    }
+    val scroll = android.widget.ScrollView(activity).apply { addView(list) }
+    dialog = AlertDialog.Builder(activity).setTitle(title).setView(scroll)
+        .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+        .showPlenty(activity)
+    return dialog
+}
+
 /** Asks for a line of text (a name, a passphrase, an address) in the Plenty look. */
 fun PlentyDialogs.ask(
     activity: Activity, title: String, hint: String, initial: String = "", password: Boolean = false, note: String? = null,
