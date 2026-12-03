@@ -8,6 +8,9 @@ did nothing, or crashed). Then it does the same in dark mode, and finishes with 
 square launcher. Everything goes in <out>/report.md and <out>/shots/.
 
 Usage: screens.py <apk> <out dir>
+
+With PLENTY_HOUSEHOLD set to a plentyconnect://join link (tools/household.mjs makes one), the app first joins that
+test household, waits for it to sync, and then goes through everything once, joined: the "Household" check.
 """
 import os
 import re
@@ -17,6 +20,7 @@ import time
 import xml.etree.ElementTree as ET
 
 APK, OUT = sys.argv[1], sys.argv[2]
+HOUSEHOLD = os.environ.get("PLENTY_HOUSEHOLD", "").strip()
 SHOTS = os.path.join(OUT, "shots")
 os.makedirs(SHOTS, exist_ok=True)
 report = []
@@ -296,6 +300,8 @@ def run(mode):
         if n is None:
             break
         tap(n)
+    if HOUSEHOLD:
+        join_household(mode)
     shot(f"{mode}: main screen")
     # every tab in the bottom bar, and the top bar buttons
     root = dump()
@@ -338,7 +344,45 @@ def run(mode):
     # settings, every page and button
     open_settings()
     shot(f"{mode}: settings")
-    explore("Settings", 1 if mode == "light" else 0, "Settings", set())
+    explore("Settings", 2 if HOUSEHOLD else 1 if mode == "light" else 0, "Settings", set())
+
+
+def join_household(mode):
+    """Joins the test household with its link (as scanning the server's QR code would), and lets it sync."""
+    shell(f"am start -a android.intent.action.VIEW -d '{HOUSEHOLD}' -p {PKG}")
+    time.sleep(4)
+    shot(f"{mode}: joining the household")
+    n = find("Join")
+    if n is None:
+        problems.append("The join screen had no Join button")
+        return
+    tap(n)
+    # joined: a message saying so, then OK/Done to close it
+    for _ in range(20):
+        time.sleep(1.5)
+        root = dump()
+        s = " ".join(signature(root))
+        if "Joined" in s or "joined" in s:
+            shot(f"{mode}: joined")
+            for choice in ("OK", "Done", "Got it", "Close"):
+                b = find(choice, root)
+                if b is not None:
+                    tap(b)
+                    break
+            break
+        if "Couldn" in s or "Can't" in s or "isn't" in s:
+            shot(f"{mode}: join problem")
+            problems.append(f"Joining the household failed: {s[:300]}")
+            break
+    crash = crashed()
+    if crash:
+        problems.append(f"CRASH while joining the household\n```\n{crash}\n```")
+    # give it time to sync both ways, then open it afresh
+    time.sleep(25)
+    shell(f"am force-stop {PKG}")
+    launch()
+    time.sleep(10)
+    note(f"- joined the test household ({mode})")
 
 
 def icons():
@@ -356,6 +400,14 @@ def main():
     shell("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
     shell("cmd uimode night no")
     run("light")
+    if HOUSEHOLD:
+        # joined: one go through is the point (a second, in dark mode, would need the household set up again)
+        with open(os.path.join(OUT, "report.md"), "w") as f:
+            f.write(f"# Household check: {PKG}\n\n")
+            f.write("## Problems\n\n" + ("\n".join(f"- {p}" for p in problems) if problems else "None found.") + "\n")
+            f.write("\n".join(report))
+        print(f"{len(problems)} problems")
+        return
     shell(f"pm clear {PKG}")
     adb("install", "-r", "-g", APK, timeout=300)
     shell("cmd uimode night yes")
