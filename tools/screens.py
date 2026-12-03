@@ -304,6 +304,69 @@ def first_open(mode):
         tap(n)
 
 
+def open_items(where, count=2):
+    """Opens the first few things in the list on this screen (a card, a note, an event…), takes a picture of each,
+    and taps the buttons along its top (star, edit, ⋮), so the screens behind the list get checked too."""
+    home = top()
+    root = dump()
+    rows = [(name, n) for name, n in clickables(root)
+            if (b := bounds(n)) and 330 < b[1] and b[3] < 1750 and b[3] - b[1] > 90 and not SKIP.search(name)
+            and not re.match(r"(new |add|search|filter|sort)", name, re.I)]
+    for name, _ in rows[:count]:
+        n = find(name)
+        if n is None:
+            continue
+        before = signature(dump())
+        tap(n)
+        crash = crashed()
+        if crash:
+            problems.append(f"CRASH after opening **{where}: {name}**\n```\n{crash}\n```")
+            note(f"- {where}: opening {name} **crashed**")
+            launch()
+            return
+        if top() == home and signature(dump()) == before:
+            continue
+        shot(f"{where}: {name}")
+        note(f"- {where}: opened {name}")
+        inside = top()
+        for bname, bn in clickables(dump()):
+            b = bounds(bn)
+            if not b or b[1] > 650 or SKIP.search(bname) or bname.lower() in ("navigate up", "back", "search"):
+                continue
+            n2 = find(bname)
+            if n2 is None:
+                continue
+            was = signature(dump())
+            tap(n2)
+            crash = crashed()
+            if crash:
+                problems.append(f"CRASH after tapping **{where}: {name} > {bname}**\n```\n{crash}\n```")
+                note(f"- {where}: {name} > {bname}: **crashed**")
+                launch()
+                return
+            if top() != inside:
+                shot(f"{where}: {name} > {bname}")
+                back()
+            elif signature(dump()) != was:
+                shot(f"{where}: {name} > {bname} (changed)")
+                # a star or a menu: tap again or Back to undo it
+                if len(set(signature(dump())) ^ set(was)) <= 3:
+                    n3 = find(bname)
+                    if n3 is not None:
+                        tap(n3)
+                else:
+                    back()
+            if top() != inside:
+                break
+        for _ in range(3):
+            if top() == home:
+                break
+            back()
+        if top() != home:
+            launch()
+            return
+
+
 def run(mode):
     note(f"\n## {mode}\n")
     launch()
@@ -312,6 +375,9 @@ def run(mode):
         join_household(mode)
         first_open(f"{mode} (joined)")
     shot(f"{mode}: main screen")
+    # what's in the list: open the first few things and the buttons over them
+    open_items(f"{mode}: main screen")
+    launch()
     # every tab in the bottom bar, and the top bar buttons
     root = dump()
     main_screen = top()
@@ -324,6 +390,8 @@ def run(mode):
             if re.match(r"(new |add)", name, re.I):
                 back()
                 back()
+            elif top() == main_screen:
+                open_items(f"{mode}: tab {name}", 1)
             # a button that opened another screen (a + button): back to the main screen for the next tab
             if top() != main_screen:
                 back()
