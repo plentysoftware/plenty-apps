@@ -20,7 +20,7 @@ on:
         type: string
         default: '.'
       shared:
-        description: Where the plenty-apps checkout is, from the repo's top
+        description: Where the app's plenty-apps checkout is, from the repo's top (not used: the check brings its own tools)
         type: string
         default: 'plenty-apps'
 jobs:
@@ -35,6 +35,11 @@ jobs:
         with:
           repository: d-plenty/plenty-connect
           path: .household/plenty-connect
+      # the check's own tools, from the same commit as this workflow (not the app's copy of the shared code)
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: d-plenty/plenty-apps
+          path: .household/plenty-apps
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
@@ -51,7 +56,7 @@ jobs:
           cp "$(ls "$GITHUB_WORKSPACE/${{ inputs.apk }}"/*.apk | head -1)" "$GITHUB_WORKSPACE/household.apk"
       - name: Start the test household
         run: |
-          node ${{ inputs.shared }}/tools/household.mjs .household/plenty-connect .household/out
+          node .household/plenty-apps/tools/household.mjs .household/plenty-connect .household/out
           echo "PLENTY_HOUSEHOLD=$(cat .household/out/join.txt)" >> "$GITHUB_ENV"
       - name: Let the emulator use KVM
         run: |
@@ -67,7 +72,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: python3 ${{ inputs.shared }}/tools/screens.py household.apk out 2>&1 | tee -a build.log
+          script: python3 .household/plenty-apps/tools/screens.py household.apk out 2>&1 | tee -a build.log
       - name: Save the screenshots and report
         if: always()
         env:
@@ -76,4 +81,4 @@ jobs:
           [ -f out/report.md ] && cp out/report.md report.md
           [ -f .household/out/household.md ] && cat .household/out/household.md >> report.md
           [ -f .household/out/server.log ] && { echo; echo '## Server log'; echo '```'; tail -50 .household/out/server.log; echo '```'; } >> report.md
-          bash ${{ inputs.shared }}/tools/publish_ci_result.sh household "${{ job.status }}" build.log report.md out/shots
+          bash .household/plenty-apps/tools/publish_ci_result.sh household "${{ job.status }}" build.log report.md out/shots
