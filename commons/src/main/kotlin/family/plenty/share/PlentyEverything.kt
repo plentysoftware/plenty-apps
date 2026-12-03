@@ -171,13 +171,14 @@ object PlentyEverything {
         val files = HashMap<String, ByteArray>()
         try {
             ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+                val max = 512L * 1024 * 1024
                 var total = 0L
                 while (true) {
                     val e = zip.nextEntry ?: break
                     if (e.isDirectory || e.name.contains("..")) continue
-                    val b = zip.readBytes()
+                    // read only as much as is left of the limit: one huge entry can't run the phone out of memory first
+                    val b = PlentyFiles.readLimited(zip, max - total)
                     total += b.size
-                    if (total > 512L * 1024 * 1024) throw IllegalStateException("too big")
                     files[e.name] = b
                 }
             }

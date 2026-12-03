@@ -172,6 +172,10 @@ class PlentyFamilyProvider : ContentProvider() {
         if (c.checkCallingPermission(PlentyFamily.PERMISSION) != PackageManager.PERMISSION_GRANTED) {
             throw SecurityException("Only Plenty apps can use this.")
         }
+        // and signed with the same key, checked here too (as ConnectFamilyProvider does), not only by the permission
+        if (c.packageManager.checkSignatures(Binder.getCallingUid(), android.os.Process.myUid()) != PackageManager.SIGNATURE_MATCH) {
+            throw SecurityException("Only Plenty apps can use this.")
+        }
     }
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {

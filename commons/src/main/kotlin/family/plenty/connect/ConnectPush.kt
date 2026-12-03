@@ -27,6 +27,28 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
 
     class Result(val sent: Int, val deleted: Int, val failed: Int)
 
+    enum class Deletes { SEND, HOLD }
+
+    companion object {
+        /** A delete this big waits for a second look: more than half of what was sent, and more than [SMALL] things. */
+        const val SMALL = 20
+        /** How long a held big delete waits before a sync that still sees it sends it. */
+        const val CONFIRM_MS = 60 * 60 * 1000L
+        private const val BATCH = 500
+
+        /**
+         * Whether to send the deletes of [deleting] of the [known] things this phone sent before. Small ones go
+         * straight away. A big one (or everything at once) is held, then sent by a sync at least [CONFIRM_MS]
+         * after it was first seen ([heldSince]).
+         */
+        fun deletes(known: Int, deleting: Int, heldSince: Long?, now: Long): Deletes {
+            if (deleting == 0) return Deletes.SEND
+            val big = deleting > SMALL && deleting * 2 > known
+            if (!big) return Deletes.SEND
+            return if (heldSince != null && now - heldSince >= CONFIRM_MS) Deletes.SEND else Deletes.HOLD
+        }
+    }
+
     /** [records]: the phone's own id → the record's data. [share]: who in the household can see them. */
     fun push(collection: String, records: Map<String, JsonObject>, share: String = "private"): Result =
         push(collection, records) { share }
@@ -49,8 +71,20 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
             }
         }
         val present = records.keys.map { prefix + it.take(110) }.toSet()
-        state.keys.filter { it.startsWith(prefix) && it !in present }.forEach { id ->
-            changes.add(change(collection, id, state[id]!!.rev, null, null, deleted = true, hash = ""))
+        val gone = state.keys.filter { it.startsWith(prefix) && it !in present }
+        // A read that comes back empty, or with most things missing, is more often a hiccup (a permission just taken
+        // away, a provider that didn't answer) than the person deleting them. The server keeps these as their backup,
+        // so a big delete waits: it goes ahead only if the next sync, an hour or more later, still sees it.
+        val known = state.keys.count { it.startsWith(prefix) }
+        val heldFile = File(dir, "$collection.held")
+        val heldSince = heldFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()
+        val now = System.currentTimeMillis()
+        when (deletes(known, gone.size, heldSince, now)) {
+            Deletes.SEND -> {
+                heldFile.delete()
+                gone.forEach { id -> changes.add(change(collection, id, state[id]!!.rev, null, null, deleted = true, hash = "")) }
+            }
+            Deletes.HOLD -> if (heldSince == null) heldFile.writeText(now.toString())
         }
 
         var sent = 0
@@ -158,7 +192,4 @@ class ConnectPush(context: Context, private val client: ConnectClient) {
         tmp.renameTo(file)
     }
 
-    private companion object {
-        const val BATCH = 500
-    }
 }
