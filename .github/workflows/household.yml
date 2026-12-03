@@ -20,7 +20,7 @@ on:
         type: string
         default: '.'
       shared:
-        description: Where the app's plenty-apps checkout is, from the repo's top (not used: the check brings its own tools)
+        description: "Where the app's plenty-apps checkout is, from the repo's top (not used now, the check brings its own tools)"
         type: string
         default: 'plenty-apps'
 jobs:
