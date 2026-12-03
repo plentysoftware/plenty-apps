@@ -23,6 +23,12 @@ What your app does:
      and the two merge. A child's parent reference (`calendar`, `listId`, `folder`, `group`, `recipe`) already names
      the parent's **new** record id: `ConnectRestore.localIdOf(client, id)` gives its local id. Return null to skip.
    - `discard(change, localId)`: the move was refused (another phone took it first): delete what `restore` made.
+   - **Never make a duplicate.** A reinstall usually sends everything again before it restores (contacts and
+     calendars live in Android's own storage and survive an uninstall). So `restore` must first look for the same
+     thing already on the phone and return *its* local id: a contact by name and phone numbers, a calendar by name,
+     a place by name and position, a note by its path, an alarm by time and label. Only make a new one when nothing
+     matches. Declan's server today: 321 contacts from the old Talk that are exact copies of the new Talk's.
+   - **Never delete or overwrite on the phone or the server** in `restore`. It only adds or merges.
 2. Call `ConnectRestore.run(context, client, yourApp)` at the start of every sync, before sending anything. It does
    nothing unless there's something to take back, and runs once per old install or phone.
 3. Stop skipping your own records from other prefixes in your pull (Maps: `if (!lid.startsWith(prefix)) continue`;
@@ -64,7 +70,13 @@ Move notification rows out of your own sections into `notificationRows`, and bac
 After a crash, the next start says "<App> closed unexpectedly" and offers Copy details (stack trace, app and Android
 version, phone). Stored on the phone only. It starts by itself (androidx Startup).
 
-## 5. Testing
+## 5. Before releasing anything that touches your data
+
+Agreed with Declan on 4 Dec after the move: any release that changes how an app sends, pulls, restores or deletes
+data waits for Declan's OK, even a 0.x one, and its household check (debug and release) must show no scenario
+problems. Say in the release note what it does to data already on the phone and the server.
+
+## 6. Testing
 
 - `household.yml` now installs and joins the **Plenty Connect app first**, the app joins through "Use Plenty
   Connect?", and it runs for **debug and release** (R8 on). Release builds are signed with a throwaway key in CI.
