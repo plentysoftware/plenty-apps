@@ -158,6 +158,10 @@
             <meta-data
                 android:name="org.fossify.commons.helpers.FileSizeFormatterInitializer"
                 android:value="androidx.startup" />
+            <!-- "closed unexpectedly": keeps what went wrong on the phone, offers Copy details next time (PlentyCrashNote) -->
+            <meta-data
+                android:name="org.plentysoftware.ui.PlentyCrashNoteInitializer"
+                android:value="androidx.startup" />
         </provider>
 
         <activity

@@ -76,6 +76,11 @@ class PlentySettingsScreen(
     fun onResume() {
         pageId = activity.intent.getStringExtra(EXTRA_PAGE) ?: MAIN
         page = pages(pageId) ?: pages(MAIN) ?: return
+        // every app's main page has the same sections in the same order (SharedPages.main): a debug build that drifted
+        // stops here, so the screen checks catch it before a release does
+        if (pageId == MAIN && page.shape != SharedPages.MAIN_SHAPE && (activity.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            throw IllegalStateException("The main settings page must be made with SharedPages.main, so every Plenty app's settings are in the same order.")
+        }
         // The page's name is in the big title (main page) or the header card (other pages), Restock style.
         binding.plentySettingsToolbar.title = ""
         activity.setupTopAppBar(binding.plentySettingsAppbar, NavigationIcon.Arrow)

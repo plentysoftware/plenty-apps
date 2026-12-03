@@ -30,6 +30,11 @@ import org.fossify.commons.extensions.getProperTextColor
  * The first time an app opens, Restock style: Welcome, our privacy promise, bring in a backup, and join your
  * household's Plenty Connect server. Each step can be skipped; nothing is asked twice. Apps call [maybeShow]
  * from their main screen's onCreate, and can add their own last step with [then].
+ *
+ * When another Plenty app on the phone (or the Plenty Connect app) is already joined, the first question after the
+ * privacy promise is "Use Plenty Connect?": Yes joins this app as you, syncs everything of yours down (your things
+ * from an old install or phone come back too, see ConnectRestore) and opens the app. No carries on as usual: start
+ * fresh or bring in a backup, then scan a QR code.
  */
 object PlentyWelcome {
     private const val DONE = "plenty_welcome_done"
@@ -80,12 +85,18 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
     /** Another Plenty app on this phone that's joined ("Welcome back"), looked up when the welcome opens. */
     @Volatile
     private var here: org.plentysoftware.connect.ConnectFamily.Status? = null
+    /** Whether "Use Plenty Connect?" is one of the steps (found in time, before the backup step was reached). */
+    private var offerConnect = false
+    /** "No, set it up another way": the last step offers the QR code, not "Welcome back". */
+    private var declined = false
     private var joining = false
     private val appName get() = applicationInfo.loadLabel(packageManager).toString()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         step = savedInstanceState?.getInt("step") ?: 0
+        offerConnect = savedInstanceState?.getBoolean("offerConnect") ?: false
+        declined = savedInstanceState?.getBoolean("declined") ?: false
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -95,8 +106,16 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
         setContentView(root)
         if (PlentyWelcome.offerJoin && !org.plentysoftware.connect.Connect.client(this).isJoined) {
             org.fossify.commons.helpers.ensureBackgroundThread {
-                here = org.plentysoftware.connect.ConnectFamily.joinedHere(this)
-                if (here != null) runOnUiThread { if (!isFinishing && step == steps - 1) draw() }
+                val st = org.plentysoftware.connect.ConnectFamily.joinedHere(this)
+                runOnUiThread {
+                    here = st
+                    if (st == null || isFinishing) return@runOnUiThread
+                    // asked first, if the backup step hasn't been reached yet (steps don't move under someone's finger)
+                    if (!offerConnect && step <= STEP_BACKUP) {
+                        offerConnect = true
+                        if (step == STEP_BACKUP) draw()
+                    } else if (current() == Step.JOIN) draw()
+                }
             }
         }
     }
@@ -109,12 +128,16 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("step", step)
+        outState.putBoolean("offerConnect", offerConnect)
+        outState.putBoolean("declined", declined)
     }
 
     @Deprecated("Back")
     override fun onBackPressed() {
         if (step > 0) {
             step--
+            // past "Use Plenty Connect?" if there's nothing to use (draw would only skip forward again)
+            if (step > 0 && current() == Step.CONNECT && (here == null || org.plentysoftware.connect.Connect.client(this).isJoined)) step--
             draw()
         } else {
             @Suppress("DEPRECATION")
@@ -140,15 +163,19 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
             setPadding(dp(24), dp(8), dp(24), dp(20))
         }
         root.addView(buttons)
+        // "Use Plenty Connect?" with nothing to use any more (this app got joined meanwhile): on to the next step
+        val joined = org.plentysoftware.connect.Connect.client(this).isJoined
+        while (step < steps && ((current() == Step.CONNECT && (here == null || joined)) || (current() == Step.JOIN && joined))) step++
         if (step >= steps) {
             finishWelcome()
             return
         }
-        when (step) {
-            0 -> welcome(page, buttons)
-            1 -> privacy(page, buttons)
-            2 -> backup(page, buttons)
-            else -> join(page, buttons)
+        when (current()) {
+            Step.WELCOME -> welcome(page, buttons)
+            Step.PRIVACY -> privacy(page, buttons)
+            Step.CONNECT -> useConnect(page, buttons)
+            Step.BACKUP -> backup(page, buttons)
+            Step.JOIN -> join(page, buttons)
         }
         root.addView(dots(), 0)
     }
@@ -212,7 +239,25 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
     }
 
-    private val steps get() = if (PlentyWelcome.offerJoin) 4 else 3
+    private enum class Step { WELCOME, PRIVACY, CONNECT, BACKUP, JOIN }
+
+    /** The steps, in order: "Use Plenty Connect?" only when another app here is joined; joining only for apps that sync. */
+    private fun stepList(): List<Step> = buildList {
+        add(Step.WELCOME)
+        add(Step.PRIVACY)
+        if (offerConnect && PlentyWelcome.offerJoin) add(Step.CONNECT)
+        add(Step.BACKUP)
+        if (PlentyWelcome.offerJoin) add(Step.JOIN)
+    }
+
+    private fun current() = stepList().getOrElse(step) { Step.JOIN }
+
+    private val steps get() = stepList().size
+
+    private companion object {
+        /** Where the backup step is when "Use Plenty Connect?" isn't asked (it's asked in its place). */
+        const val STEP_BACKUP = 2
+    }
 
     private fun next() {
         step++
@@ -268,9 +313,76 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
         }
     }
 
+    /**
+     * "Use Plenty Connect?": another Plenty app here is joined. Yes joins this one as the same person, syncs everything
+     * down and opens the app. No goes on to start fresh, a backup or a QR code.
+     */
+    private fun useConnect(page: LinearLayout, buttons: LinearLayout) {
+        val st = here ?: return
+        val other = org.plentysoftware.connect.ConnectFamily.appName(this, st.pkg)
+        heading(page, null, getString(R.string.plenty_welcome_use_connect_title), getString(R.string.plenty_welcome_use_connect_body, other, st.house ?: ""))
+        st.person?.let { page.addView(PlentyUi.text(this, getString(R.string.plenty_welcome_use_connect_as, it), 0.95f, PlentyTheme.textAccent(this), bold = true).apply { gravity = Gravity.CENTER }) }
+        for ((kind, title) in PlentyWelcome.connectKinds) page.addView(kindBox(kind, title), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val status = PlentyUi.text(this, "", 0.95f).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0) }
+        page.addView(status)
+        val progress = android.widget.ProgressBar(this).apply { visibility = View.GONE; isIndeterminate = true }
+        page.addView(progress, LinearLayout.LayoutParams(dp(40), dp(40)).apply { topMargin = dp(8) })
+        button(buttons, getString(R.string.plenty_welcome_use_connect_yes), true) {
+            if (joining) return@button
+            joining = true
+            progress.visibility = View.VISIBLE
+            status.text = getString(R.string.plenty_connect_connecting)
+            status.announceForAccessibility(status.text)
+            org.fossify.commons.helpers.ensureBackgroundThread {
+                val app = applicationContext
+                var synced: String? = null
+                val problem = try {
+                    org.plentysoftware.connect.ConnectFamily.joinThrough(app, st)
+                    runOnUiThread { status.text = getString(R.string.plenty_welcome_use_connect_getting, st.house ?: "") }
+                    // everything comes down now (the app's own sync, with its things from an old install or phone)
+                    synced = try {
+                        org.plentysoftware.connect.ConnectSync.runNow(app)
+                    } catch (e: Exception) {
+                        e.message ?: e.javaClass.simpleName
+                    }
+                    null
+                } catch (e: Exception) {
+                    e.message ?: getString(R.string.plenty_connect_failed)
+                }
+                runOnUiThread {
+                    joining = false
+                    progress.visibility = View.GONE
+                    if (problem != null) {
+                        status.text = problem
+                        status.announceForAccessibility(problem)
+                        return@runOnUiThread
+                    }
+                    synced?.let { android.widget.Toast.makeText(app, getString(R.string.plenty_welcome_use_connect_later, it), android.widget.Toast.LENGTH_LONG).show() }
+                    finishWelcome()
+                }
+            }
+        }
+        button(buttons, getString(R.string.plenty_welcome_use_connect_no), false) {
+            if (joining) return@button
+            declined = true
+            next()
+        }
+    }
+
+    private fun kindBox(kind: String, title: String) = android.widget.CheckBox(this).apply {
+        val c = org.plentysoftware.connect.Connect
+        text = title
+        isChecked = c.sends(this@PlentyWelcomeActivity, kind)
+        setTextColor(getProperTextColor())
+        minHeight = dp(48)
+        buttonTintList = android.content.res.ColorStateList.valueOf(getProperPrimaryColor())
+        setOnCheckedChangeListener { _, on -> c.setSends(this@PlentyWelcomeActivity, kind, on) }
+    }
+
     private fun join(page: LinearLayout, buttons: LinearLayout) {
         val st = here
-        if (st != null && !org.plentysoftware.connect.Connect.client(this).isJoined) return welcomeBack(page, buttons, st)
+        // "Use Plenty Connect?" was asked and the answer was no: the QR code (a different server), not "Welcome back"
+        if (st != null && !declined && !offerConnect) return welcomeBack(page, buttons, st)
         heading(page, null, getString(R.string.plenty_welcome_join_title), getString(R.string.plenty_welcome_join_body))
         button(buttons, getString(R.string.plenty_welcome_join_no), true) { finishWelcome() }
         button(buttons, getString(R.string.plenty_welcome_join_yes), false) {
@@ -282,18 +394,8 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
 
     /** This phone's already joined in another Plenty app: "Welcome back, Declan", what to sync, and one tap. */
     private fun welcomeBack(page: LinearLayout, buttons: LinearLayout, st: org.plentysoftware.connect.ConnectFamily.Status) {
-        val c = org.plentysoftware.connect.Connect
         heading(page, null, getString(R.string.plenty_connect_welcome_back, st.person ?: ""), getString(R.string.plenty_connect_welcome_back_text, st.house ?: ""))
-        for ((kind, title) in PlentyWelcome.connectKinds) {
-            page.addView(android.widget.CheckBox(this).apply {
-                text = title
-                isChecked = c.sends(this@PlentyWelcomeActivity, kind)
-                setTextColor(getProperTextColor())
-                minHeight = dp(48)
-                buttonTintList = android.content.res.ColorStateList.valueOf(getProperPrimaryColor())
-                setOnCheckedChangeListener { _, on -> c.setSends(this@PlentyWelcomeActivity, kind, on) }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
+        for ((kind, title) in PlentyWelcome.connectKinds) page.addView(kindBox(kind, title), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val status = PlentyUi.text(this, "", 0.95f).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0) }
         page.addView(status)
         button(buttons, getString(R.string.plenty_connect_connect_this), true) {

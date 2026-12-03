@@ -13,6 +13,8 @@ class SettingsPage(
     val icon: Int,
     val description: String,
     val sections: List<SettingsSection>,
+    /** Set by [SharedPages.main] only: the main page has the shape every Plenty app shares. */
+    val shape: String? = null,
 )
 
 class SettingsSection(val label: String?, val rows: List<SettingsRow>)

@@ -403,16 +403,36 @@ object SharedPages {
 
     // ------------------------------------------------------------------ The main page, the same in every app
 
+    /** What [SharedPages.main] puts on the pages it makes, checked by [PlentySettingsScreen]. */
+    const val MAIN_SHAPE = "plenty-main-2"
+
     /**
-     * Every app's main settings page has the same shape, in the same order, with the same names:
-     * the app's own sections first, then Look and feel, Sync and your data, Privacy and security, and Help.
-     * [syncRows] are the app's own rows for Sync and your data (accounts, backups), after Plenty Connect.
+     * Every app's main settings page has the same shape, in the same order, with the same names (agreed 4 Dec 2026):
+     *
+     *  1. Search settings (at the top of every page, drawn by [PlentySettingsScreen])
+     *  2. The app's own settings: [appSections]
+     *  3. Look and feel: Make it yours, Accessibility, Language
+     *  4. Notifications: [notificationRows], then Android's notification settings for this app
+     *  5. Plenty Connect: the Plenty Connect page, then [connectRows] (accounts that sync through other apps)
+     *  6. Backups and moving: Your data (move your data), [backupRows], the recycle bin
+     *  7. Privacy and security: Privacy, [privacyRows], Advanced
+     *  8. Help and About: [extraHelp], Help, Send feedback, About
+     *
+     * The sections are fixed: an app fills them and can't add its own between them, so apps can't drift apart. A
+     * section with nothing in it isn't shown. The main page of a debug build that wasn't made here stops with an error.
      */
     fun main(
         context: Context,
         icon: Int,
         description: String,
         appSections: List<SettingsSection>,
+        notificationRows: List<SettingsRow> = emptyList(),
+        /** Android's own notification settings for this app, at the end of Notifications (apps with no notifications: false). */
+        notifications: Boolean = true,
+        connectRows: List<SettingsRow> = emptyList(),
+        backupRows: List<SettingsRow> = emptyList(),
+        privacyRows: List<SettingsRow> = emptyList(),
+        /** Before 0.11: rows for "Sync and your data". They go in the Plenty Connect section: use [connectRows] or [backupRows]. */
         syncRows: List<SettingsRow> = emptyList(),
         connect: Boolean = true,
         bin: Boolean = true,
@@ -429,6 +449,7 @@ object SharedPages {
         title = s(context, org.fossify.commons.R.string.settings),
         icon = icon,
         description = description,
+        shape = MAIN_SHAPE,
         sections = appSections + listOf(
             SettingsSection(
                 s(context, R.string.plenty_section_look), listOf(
@@ -438,21 +459,33 @@ object SharedPages {
                 )
             ),
             SettingsSection(
-                s(context, R.string.plenty_section_data),
+                s(context, R.string.plenty_section_notifications),
+                notificationRows + listOfNotNull(
+                    if (notifications) SettingsRow.Action(s(context, R.string.plenty_notifications_system), s(context, R.string.plenty_notifications_system_info)) { a ->
+                        openNotificationSettings(a)
+                    } else null,
+                )
+            ),
+            SettingsSection(
+                s(context, R.string.plenty_section_connect),
                 listOfNotNull(
                     if (connect) SettingsRow.Page(s(context, R.string.plenty_connect), R.drawable.plenty_ic_sync, ConnectPage.ID) else null,
-                ) + syncRows + listOfNotNull(
+                ) + connectRows + syncRows,
+            ),
+            SettingsSection(
+                s(context, R.string.plenty_section_backups),
+                listOfNotNull(
                     if (moveData || dataPage != YOUR_DATA) SettingsRow.Page(s(context, R.string.plenty_your_data), R.drawable.plenty_ic_data, dataPage) else null,
+                ) + backupRows + listOfNotNull(
                     if (bin) SettingsRow.Action(s(context, R.string.plenty_bin), s(context, R.string.plenty_bin_info, org.plentysoftware.bin.PlentyBin.DAYS), icon = R.drawable.plenty_ic_bin) { a ->
                         (openBin ?: { x -> org.plentysoftware.bin.PlentyBin.open(x) })(a)
                     } else null,
                 )
             ),
             SettingsSection(
-                s(context, R.string.plenty_section_privacy), listOf(
-                    SettingsRow.Page(s(context, R.string.plenty_privacy), R.drawable.plenty_ic_lock, PRIVACY),
-                    SettingsRow.Page(s(context, R.string.plenty_advanced), R.drawable.plenty_ic_key, ADVANCED),
-                )
+                s(context, R.string.plenty_section_privacy),
+                listOf(SettingsRow.Page(s(context, R.string.plenty_privacy), R.drawable.plenty_ic_lock, PRIVACY)) + privacyRows +
+                    listOf(SettingsRow.Page(s(context, R.string.plenty_advanced), R.drawable.plenty_ic_key, ADVANCED)),
             ),
             SettingsSection(
                 s(context, R.string.plenty_section_help), extraHelp + listOf(
@@ -463,6 +496,23 @@ object SharedPages {
             ),
         ),
     )
+
+    /** Android's notification settings for this app (its channels, sounds, which are on). */
+    fun openNotificationSettings(activity: Activity) {
+        val i = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, activity.packageName)
+        } else {
+            android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", activity.packageName, null))
+        }
+        try {
+            activity.startActivity(i)
+        } catch (_: Exception) {
+            try {
+                activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", activity.packageName, null)))
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     /** Where Send feedback goes: the app's GitHub issues (set by the app). */
     var issuesUrl: String = "https://github.com/plentysoftware/plenty-fdroid/issues"
