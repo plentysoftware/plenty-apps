@@ -1559,6 +1559,8 @@ fun Activity.setupDialogStuff(
             }
 
             applyFontToViewRecursively(view)
+            // Plenty: the same rounded card and filled main button with Material You colours too
+            family.plenty.ui.PlentyDialogs.style(this@setupDialogStuff, this)
             callback?.invoke(this)
         }
     } else {
