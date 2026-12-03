@@ -1,6 +1,89 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Sharing, the same in every Plenty app -->
+    <string name="plenty_send_once">Send once</string>
+    <string name="plenty_send_once_title">Send %1$s</string>
+    <string name="plenty_send_once_qr">QR code for %1$s</string>
+    <string name="plenty_send_once_hint">Ask them to point their phone\'s camera at this. Nothing goes through any server.</string>
+    <string name="plenty_send_once_too_big">This is too big for a QR code, and this phone isn\'t on Wi-Fi. Join the same Wi-Fi as the other phone, or tap Bluetooth or another app.</string>
+    <string name="plenty_send_once_wifi">Too big for the code itself, so it goes over Wi-Fi: open the same Plenty app on the other phone, on the same Wi-Fi, and scan this (Settings, Move your data, Scan another phone\'s code). It\'s encrypted, and only that phone can fetch it, once.</string>
+    <string name="plenty_send_another_way">Bluetooth or another app</string>
+    <string name="plenty_done">Done</string>
+
+    <!-- Scanning -->
+    <string name="plenty_scan_join_prompt">Point at the QR code on your Plenty Connect server\'s web page</string>
+    <string name="plenty_scan_receive_prompt">Point at the QR code on the other phone</string>
+    <string name="plenty_scan_not_join">That isn\'t a Plenty Connect code. On the server\'s web page, tap Add a device.</string>
+
+    <!-- Move your data -->
+    <string name="plenty_move_data">Move your data</string>
+    <string name="plenty_your_data">Your data</string>
+    <string name="plenty_your_data_desc">Everything this app keeps is yours: copy it, move it, or bring it back.</string>
+    <string name="plenty_your_data_note">Your things stay on this phone. Plenty Connect keeps your phones in step by itself, and Backups keeps copies on a schedule. Use this page for everything else: a copy of your own in a folder, moving to a new phone, sending to someone who isn\'t on your server, or opening files from another app.</string>
+    <string name="plenty_move_row_info">Save everything to a folder, share it to another app, or send it to a phone nearby with a QR code. Bring it back in from any of those.</string>
+    <string name="plenty_move_desc">Take everything out of %1$s, or bring it in.</string>
+    <string name="plenty_move_out">Take a copy</string>
+    <string name="plenty_move_in">Bring in</string>
+    <string name="plenty_move_save">Save to a folder</string>
+    <string name="plenty_move_save_info">Saves one file with everything in it, to any folder on this phone or a cloud folder (Nextcloud, Google Drive, Dropbox, OneDrive and others appear when their app is installed).</string>
+    <string name="plenty_move_share">Share</string>
+    <string name="plenty_move_share_info">Sends the file to another app: Signal, email, Bluetooth, Quick Share, LocalSend and so on.</string>
+    <string name="plenty_move_nearby">Send to a phone nearby</string>
+    <string name="plenty_move_nearby_info">Shows a QR code. The other phone, on the same Wi-Fi, scans it in the same app (Move your data, then Scan another phone\'s code) and gets everything, encrypted and straight from this phone. Nothing goes through the internet.</string>
+    <string name="plenty_move_nearby_hint">On the other phone, open %1$s, go to Settings, Move your data, then Scan another phone\'s code. Both phones need to be on the same Wi-Fi. Keep this open until it\'s done.</string>
+    <string name="plenty_move_nearby_qr">QR code for the other phone to scan</string>
+    <string name="plenty_move_nearby_done">Sent to the other phone</string>
+    <string name="plenty_move_no_wifi">This phone isn\'t on Wi-Fi. Join the same Wi-Fi as the other phone (or turn on a hotspot) and try again.</string>
+    <string name="plenty_move_from_file">From a file</string>
+    <string name="plenty_move_from_file_info">Pick a file this app saved or shared. What\'s in it is added alongside what you have; nothing is removed.</string>
+    <string name="plenty_move_scan">Scan another phone\'s code</string>
+    <string name="plenty_move_scan_info">Scan the QR code from Send to a phone nearby, or from Send once (one contact, note or list).</string>
+    <string name="plenty_move_note">Bringing things in always adds them; anything with the same name is kept twice rather than overwritten.</string>
+    <string name="plenty_move_preparing">Getting it ready…</string>
+    <string name="plenty_move_receiving">Bringing it in…</string>
+    <string name="plenty_move_saved">Saved %1$s</string>
+    <string name="plenty_move_failed">That didn\'t work. Try again.</string>
+    <string name="plenty_move_add">Add it</string>
+    <string name="plenty_move_receive_confirm">Add what this phone is sending from %1$s?</string>
+    <string name="plenty_move_other_app">That code is for %1$s. Scan it in that app.</string>
+    <string name="plenty_move_not_understood">That code isn\'t something %1$s can use.</string>
+    <string name="plenty_scan_signin_prompt">Point the camera at the code on the Plenty Connect sign-in page</string>
+    <string name="plenty_scan_not_signin">That isn\'t a Plenty Connect sign-in code. Open the server\'s web page and scan the code under Sign in with your phone.</string>
+    <!-- Password-protected files -->
+    <string name="plenty_protect_title">Protect this file with a password?</string>
+    <string name="plenty_protect_body">Anyone who gets the file then needs the password to open it. It isn\'t kept anywhere: if you forget it, the file can\'t be opened.</string>
+    <string name="plenty_protect_password">Password</string>
+    <string name="plenty_protect_again">The password again</string>
+    <string name="plenty_protect_lock">Protect it</string>
+    <string name="plenty_protect_skip">No password</string>
+    <string name="plenty_protect_too_short">At least %1$d characters. A few words works well.</string>
+    <string name="plenty_protect_mismatch">The two passwords aren\'t the same.</string>
+    <string name="plenty_protect_open_title">This file has a password</string>
+    <string name="plenty_protect_open_body">Type the password %1$s was protected with.</string>
+    <string name="plenty_protect_open">Open</string>
+    <string name="plenty_protect_wrong">That password isn\'t right, or the file was changed.</string>
+    <string name="plenty_backup_password">Password for backups</string>
+    <string name="plenty_backup_password_info">Every automatic backup is locked with this password, so a copied backup is no use to anyone else. It\'s kept sealed by your phone\'s secure hardware. Forget it and those backups can\'t be opened.</string>
+    <!-- Export everything -->
+    <string name="plenty_everything_export_all">Export everything</string>
+    <string name="plenty_everything_export_all_info">Exports absolutely everything about this app in one file: all your data, every setting, your colours and look, the app\'s own options (like Home Assistant lists and household choices), and your Plenty Connect details. Keep it safe, or import it on a new phone to carry on exactly where you left off. You can lock it with a password. Your app lock code and this phone\'s Plenty Connect key never go in it, so a new phone joins your server again with one scan.</string>
+    <string name="plenty_everything_export_some">Export a selection</string>
+    <string name="plenty_everything_export_some_info">The same as Export everything, but you tick exactly what goes in: your data, your settings and look, or your Plenty Connect details.</string>
+    <string name="plenty_everything_import_row">Import</string>
+    <string name="plenty_everything_import_info">Bring back an Export everything file (or any file this app can open). You tick exactly what to bring back.</string>
+    <string name="plenty_everything_pick_title">What to export</string>
+    <string name="plenty_everything_export">Export</string>
+    <string name="plenty_everything_import_title">What to bring back</string>
+    <string name="plenty_everything_import">Import</string>
+    <string name="plenty_everything_part_data">Your %1$s data</string>
+    <string name="plenty_everything_part_settings">Settings, colours and look</string>
+    <string name="plenty_everything_part_connect">Plenty Connect details (server, what to sync, how often)</string>
+    <string name="plenty_everything_saved">Saved</string>
+    <string name="plenty_everything_did_settings">%1$d settings brought back. The app restarts to use them.</string>
+    <string name="plenty_everything_did_connect">To sync with %1$s again, scan its QR code in Plenty Connect (or tap Welcome back, if another Plenty app on this phone is already joined).</string>
+    <string name="plenty_everything_nothing">Nothing was brought back.</string>
+    <string name="plenty_everything_not_ours">That isn\'t a file this app can open.</string>
+    <string name="plenty_everything_other_app">That file is from %1$s. Open it in that app.</string>
+
     <string name="plenty_share_title">Where it\'s kept and who sees it</string>
     <string name="plenty_share_button">Share</string>
     <string name="plenty_share_done">Done</string>
