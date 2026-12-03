@@ -249,6 +249,8 @@ object ConnectPage {
             })
             client.deviceName?.let { addView(PlentyUi.text(a, a.getString(R.string.plenty_connect_card_device, it), 0.95f).apply { alpha = 0.85f }) }
             val when_ = if (last == 0L) a.getString(R.string.plenty_connect_never)
+            // under a minute ago reads "just now", not "0 minutes ago"
+            else if (System.currentTimeMillis() - last < DateUtils.MINUTE_IN_MILLIS) a.getString(R.string.plenty_just_now)
             else DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
             addView(PlentyUi.text(a, a.getString(R.string.plenty_connect_card_last, when_), 0.95f).apply { alpha = 0.85f })
             if (problem != null) addView(PlentyUi.text(a, problem, 0.95f, accent).apply { setPadding(0, PlentyUi.dp(a, 8), 0, 0) })

@@ -39,6 +39,13 @@ import org.fossify.commons.extensions.getTextSize
  * yours (Simple style: square and flat) and Accessibility.
  */
 object PlentyUi {
+    /** How long ago [at] was, in words: "just now" under a minute (not "0 minutes ago"), then "5 minutes ago"... */
+    fun ago(context: android.content.Context, at: Long): CharSequence {
+        val now = System.currentTimeMillis()
+        return if (now - at in 0 until android.text.format.DateUtils.MINUTE_IN_MILLIS) context.getString(org.fossify.commons.R.string.plenty_just_now)
+        else android.text.format.DateUtils.getRelativeTimeSpanString(at, now, android.text.format.DateUtils.MINUTE_IN_MILLIS)
+    }
+
     fun dp(context: Context, v: Int) = (v * context.resources.displayMetrics.density).toInt()
 
     /** A rounded rectangle in [color]; [top]/[bottom] say which corners are curved. */

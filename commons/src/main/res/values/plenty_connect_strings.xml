@@ -83,6 +83,7 @@
     <string name="plenty_connect_card_waiting">Not synced yet</string>
     <string name="plenty_connect_card_server">%1$s · as %2$s</string>
     <string name="plenty_connect_card_device">This phone: %1$s</string>
+    <string name="plenty_just_now">just now</string>
     <string name="plenty_connect_card_last">Last sync: %1$s</string>
     <string name="plenty_connect_every">Sync in the background</string>
     <string name="plenty_connect_every_info">For every Plenty app on this phone. Changes are also sent a few seconds after you make them.</string>
