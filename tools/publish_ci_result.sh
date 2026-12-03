@@ -37,7 +37,9 @@ for extra in "$@"; do
   fi
 done
 git add -A
-git -c user.name="Plenty CI" -c user.email="ci@users.noreply.github.com" commit -q -m "$kind $status ${GITHUB_SHA:0:9}" || exit 0
+crashed=0
+grep -q "^- CRASH" "$kind/report.md" 2>/dev/null && crashed=1
+git -c user.name="Plenty CI" -c user.email="ci@users.noreply.github.com" commit -q -m "$kind $status ${GITHUB_SHA:0:9}" || exit $crashed
 if [ "${CI_RESULTS_FRESH:-}" = "1" ]; then
   # Screenshots are big: keep the branch to a single commit so it doesn't grow with every run.
   git checkout -q --orphan fresh
@@ -45,4 +47,9 @@ if [ "${CI_RESULTS_FRESH:-}" = "1" ]; then
   git push -q -f origin HEAD:ci-results || true
 else
   git push -q origin HEAD:ci-results || true
+fi
+# a crash on any screen fails the check, so it can't be missed
+if [ "$crashed" = 1 ]; then
+  echo "::error::The app crashed during the screen check: see $kind/report.md on the ci-results branch"
+  exit 1
 fi
