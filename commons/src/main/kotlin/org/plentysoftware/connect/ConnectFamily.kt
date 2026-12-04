@@ -127,6 +127,7 @@ object ConnectFamily {
             PlentyApps.MUSIC -> org.fossify.commons.R.string.plenty_connect_syncs_music
             PlentyApps.RECIPES -> org.fossify.commons.R.string.plenty_connect_syncs_recipes
             PlentyApps.FILES -> org.fossify.commons.R.string.plenty_connect_syncs_files
+            PlentyApps.WARRANTY -> org.fossify.commons.R.string.plenty_connect_syncs_warranty
             else -> org.fossify.commons.R.string.plenty_connect_syncs_maps
         }
         return context.getString(id)
