@@ -380,10 +380,10 @@
     <string name="undo_changes_confirmation">Are you sure you want to undo your changes?</string>
     <string name="cannot_be_undone">This action cannot be undone.</string>
     <string name="save_before_closing">You have unsaved changes. Save before exit?</string>
-    <string name="apply_to_all_apps">Apply theme to all Fossify Apps</string>
+    <string name="apply_to_all_apps">Apply this theme to every Plenty app</string>
     <string name="app_icon_color_warning">Caution: Certain launchers may not handle app icon customisation correctly. If the icon disappears, attempt launching the app through Google Play or a widget, if accessible.
         After launching, restore the default green icon colour #106D1F. In extreme cases, reinstalling the app may be necessary.</string>
-    <string name="global_theme_success">The current theme has been successfully applied to all Fossify apps. Any future changes to this theme will be synced automatically.</string>
+    <string name="global_theme_success">This theme is now on every Plenty app. Changes to it carry over to them by themselves.</string>
     <string name="purchase_thank_you">
         <![CDATA[
             Please purchase <a href="https://play.google.com/store/apps/details?id=org.fossify.thankyou">Fossify Thank You</a> to use this feature and support development. Thank you!
@@ -898,7 +898,7 @@
     <string name="website_label">For the source codes visit</string>
     <string name="email_label">Send your feedback or suggestions to</string>
     <string name="known_issues">Known issues</string>
-    <string name="more_fossify_apps">More Fossify apps</string>
+    <string name="more_fossify_apps">More Plenty apps</string>
     <string name="invite_friends">Invite friends</string>
     <string name="share_text">Hey, come check out %1$s at %2$s</string>
     <string name="invite_via">Invite via</string>
@@ -927,7 +927,7 @@
     <string name="read_it">Read it</string>
     <string name="read_faq">Read FAQ</string>
     <string name="thank_you">Thank you</string>
-    <string name="all_fossify_apps">All Fossify apps</string>
+    <string name="all_fossify_apps">All Plenty apps</string>
 
     <!-- New app (do not translate anything on the 4th line) -->
     <string name="new_app">

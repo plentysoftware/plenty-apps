@@ -10,6 +10,9 @@ private const val RATING_DELAY_MILLIS = 5L * DAY_MILLIS
 private const val DONATION_DELAY_MILLIS = 10L * DAY_MILLIS
 
 internal fun Activity.showAutomaticSupportPromptIfEligible() {
+    // Plenty: no "rate us" or "donate" pop-ups. Plenty apps are free with nothing to buy, and Fossify's prompt asked
+    // people to buy Fossify Thank You from Google Play.
+    if (true) return
     if (resources.getBoolean(R.bool.is_paid_app)) {
         return
     }
