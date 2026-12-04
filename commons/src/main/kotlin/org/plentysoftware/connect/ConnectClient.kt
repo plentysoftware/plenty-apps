@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -315,6 +316,139 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         throw ConnectException("unreachable", "Can't reach the server. Check the server is running, and try again at home.").also { it.initCause(lastError) }
     }
 
+    /**
+     * A file up, of any size (a long recording, a big attachment), through the encrypted link: up to 8 MiB in one go,
+     * bigger in pieces of 4 MiB (Plenty Connect 0.12), each its own request. A dropped connection loses at most one
+     * piece: calling this again with the same file carries on where it stopped (the server remembers for a week).
+     * Returns the file's hash (its SHA-256, base64url), for the record that uses it. Call from a background thread.
+     * Throws ConnectException "old-server" when the server is older than 0.12 and the file is over 8 MiB.
+     */
+    fun uploadFile(file: java.io.File, type: String, onProgress: ((sent: Long, size: Long) -> Unit)? = null): String {
+        if (!isJoined) throw ConnectException("not-joined", "This phone isn't connected to a Plenty Connect server.")
+        val size = file.length()
+        if (size <= SMALL_FILE) {
+            val o = upload("/api/v1/files", file.readBytes(), type).jsonObject
+            onProgress?.invoke(size, size)
+            return o["hash"]?.jsonPrimitive?.contentOrNull ?: throw ConnectException("server", "The server didn't say it got the file.")
+        }
+        val sha = sha256Of(file)
+        val start = buildJsonObject {
+            put("size", size)
+            put("sha", sha)
+            put("type", type)
+        }
+        fun begin(): JsonObject = try {
+            call("POST", "/api/v1/uploads", start).jsonObject
+        } catch (e: ConnectException) {
+            if (e.status == 404 || e.status == 405) throw ConnectException("old-server", "This file is too big for your Plenty Connect server. Update it to 0.12 or later to send it.", e.status)
+            throw e
+        }
+        var st = begin()
+        if (st["done"]?.jsonPrimitive?.booleanOrNull == true) {
+            onProgress?.invoke(size, size)
+            return sha
+        }
+        var id = st["id"]!!.jsonPrimitive.content
+        var offset = st["offset"]?.jsonPrimitive?.longOrNull ?: 0L
+        val piece = st["piece"]?.jsonPrimitive?.longOrNull ?: (4L * 1024 * 1024)
+        var failures = 0
+        java.io.RandomAccessFile(file, "r").use { raf ->
+            while (offset < size) {
+                onProgress?.invoke(offset, size)
+                val len = minOf(piece, size - offset).toInt()
+                val buf = ByteArray(len)
+                raf.seek(offset)
+                raf.readFully(buf)
+                try {
+                    val a = upload("/api/v1/uploads/$id?offset=$offset", buf, "application/octet-stream").jsonObject
+                    failures = 0
+                    if (a["done"]?.jsonPrimitive?.booleanOrNull == true) {
+                        onProgress?.invoke(size, size)
+                        return a["hash"]?.jsonPrimitive?.contentOrNull ?: sha
+                    }
+                    offset = a["offset"]?.jsonPrimitive?.longOrNull ?: (offset + len)
+                } catch (e: ConnectException) {
+                    if (++failures > 5) throw e
+                    when {
+                        // the server has a different amount: ask it, carry on from there
+                        e.status == 409 -> offset = call("GET", "/api/v1/uploads/$id").jsonObject["offset"]?.jsonPrimitive?.longOrNull ?: 0L
+                        // the upload went (a week without a piece, or the file arrived damaged): start again
+                        e.status == 404 || e.code == "checksum" -> {
+                            st = begin()
+                            if (st["done"]?.jsonPrimitive?.booleanOrNull == true) return sha
+                            id = st["id"]!!.jsonPrimitive.content
+                            offset = st["offset"]?.jsonPrimitive?.longOrNull ?: 0L
+                        }
+                        // couldn't reach the server for a moment: wait a little, ask where it got to, carry on
+                        e.code == "unreachable" || e.status >= 500 -> {
+                            Thread.sleep(2_000L * failures)
+                            offset = call("GET", "/api/v1/uploads/$id").jsonObject["offset"]?.jsonPrimitive?.longOrNull ?: offset
+                        }
+                        else -> throw e
+                    }
+                }
+            }
+        }
+        return sha
+    }
+
+    /**
+     * A file down, of any size, into [dest]: in parts of 4 MiB from Plenty Connect 0.12 (whole from older servers).
+     * A part file (dest + ".part") left by a dropped connection is carried on from. The file is checked against
+     * [hash] before it becomes [dest]. Call from a background thread.
+     */
+    fun downloadFile(hash: String, dest: java.io.File, onProgress: ((got: Long, size: Long) -> Unit)? = null) {
+        val part = java.io.File(dest.path + ".part")
+        val info = try {
+            call("GET", "/api/v1/files/$hash/info").jsonObject
+        } catch (e: ConnectException) {
+            if (e.status != 404 && e.status != 405) throw e
+            // 0.11 and older: no parts. (404 from a newer server: not there, or not yours: the whole download says so.)
+            null
+        }
+        if (info == null) {
+            val bytes = download("/api/v1/files/$hash")
+            part.writeBytes(bytes)
+        } else {
+            val size = info["size"]?.jsonPrimitive?.longOrNull ?: 0L
+            val piece = info["piece"]?.jsonPrimitive?.longOrNull ?: (4L * 1024 * 1024)
+            if (part.length() > size) part.delete()
+            java.io.FileOutputStream(part, true).use { out ->
+                var got = part.length()
+                while (got < size) {
+                    onProgress?.invoke(got, size)
+                    val bytes = download("/api/v1/files/$hash?offset=$got&length=${minOf(piece, size - got)}")
+                    if (bytes.isEmpty()) throw ConnectException("server", "The server sent nothing for part of the file.")
+                    out.write(bytes)
+                    got += bytes.size
+                }
+            }
+            onProgress?.invoke(size, size)
+        }
+        if (sha256Of(part) != hash) {
+            part.delete()
+            throw ConnectException("checksum", "The file came down damaged. Try again.")
+        }
+        if (dest.exists()) dest.delete()
+        if (!part.renameTo(dest)) {
+            part.copyTo(dest, overwrite = true)
+            part.delete()
+        }
+    }
+
+    private fun sha256Of(file: java.io.File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(256 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return ConnectProtocol.b64u(md.digest())
+    }
+
     /** Raw bytes down (pictures, backup files). */
     fun download(path: String): ByteArray {
         val order = ConnectProtocol.addressOrder(home, away, lastWorked)
@@ -450,6 +584,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         const val HEARD = "heard"
         const val PEOPLE = "people"
         const val RESTORE = "restore"
+        /** Files up to this size go in one request; bigger ones in pieces ([uploadFile]). */
+        const val SMALL_FILE = 8L * 1024 * 1024
         const val BOX_RETRY = 24 * 60 * 60 * 1000L
     }
 }

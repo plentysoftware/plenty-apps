@@ -36,10 +36,15 @@ What your app does:
    `ConnectRestore`; records from a phone of yours that's still on the server are that phone's, shown as now.
 4. Leaving: nothing to do (`ConnectFamilyProvider.forget` resets it).
 
-Collections: Calendar `calendars, events`; Notes `notes`; To Do `todo` (its ids aren't per device, so it has nothing
-to move: check only); Maps `places, tracks`; Clock `alarms`; Voice Recorder `recordings`; Wallet `wallet`; Recipes
+Collections: Calendar `calendars, events`; Notes `notes`; Maps `places, tracks`; Wallet `wallet`; Recipes
 `recipes, mealplan`; Talk `contacts, calls, messages` (Talk already restores calls and texts its own way: use
 ConnectRestore for contacts at least).
+
+Apps whose record ids are random (the same on every phone and install, not `<device>.<local id>`) get everything
+back through the normal pull, and ConnectRestore only moves what an old install named with a device prefix:
+- **Voice Recorder** (`recordings`): nothing to move. Its `isHere` is always true and `restore` returns null.
+  Making a recording again under a prefixed id would make a second copy.
+- **Clock** (`alarms`) and **To Do** (`todo`): random ids; ConnectRestore only moves old prefixed records.
 
 ## 2. "Use Plenty Connect?" in first-time setup (every app: nothing to do)
 
@@ -88,3 +93,16 @@ the release note what it does to data already on the phone and the server.
   device), and Declan's work phone's things stay its own. Problems are listed at the top of
   `household/latest.md` and `household-release/latest.md` on your repo's `ci-results` branch.
 - Until your app calls `ConnectRestore`, the "didn't come back" problems are expected.
+
+## 7. Big files: uploads in pieces (shared code from 7a5ac81 on, Plenty Connect 0.12)
+
+- `ConnectClient.uploadFile(file, type, onProgress)`: any size. Up to 8 MiB it's one request; bigger goes in 4 MiB
+  pieces (`POST /api/v1/uploads`, `PUT /api/v1/uploads/<id>?offset=`, `GET` to ask how far it got). A dropped
+  connection loses at most one piece; calling it again with the same file carries on (the server keeps an
+  unfinished upload for a week). Returns the hash for the record. Throws `ConnectException("old-server")` for a
+  file over 8 MiB on a server older than 0.12: say "update your server to send this one".
+- `ConnectClient.downloadFile(hash, dest, onProgress)`: any size, in parts, carrying on from `dest.part`, checked
+  against the hash before it becomes `dest`.
+- Over its limit the server now answers `413 too-big` (ConnectException code "too-big", status 413), never a dropped
+  connection, so a sync can tell "too big" from "can't reach the server".
+- Call both from a background thread (a sync, a worker).
