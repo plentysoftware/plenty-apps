@@ -150,15 +150,32 @@ object PlentyUi {
     /** Places the + button: above the bottom bar (with room to breathe) and in from the edge. */
     fun placeFab(fab: View, bottomBar: View?) {
         val c = fab.context
+        // with no bottom bar, clear of Android's own bars too (the gesture bar, a tablet's taskbar, a side nav bar)
+        var insetBottom = 0
+        var insetRight = 0
         val apply = {
             val lp = fab.layoutParams as? ViewGroup.MarginLayoutParams
             if (lp != null) {
-                lp.rightMargin = dp(c, 20)
-                lp.bottomMargin = (bottomBar?.height ?: 0) + dp(c, 20)
+                lp.rightMargin = dp(c, 20) + (if (bottomBar == null) insetRight else 0)
+                lp.bottomMargin = (bottomBar?.height ?: insetBottom) + dp(c, 20)
                 fab.layoutParams = lp
             }
         }
-        if (bottomBar == null) apply() else bottomBar.post { apply() }
+        if (bottomBar == null) {
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(fab) { _, insets ->
+                val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+                if (bars.bottom != insetBottom || bars.right != insetRight) {
+                    insetBottom = bars.bottom
+                    insetRight = bars.right
+                    apply()
+                }
+                insets
+            }
+            apply()
+            androidx.core.view.ViewCompat.requestApplyInsets(fab)
+        } else {
+            bottomBar.post { apply() }
+        }
         bottomBar?.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom -> if (bottom - top != oldBottom - oldTop) apply() }
     }
 

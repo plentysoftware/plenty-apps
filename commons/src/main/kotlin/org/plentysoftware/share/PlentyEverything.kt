@@ -305,7 +305,8 @@ class PlentyEverythingActivity : androidx.appcompat.app.AppCompatActivity() {
     private fun read(uri: Uri) {
         ensureBackgroundThread {
             val raw = try {
-                contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                // capped (a huge file picked by mistake can't run the app out of memory)
+                contentResolver.openInputStream(uri)?.use { PlentyFiles.readLimited(it) }
             } catch (_: Exception) {
                 null
             }

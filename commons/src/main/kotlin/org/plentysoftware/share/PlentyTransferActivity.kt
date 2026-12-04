@@ -29,6 +29,11 @@ import org.fossify.commons.helpers.ensureBackgroundThread
  * file or another phone's code. What's in "everything" comes from the app ([PlentyData.app]).
  */
 class PlentyTransferActivity : BaseSimpleActivity() {
+    /** Whether this app may use the network (Send to a phone nearby and Scan to receive need it). */
+    private val hasInternet: Boolean by lazy {
+        packageManager.checkPermission(android.Manifest.permission.INTERNET, packageName) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
     override fun getAppIconIDs() = arrayListOf<Int>()
     override fun getAppLauncherName() = ""
     override fun getRepositoryName() = null
@@ -93,7 +98,8 @@ class PlentyTransferActivity : BaseSimpleActivity() {
                             }
                         } },
                         SettingsRow.Action(s(R.string.plenty_move_share), s(R.string.plenty_move_share_info)) { withExport { e -> shareFile(e) } },
-                        SettingsRow.Action(s(R.string.plenty_move_nearby), s(R.string.plenty_move_nearby_info)) { withPlainExport { e -> sendNearby(e) } },
+                        // phone to phone goes over the Wi-Fi: not in apps without internet (Calculator)
+                        SettingsRow.Action(s(R.string.plenty_move_nearby), s(R.string.plenty_move_nearby_info), visible = { hasInternet }) { withPlainExport { e -> sendNearby(e) } },
                     )
                 ),
                 SettingsSection(
@@ -105,7 +111,7 @@ class PlentyTransferActivity : BaseSimpleActivity() {
                                 toast(R.string.system_service_disabled)
                             }
                         },
-                        SettingsRow.Action(s(R.string.plenty_move_scan), s(R.string.plenty_move_scan_info)) {
+                        SettingsRow.Action(s(R.string.plenty_move_scan), s(R.string.plenty_move_scan_info), visible = { hasInternet }) {
                             PlentyScanActivity.start(this, PlentyScanActivity.RECEIVE)
                         },
                         SettingsRow.Note(s(R.string.plenty_move_note)),

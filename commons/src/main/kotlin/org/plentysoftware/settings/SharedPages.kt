@@ -461,7 +461,7 @@ object SharedPages {
             SettingsSection(
                 s(context, R.string.plenty_section_notifications),
                 notificationRows + listOfNotNull(
-                    if (notifications) SettingsRow.Action(s(context, R.string.plenty_notifications_system), s(context, R.string.plenty_notifications_system_info)) { a ->
+                    if (notifications) SettingsRow.Action(s(context, R.string.plenty_notifications_system), s(context, R.string.plenty_notifications_system_info), icon = R.drawable.plenty_ic_bell) { a ->
                         openNotificationSettings(a)
                     } else null,
                 )

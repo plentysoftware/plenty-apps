@@ -47,6 +47,10 @@ object PlentyDialogs {
         positive?.let { filled(activity, it, PlentyTheme.buttonColor(activity)) }
         listOfNotNull(dialog.getButton(AlertDialog.BUTTON_NEGATIVE), dialog.getButton(AlertDialog.BUTTON_NEUTRAL)).forEach {
             it.setTextColor(accent)
+            // a clear button with a ripple (with no background of its own, MaterialButton's theme fill showed through:
+            // a black pill with dark green words in light mode)
+            val ripple = (accent and 0x00FFFFFF) or 0x33000000
+            it.background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(ripple), null, PlentyUi.rounded(activity, android.graphics.Color.WHITE, 20))
             it.backgroundTintList = null
             it.isAllCaps = false
             it.setTypeface(it.typeface, Typeface.BOLD)

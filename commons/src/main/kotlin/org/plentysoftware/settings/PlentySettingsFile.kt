@@ -27,12 +27,24 @@ object PlentySettingsFile {
 
     fun isSecret(name: String) = SECRET.containsMatchIn(name)
 
+    /**
+     * Settings about this phone, not about how you like the app: folders and storage on it (SAF tree URIs, SD and USB
+     * paths), root access, what happened last on it, and this app's Plenty Connect and first-time setup state. Never
+     * written to a settings file or sent to another phone (Move your data, sync), and never taken from one. Apps with
+     * more of their own (Files' columns) check those too.
+     */
+    private val THIS_PHONE_ONLY = Regex(
+        "(?i)(root|(^|_)uri($|_)|(^|_)tree($|_)|otg|^sd_|sd_card|volume|internal_storage|external_storage|_path$|^path_|^was_|^last_|temporarily|^plenty_connect|^plenty_welcome)"
+    )
+
+    fun isThisPhoneOnly(name: String) = THIS_PHONE_ONLY.containsMatchIn(name)
+
     fun toJson(context: Context): JSONObject {
         val root = JSONObject().put("plenty_settings", VERSION).put("app", context.packageName)
         FILES.forEach { file ->
             val out = JSONObject()
             context.getSharedPreferences(file, Context.MODE_PRIVATE).all.toSortedMap().forEach { (k, v) ->
-                if (!isSecret(k) && v != null && v !is Set<*>) out.put(k, v)
+                if (!isSecret(k) && !isThisPhoneOnly(k) && v != null && v !is Set<*>) out.put(k, v)
             }
             root.put(file, out)
         }
@@ -49,7 +61,7 @@ object PlentySettingsFile {
             val current = prefs.all
             val edit = prefs.edit()
             values.keys().forEach { k ->
-                if (isSecret(k)) return@forEach
+                if (isSecret(k) || isThisPhoneOnly(k)) return@forEach
                 val now = current[k]
                 // Only settings this app already knows, and only as the same kind of value.
                 when (now) {

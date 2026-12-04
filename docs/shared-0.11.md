@@ -94,7 +94,7 @@ the release note what it does to data already on the phone and the server.
   `household/latest.md` and `household-release/latest.md` on your repo's `ci-results` branch.
 - Until your app calls `ConnectRestore`, the "didn't come back" problems are expected.
 
-## 7. Big files: uploads in pieces (shared code from 7a5ac81 on, Plenty Connect 0.12)
+## 7. Big files: uploads in pieces (shared code from fdc6e1c on, Plenty Connect 0.12)
 
 - `ConnectClient.uploadFile(file, type, onProgress)`: any size. Up to 8 MiB it's one request; bigger goes in 4 MiB
   pieces (`POST /api/v1/uploads`, `PUT /api/v1/uploads/<id>?offset=`, `GET` to ask how far it got). A dropped

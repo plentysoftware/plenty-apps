@@ -26,6 +26,14 @@ object ConnectSync {
     @Volatile
     private var syncer: ((Context, Boolean, (String?) -> Unit) -> Unit)? = null
 
+    /**
+     * Whether the app's data can be synced yet. An app whose data starts late (Maps' engine, a database opened by the
+     * first screen) says no until it's up: a sync asked for before then (a background run at start, joining from
+     * the welcome) waits and tries again shortly instead of reaching into data that isn't there.
+     */
+    @Volatile
+    var ready: () -> Boolean = { true }
+
     private const val PERIODIC = "plenty-connect-sync"
     private const val SOON = "plenty-connect-soon"
 
@@ -83,6 +91,11 @@ object ConnectSync {
         val s = syncer ?: return null
         val client = Connect.client(context)
         if (!client.isJoined) return null
+        if (!ready()) {
+            // the app's data isn't up yet: again in a little while
+            soon(context, 30)
+            return null
+        }
         try {
             client.hello() // which phone this is, the household's name, the apps joined here
         } catch (_: Exception) {

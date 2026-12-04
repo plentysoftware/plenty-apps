@@ -149,7 +149,16 @@ class PlentyWelcomeActivity : BaseSimpleActivity() {
 
     private fun draw() {
         root.removeAllViews()
-        root.setBackgroundColor(getProperBackgroundColor())
+        val bg = getProperBackgroundColor()
+        root.setBackgroundColor(bg)
+        // the status and navigation bars' icons dark on a light page, light on a dark one (they were white on white)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            val light = androidx.core.graphics.ColorUtils.calculateLuminance(bg) > 0.5
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
