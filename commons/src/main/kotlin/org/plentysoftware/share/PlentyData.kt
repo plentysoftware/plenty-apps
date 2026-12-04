@@ -1,6 +1,10 @@
 package org.plentysoftware.share
 
 import android.content.Context
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * What an app can move in and out: everything at once (export, import) and, if it likes, one item that
@@ -14,7 +18,11 @@ interface PlentyDataSource {
     /** "notes": what's in the file, also used in the file name. */
     val kind: String
 
-    /** Everything, as one file: name, type and bytes. Called away from the main thread. */
+    /**
+     * Everything, as one file: name, type and bytes. Called away from the main thread. An app with big things in it
+     * (recordings) makes the file in [PlentyFiles.temp] and returns `PlentyExport(name, type, file)`, so it's never
+     * all in memory.
+     */
     fun export(context: Context): PlentyExport
 
     /** Adds what's in a file this app exported (or another app's file it understands). Returns a message
@@ -22,11 +30,37 @@ interface PlentyDataSource {
      *  with a plain-words message if it can't. Called away from the main thread. */
     fun import(context: Context, bytes: ByteArray, name: String?): String?
 
+    /**
+     * The same, from a file in storage: how Move your data and Import hand files over. Apps with big files override
+     * it to read [file] a piece at a time; the rest get it read whole (up to [PlentyFiles.MAX_BYTES]) into [import].
+     * The file is the shared code's own copy: read it, don't keep it.
+     */
+    fun importFile(context: Context, file: File, name: String?): String? =
+        import(context, file.inputStream().use { PlentyFiles.readLimited(it) }, name)
+
     /** One item that arrived as text (scanned from another phone's Send once code). Null if not understood. */
     fun importText(context: Context, text: String): String? = null
 }
 
-class PlentyExport(val fileName: String, val mimeType: String, val bytes: ByteArray)
+/** A file on its way out: in memory (small) or in storage (made with [PlentyFiles.temp]). */
+class PlentyExport private constructor(val fileName: String, val mimeType: String, private val data: ByteArray?, val file: File?) {
+    constructor(fileName: String, mimeType: String, bytes: ByteArray) : this(fileName, mimeType, bytes, null)
+    constructor(fileName: String, mimeType: String, file: File) : this(fileName, mimeType, null, file)
+
+    val size: Long get() = data?.size?.toLong() ?: file!!.length()
+
+    /** All of it in memory: only for small files (up to [PlentyFiles.MAX_BYTES]). Use [open] or [writeTo] otherwise. */
+    val bytes: ByteArray get() = data ?: file!!.inputStream().use { PlentyFiles.readLimited(it) }
+
+    fun open(): InputStream = data?.let { ByteArrayInputStream(it) } ?: file!!.inputStream()
+
+    fun writeTo(out: OutputStream) {
+        if (data != null) out.write(data) else open().use { it.copyTo(out, 256 * 1024) }
+    }
+
+    /** The same file under another name. */
+    fun named(fileName: String, mimeType: String = this.mimeType) = PlentyExport(fileName, mimeType, data, file)
+}
 
 object PlentyData {
     var app: PlentyDataSource? = null

@@ -19,12 +19,16 @@ import kotlin.concurrent.thread
  * a one-time token and a one-time key; the other phone scans it and fetches the file, encrypted with that key
  * (AES-256-GCM, the same as Plenty Connect's link). Nothing goes through any server or the internet. The
  * sender stops after the file has been fetched (or after 10 minutes).
+ *
+ * Small files go as one sealed box. Files bigger than [PlentyFiles.BIG] go a piece at a time (see [PlentyChunks]):
+ * "PLNTYLN2" | nonce start (7) | pieces, so neither phone holds all of it in memory.
  */
 object PlentyLan {
     const val SCHEME = "plentysend"
     private const val WAIT = 10 * 60 * 1000L
     private const val MAX_RECEIVE = 512 * 1024 * 1024
     private val random = SecureRandom()
+    private val MAGIC2 = "PLNTYLN2".toByteArray(Charsets.US_ASCII)
 
     data class Offer(val host: String, val port: Int, val token: String, val key: ByteArray, val app: String, val name: String) {
         fun link(): String = "$SCHEME://v1?h=$host:$port&t=$token&k=${ConnectProtocol.b64u(key)}&a=${enc(app)}&n=${enc(name)}"
@@ -53,11 +57,21 @@ object PlentyLan {
     }
 
     /** Starts offering [bytes]. [onFetched] runs (off the main thread) once the other phone has them. */
-    fun send(app: String, name: String, bytes: ByteArray, onFetched: () -> Unit): Sender? {
+    fun send(app: String, name: String, bytes: ByteArray, onFetched: () -> Unit): Sender? =
+        send(app, name, PlentyExport("", "application/octet-stream", bytes), onFetched)
+
+    /** Starts offering [export] (any size). [onFetched] runs (off the main thread) once the other phone has it. */
+    fun send(app: String, name: String, export: PlentyExport, onFetched: () -> Unit): Sender? {
         val host = localAddress() ?: return null
         val token = ConnectProtocol.b64u(ByteArray(16).also { random.nextBytes(it) })
         val key = ByteArray(32).also { random.nextBytes(it) }
-        val sealed = ConnectBox.sealWith(key, bytes)
+        val big = export.file != null && export.size > PlentyFiles.BIG
+        val sealed = if (big) null else ConnectBox.sealWith(key, export.bytes)
+        val prefix = ByteArray(PlentyChunks.PREFIX).also { random.nextBytes(it) }
+        val length = sealed?.size?.toLong() ?: run {
+            val pieces = maxOf(1L, (export.size + PlentyChunks.PIECE - 1) / PlentyChunks.PIECE)
+            MAGIC2.size + PlentyChunks.PREFIX + export.size + pieces * 16
+        }
         val socket = ServerSocket()
         socket.reuseAddress = true
         socket.bind(InetSocketAddress(host, 0))
@@ -87,8 +101,17 @@ object PlentyLan {
                     val ok = request.startsWith("GET /") && java.security.MessageDigest.isEqual(asked.toByteArray(), token.toByteArray())
                     val out = client.getOutputStream()
                     if (ok) {
-                        out.write("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: ${sealed.size}\r\nConnection: close\r\n\r\n".toByteArray())
-                        out.write(sealed)
+                        out.write("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: $length\r\nConnection: close\r\n\r\n".toByteArray())
+                        if (sealed != null) {
+                            out.write(sealed)
+                        } else {
+                            client.soTimeout = 60_000
+                            val header = MAGIC2 + prefix
+                            val buffered = out.buffered(256 * 1024)
+                            buffered.write(header)
+                            export.open().use { i -> PlentyChunks.seal(javax.crypto.spec.SecretKeySpec(key, "AES"), prefix, header, i, buffered) }
+                            buffered.flush()
+                        }
                     } else {
                         out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
                     }
@@ -151,7 +174,52 @@ object PlentyLan {
         return Offer(host, port, token, key, q["a"].orEmpty(), q["n"].orEmpty())
     }
 
-    /** Fetches and opens what another phone is offering. Call off the main thread. */
+    /**
+     * Fetches and opens what another phone is offering, into a work file (any size). Call off the main thread.
+     * The caller deletes the file when done.
+     */
+    fun receive(context: android.content.Context, offer: Offer): java.io.File {
+        val c = URL("http://${offer.host}:${offer.port}/${offer.token}").openConnection() as HttpURLConnection
+        val file = PlentyFiles.temp(context)
+        try {
+            c.connectTimeout = 8_000
+            c.readTimeout = 60_000
+            if (c.responseCode != 200) throw IOException("The other phone has stopped sending. Ask them to show the code again.")
+            c.inputStream.buffered(256 * 1024).use { input ->
+                val magic = ByteArray(MAGIC2.size)
+                val got = PlentyChunks.readFully(input, magic)
+                if (got == magic.size && magic.contentEquals(MAGIC2)) {
+                    val prefix = ByteArray(PlentyChunks.PREFIX)
+                    if (PlentyChunks.readFully(input, prefix) < prefix.size) throw IOException("What arrived was damaged, so it wasn't used. Try again.")
+                    try {
+                        file.outputStream().buffered(256 * 1024).use { o ->
+                            PlentyChunks.open(javax.crypto.spec.SecretKeySpec(offer.key, "AES"), prefix, magic + prefix, input, o)
+                        }
+                    } catch (_: PlentyChunks.Damaged) {
+                        throw IOException("What arrived was damaged, so it wasn't used. Try again.")
+                    }
+                } else {
+                    // one sealed box (small files, and phones with shared code from before 0.12)
+                    val blob = magic.copyOf(got) + PlentyFiles.readLimited(input, MAX_RECEIVE.toLong())
+                    val plain = try {
+                        ConnectBox.openWith(offer.key, blob)
+                    } catch (_: Exception) {
+                        throw IOException("What arrived was damaged, so it wasn't used. Try again.")
+                    }
+                    file.writeBytes(plain)
+                }
+            }
+            return file
+        } catch (e: Exception) {
+            file.delete()
+            if (PlentyFiles.isFull(e)) throw IOException("There isn't room on this phone for that file.")
+            throw e
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Fetches and opens what another phone is offering, all in memory (small things only). Call off the main thread. */
     fun receive(offer: Offer): ByteArray {
         val c = URL("http://${offer.host}:${offer.port}/${offer.token}").openConnection() as HttpURLConnection
         try {

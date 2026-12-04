@@ -122,9 +122,11 @@ object PlentyEverything {
     /** The file: [parts] of what [parts] lists. Called away from the main thread. */
     fun export(context: Context, parts: Set<String>): PlentyExport {
         val app = PlentyData.app
-        val out = ByteArrayOutputStream()
+        // made in a work file, the app's data copied in a piece at a time: any size
+        val file = PlentyFiles.temp(context, ".plenty")
         val included = JSONArray()
-        ZipOutputStream(out).use { zip ->
+        try {
+        ZipOutputStream(file.outputStream().buffered(256 * 1024)).use { zip ->
             fun put(name: String, bytes: ByteArray) {
                 zip.putNextEntry(ZipEntry(name))
                 zip.write(bytes)
@@ -132,7 +134,10 @@ object PlentyEverything {
             }
             if (DATA in parts && app != null) {
                 val e = app.export(context)
-                put("data/" + e.fileName.substringAfterLast('/'), e.bytes)
+                zip.putNextEntry(ZipEntry("data/" + e.fileName.substringAfterLast('/')))
+                e.writeTo(zip)
+                zip.closeEntry()
+                e.file?.takeIf { it.parentFile == PlentyFiles.workDir(context) }?.delete()
                 included.put(DATA)
             }
             if (SETTINGS in parts) {
@@ -157,13 +162,62 @@ object PlentyEverything {
                 .put("parts", included)
                 .toString(1).toByteArray())
         }
+        } catch (e: Exception) {
+            file.delete()
+            if (PlentyFiles.isFull(e)) throw java.io.IOException("There isn't room on this phone to make the file.")
+            throw e
+        }
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val slug = (app?.kind ?: context.packageName.substringAfterLast('.'))
-        return PlentyExport("plenty-$slug-everything-$day.plenty", "application/zip", out.toByteArray())
+        return PlentyExport("plenty-$slug-everything-$day.plenty", "application/zip", file)
     }
 
-    class Opened(val manifest: JSONObject, val files: Map<String, ByteArray>) {
+    /**
+     * An opened Export everything file: the small parts in [files]; the app's data in [data] (a work file, any size)
+     * when it was opened from storage, or in [files] under "data/…" when it was opened from memory.
+     */
+    class Opened(val manifest: JSONObject, val files: Map<String, ByteArray>, val data: Pair<String, File>? = null) {
         val parts: List<String> get() = manifest.optJSONArray("parts")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+
+        fun close() {
+            data?.second?.delete()
+        }
+    }
+
+    /** Reads an Export everything file in storage, or null if it isn't one. The app's data comes out into a work file. */
+    fun open(context: Context, file: File): Opened? {
+        val files = HashMap<String, ByteArray>()
+        var data: Pair<String, File>? = null
+        try {
+            java.util.zip.ZipFile(file).use { zip ->
+                val m = zip.getEntry("manifest.json") ?: return null
+                for (e in zip.entries()) {
+                    if (e.isDirectory || e.name.contains("..")) continue
+                    if (e.name.startsWith("data/")) {
+                        if (data != null) continue
+                        val out = PlentyFiles.temp(context)
+                        data = e.name to out
+                        zip.getInputStream(e).use { i -> out.outputStream().use { o -> i.copyTo(o, 256 * 1024) } }
+                    } else if (e.name == m.name || e.name == "settings.json" || e.name == "connect.json") {
+                        files[e.name] = zip.getInputStream(e).use { PlentyFiles.readLimited(it, 16L * 1024 * 1024) }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            data?.second?.delete()
+            if (PlentyFiles.isFull(e)) throw java.io.IOException("There isn't room on this phone to open that file.")
+            return null
+        }
+        val m = try {
+            files["manifest.json"]?.let { JSONObject(String(it)) }
+        } catch (_: Exception) {
+            null
+        }
+        if (m == null || m.optInt("plenty_everything", 0) !in 1..VERSION) {
+            data?.second?.delete()
+            return null
+        }
+        return Opened(m, files, data)
     }
 
     /** Reads an Export everything file, or null if it isn't one. */
@@ -199,8 +253,13 @@ object PlentyEverything {
             said.add(context.getString(R.string.plenty_everything_did_settings, n))
         }
         if (DATA in parts && app != null) {
-            opened.files.entries.firstOrNull { it.key.startsWith("data/") }?.let { (name, bytes) ->
-                app.import(context, bytes, name.removePrefix("data/"))?.let { said.add(it) }
+            val data = opened.data
+            if (data != null) {
+                app.importFile(context, data.second, data.first.removePrefix("data/"))?.let { said.add(it) }
+            } else {
+                opened.files.entries.firstOrNull { it.key.startsWith("data/") }?.let { (name, bytes) ->
+                    app.import(context, bytes, name.removePrefix("data/"))?.let { said.add(it) }
+                }
             }
         }
         if (CONNECT in parts) opened.files["connect.json"]?.let {
@@ -291,7 +350,7 @@ class PlentyEverythingActivity : androidx.appcompat.app.AppCompatActivity() {
         val e = pending ?: return finish()
         ensureBackgroundThread {
             val ok = try {
-                contentResolver.openOutputStream(uri, "wt")?.use { it.write(e.bytes) } != null
+                contentResolver.openOutputStream(uri, "wt")?.use { e.writeTo(it) } != null
             } catch (_: Exception) {
                 false
             }
@@ -304,39 +363,69 @@ class PlentyEverythingActivity : androidx.appcompat.app.AppCompatActivity() {
 
     private fun read(uri: Uri) {
         ensureBackgroundThread {
+            // copied in a piece at a time (any size), never read whole into memory
             val raw = try {
-                // capped (a huge file picked by mistake can't run the app out of memory)
-                contentResolver.openInputStream(uri)?.use { PlentyFiles.readLimited(it) }
-            } catch (_: Exception) {
-                null
+                PlentyFiles.copyIn(this, uri)
+            } catch (e: Exception) {
+                runOnUiThread {
+                    toast(e.message ?: getString(R.string.plenty_move_failed))
+                    finish()
+                }
+                return@ensureBackgroundThread
             }
             runOnUiThread {
-                if (raw == null) {
-                    toast(R.string.plenty_move_failed)
-                    return@runOnUiThread finish()
+                if (isDestroyed) {
+                    raw.delete()
+                    return@runOnUiThread
                 }
                 // locked with a password? (the same as Move your data's files)
-                PlentyProtect.openImport(this, raw, uri.lastPathSegment) { bytes, _ -> chooseImport(bytes, uri) }
+                PlentyProtect.openImportFile(this, raw, uri.lastPathSegment) { plain, _ ->
+                    if (plain != raw) raw.delete()
+                    chooseImport(plain, uri)
+                }
             }
         }
     }
 
-    private fun chooseImport(bytes: ByteArray, uri: Uri) {
-        val opened = PlentyEverything.open(bytes)
-        if (opened == null) {
-            // not an Export everything file: hand it to the app's own import (Move your data's files, .vcf, .ics...)
-            val app = PlentyData.app ?: return finish().also { toast(R.string.plenty_everything_not_ours) }
-            ensureBackgroundThread {
-                val said = try {
-                    app.import(this, bytes, uri.lastPathSegment)
-                } catch (e: Exception) {
-                    e.message ?: getString(R.string.plenty_move_failed)
-                }
-                runOnUiThread { said?.let { toast(it) }; finish() }
+    private fun chooseImport(file: File, uri: Uri) {
+        ensureBackgroundThread {
+            val opened = try {
+                PlentyEverything.open(this, file)
+            } catch (e: Exception) {
+                file.delete()
+                runOnUiThread { toast(e.message ?: getString(R.string.plenty_move_failed)); finish() }
+                return@ensureBackgroundThread
             }
-            return
+            if (opened != null) file.delete()
+            runOnUiThread {
+                if (isDestroyed) {
+                    file.delete()
+                    opened?.close()
+                    return@runOnUiThread
+                }
+                if (opened == null) importOther(file, uri) else chooseParts(opened)
+            }
         }
+    }
+
+    /** Not an Export everything file: hand it to the app's own import (Move your data's files, .vcf, .ics...). */
+    private fun importOther(file: File, uri: Uri) {
+        val app = PlentyData.app ?: return finish().also { file.delete(); toast(R.string.plenty_everything_not_ours) }
+        ensureBackgroundThread {
+            val said = try {
+                app.importFile(this, file, uri.lastPathSegment)
+            } catch (e: Exception) {
+                e.message ?: getString(R.string.plenty_move_failed)
+            } finally {
+                file.delete()
+            }
+            runOnUiThread { said?.let { toast(it) }; finish() }
+        }
+    }
+
+    private fun chooseParts(opened: PlentyEverything.Opened) {
         if (opened.manifest.optString("app") != packageName.removeSuffix(".debug")) {
+            opened.close()
             toast(getString(R.string.plenty_everything_other_app, opened.manifest.optString("appName")))
             return finish()
         }
@@ -348,6 +437,8 @@ class PlentyEverythingActivity : androidx.appcompat.app.AppCompatActivity() {
                     PlentyEverything.import(this, opened, chosen)
                 } catch (e: Exception) {
                     e.message ?: getString(R.string.plenty_move_failed)
+                } finally {
+                    opened.close()
                 }
                 runOnUiThread {
                     org.plentysoftware.ui.PlentyDialogs.show(this, getString(R.string.plenty_everything_import_title), said, getString(R.string.plenty_got_it), {

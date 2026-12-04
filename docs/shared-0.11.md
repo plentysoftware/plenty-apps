@@ -106,3 +106,19 @@ the release note what it does to data already on the phone and the server.
 - Over its limit the server now answers `413 too-big` (ConnectException code "too-big", status 413), never a dropped
   connection, so a sync can tell "too big" from "can't reach the server".
 - Call both from a background thread (a sync, a worker).
+
+## 8. Move your data and Export everything, any size (shared code from this commit on)
+
+Nothing in Move your data, Export everything, Import or Send to a phone nearby holds a whole file in memory any more:
+files are copied in and out a piece at a time through the app's cache (`PlentyFiles.temp`, swept after a day).
+
+- **Exporting something big** (recordings): make the file in `PlentyFiles.temp(context)` and return
+  `PlentyExport(name, type, file)`. Small apps keep returning `PlentyExport(name, type, bytes)`: nothing to change.
+- **Importing something big:** override `importFile(context, file, name)` and read the file a piece at a time.
+  Without it, `importFile` reads the file whole (up to 200 MB) and calls your `import(context, bytes, name)` as before.
+  The file is the shared code's own copy: read it, don't keep it.
+- **Password-locked files** over 64 MB use a new kind ("PLNTYLK2", locked a piece at a time). Smaller ones stay the
+  old kind, so older app versions can still open them. Every version from this commit opens both.
+- **Send to a phone nearby** sends files over 64 MB a piece at a time too. Both phones need this shared code for those;
+  smaller files work with older versions.
+- `PlentyProtect.openOutput` (apps that write their own export) now works from a file too, so any size is fine.

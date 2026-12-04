@@ -49,7 +49,7 @@ class PlentyTransferActivity : BaseSimpleActivity() {
         if (uri == null) return@registerForActivityResult
         ensureBackgroundThread {
             val problem = try {
-                contentResolver.openOutputStream(uri)!!.use { it.write(export.bytes) }
+                contentResolver.openOutputStream(uri)!!.use { export.writeTo(it) }
                 null
             } catch (e: Exception) {
                 e.message ?: getString(R.string.plenty_move_failed)
@@ -152,7 +152,14 @@ class PlentyTransferActivity : BaseSimpleActivity() {
     }
 
     private fun shareFile(e: PlentyExport) {
-        val file = PlentyFileProvider.file(this, e.fileName).apply { writeBytes(e.bytes) }
+        val file = PlentyFileProvider.file(this, e.fileName)
+        try {
+            file.outputStream().use { e.writeTo(it) }
+        } catch (ex: Exception) {
+            file.delete()
+            toast(if (PlentyFiles.isFull(ex)) "There isn't room on this phone to make the file." else ex.message ?: s(R.string.plenty_move_failed))
+            return
+        }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = e.mimeType
             putExtra(Intent.EXTRA_STREAM, PlentyFileProvider.uri(this@PlentyTransferActivity, file))
@@ -164,7 +171,7 @@ class PlentyTransferActivity : BaseSimpleActivity() {
 
     private fun sendNearby(e: PlentyExport) {
         val app = source ?: return
-        val s = PlentyLan.send(packageName, app.appName, e.bytes) {
+        val s = PlentyLan.send(packageName, app.appName, e) {
             runOnUiThread { toast(R.string.plenty_move_nearby_done) }
         }
         if (s == null) {
@@ -208,18 +215,27 @@ class PlentyTransferActivity : BaseSimpleActivity() {
             ConfirmationDialog(this, getString(R.string.plenty_move_receive_confirm, offer.name.ifEmpty { app?.appName ?: "" }), 0, R.string.plenty_move_add, R.string.cancel) {
                 toast(R.string.plenty_move_receiving)
                 ensureBackgroundThread {
-                    val message = try {
-                        if (app == null) s(R.string.plenty_move_failed) else {
-                            val bytes = PlentyLan.receive(offer)
-                            // one thing sent with Send once (a contact, note, event or list as text), or a whole export
-                            val head = bytes.take(4).toByteArray()
-                            val isFile = head.size >= 2 && ((head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) || head[0] == '{'.code.toByte() || head[0] == '['.code.toByte() || PlentyProtect.isLocked(bytes))
-                            if (isFile) app.import(this, bytes, null) else app.importText(this, bytes.toString(Charsets.UTF_8)) ?: getString(R.string.plenty_move_not_understood, app.appName)
-                        }
+                    if (app == null) return@ensureBackgroundThread runOnUiThread { done(s(R.string.plenty_move_failed)) }
+                    val file = try {
+                        PlentyLan.receive(this, offer)
                     } catch (e: Exception) {
-                        e.message ?: s(R.string.plenty_move_failed)
+                        return@ensureBackgroundThread runOnUiThread { done(e.message ?: s(R.string.plenty_move_failed)) }
                     }
-                    runOnUiThread { done(message) }
+                    // one thing sent with Send once (a contact, note, event or list as text), or a whole export
+                    val head = PlentyFiles.head(file, 4)
+                    val isFile = head.size >= 2 && ((head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) || head[0] == '{'.code.toByte() || head[0] == '['.code.toByte() || PlentyProtect.isLocked(file))
+                    if (isFile) {
+                        runOnUiThread { importWork(file, null) }
+                    } else {
+                        val message = try {
+                            app.importText(this, file.readText()) ?: getString(R.string.plenty_move_not_understood, app.appName)
+                        } catch (e: Exception) {
+                            e.message ?: s(R.string.plenty_move_failed)
+                        } finally {
+                            file.delete()
+                        }
+                        runOnUiThread { done(message) }
+                    }
                 }
             }
             return
@@ -235,34 +251,43 @@ class PlentyTransferActivity : BaseSimpleActivity() {
     }
 
     private fun importFrom(uri: Uri) {
-        val app = source ?: return
+        if (source == null) return
         toast(R.string.plenty_move_receiving)
         ensureBackgroundThread {
+            // copied in a piece at a time: any size, never all in memory
             val read = try {
                 val name = try {
                     contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
                 } catch (_: Exception) {
                     null
                 }
-                val bytes = contentResolver.openInputStream(uri)!!.use { PlentyFiles.readLimited(it) }
-                bytes to name
+                PlentyFiles.copyIn(this, uri) to name
             } catch (e: Exception) {
                 runOnUiThread { done(e.message ?: s(R.string.plenty_move_failed)) }
                 return@ensureBackgroundThread
             }
-            // a file with a password: ask for it first
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                PlentyProtect.openImport(this, read.first, read.second) { bytes, name ->
-                    ensureBackgroundThread {
-                        val message = try {
-                            app.import(this, bytes, name)
-                        } catch (e: Exception) {
-                            e.message ?: s(R.string.plenty_move_failed)
-                        }
-                        runOnUiThread { done(message) }
-                    }
+            runOnUiThread { importWork(read.first, read.second) }
+        }
+    }
+
+    /** A work file that came in (picked, opened or sent nearby): asks for its password if it has one, then adds it. */
+    private fun importWork(file: java.io.File, name: String?) {
+        val app = source
+        if (isDestroyed || app == null) {
+            file.delete()
+            return
+        }
+        PlentyProtect.openImportFile(this, file, name) { plain, plainName ->
+            if (plain != file) file.delete()
+            ensureBackgroundThread {
+                val message = try {
+                    app.importFile(this, plain, plainName)
+                } catch (e: Exception) {
+                    e.message ?: s(R.string.plenty_move_failed)
+                } finally {
+                    plain.delete()
                 }
+                runOnUiThread { done(message) }
             }
         }
     }
