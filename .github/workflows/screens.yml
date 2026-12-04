@@ -10,7 +10,12 @@ name: Screens
 #   sideways     the phone turned (or, if the emulator won't turn, a wider-than-tall screen)
 #   dim-dark     dark without true black
 #
-# Each goes to the ci-results branch in its own folder: "screens" for normal, "screens-<variant>" for the rest.
+# Each goes to the ci-results branch in its own folder: "<name>" for normal, "<name>-<variant>" for the rest (name is
+# "screens" unless set: a repo with several apps calls this once per app, name "screens-phone" and so on).
+#
+# release: true checks a release build (R8 on), signed with a throwaway key, instead of the debug build.
+# seed: a script in the app's repo that adds test data after first open (adb is on hand, PLENTY_PKG is set), so
+# lists, grids and detail screens are drawn with something in them.
 #
 # An app's screens.yml:
 #   jobs:
@@ -41,6 +46,26 @@ on:
         description: Set a screen lock (PIN 1111) so the app's own lock can be tried
         type: boolean
         default: false
+      name:
+        description: The ci-results folder name (and the start of each variant's)
+        type: string
+        default: 'screens'
+      release:
+        description: Check a release build (R8 on, signed with a throwaway key) instead of the debug build
+        type: boolean
+        default: false
+      release-build:
+        description: The Gradle task that builds the release APK
+        type: string
+        default: ':app:assembleFossRelease'
+      release-apk:
+        description: Where the release APK ends up, from the repo's top
+        type: string
+        default: 'app/build/outputs/apk/foss/release'
+      seed:
+        description: A script in the app's repo that adds test data after first open (empty for none)
+        type: string
+        default: ''
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -58,17 +83,28 @@ jobs:
         working-directory: ${{ inputs.dir }}
         run: |
           set -o pipefail
-          ./gradlew --no-daemon ${{ inputs.build }} 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
-          cp "$(ls "$GITHUB_WORKSPACE/${{ inputs.apk }}"/*.apk | head -1)" "$GITHUB_WORKSPACE/screens.apk"
+          task='${{ inputs.release && inputs.release-build || inputs.build }}'
+          dir='${{ inputs.release && inputs.release-apk || inputs.apk }}'
+          ./gradlew --no-daemon $task 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          cp "$(ls "$GITHUB_WORKSPACE/$dir"/*.apk | head -1)" "$GITHUB_WORKSPACE/screens.apk"
+      # release builds aren't signed here (the real key is only in the release workflow): a throwaway key
+      - name: Sign the release build
+        if: inputs.release
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -alias ci -keyalg RSA -keysize 2048 -validity 30 -storepass cicicici -keypass cicicici -dname CN=PlentyCI
+          signer="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$signer" sign --ks "$RUNNER_TEMP/ci.jks" --ks-pass pass:cicicici --key-pass pass:cicicici --ks-key-alias ci --out signed.apk screens.apk
+          mv signed.apk screens.apk
       # built once, checked on every screen
       - uses: actions/upload-artifact@v4
         with:
-          name: screens-apk
+          name: ${{ inputs.name }}-apk
           path: |
             screens.apk
             build.log
           retention-days: 2
   screens:
+    name: ${{ inputs.name }} (${{ matrix.variant }})
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -85,7 +121,7 @@ jobs:
           path: .screens/plenty-apps
       - uses: actions/download-artifact@v4
         with:
-          name: screens-apk
+          name: ${{ inputs.name }}-apk
       - name: Let the emulator use KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -96,6 +132,7 @@ jobs:
         env:
           PLENTY_SCREEN_VARIANT: ${{ matrix.variant }}
           PLENTY_SCREEN_PIN: ${{ inputs.pin && '1' || '' }}
+          PLENTY_SCREEN_SEED: ${{ inputs.seed }}
         with:
           api-level: 34
           target: google_apis
@@ -110,5 +147,5 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           [ -f out/report.md ] && cp out/report.md report.md
-          kind='screens${{ matrix.variant != 'normal' && format('-{0}', matrix.variant) || '' }}'
+          kind='${{ inputs.name }}${{ matrix.variant != 'normal' && format('-{0}', matrix.variant) || '' }}'
           bash .screens/plenty-apps/tools/publish_ci_result.sh "$kind" "${{ job.status }}" build.log report.md out/shots

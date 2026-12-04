@@ -48,6 +48,12 @@ object PlentyUi {
 
     fun dp(context: Context, v: Int) = (v * context.resources.displayMetrics.density).toInt()
 
+    /**
+     * A short screen: a phone turned sideways (under 480 dp tall). The bars, headers and titles shrink on one, so the
+     * thing being looked at gets most of the height.
+     */
+    fun isShort(context: Context) = context.resources.configuration.screenHeightDp in 1 until 480
+
     /** A rounded rectangle in [color]; [top]/[bottom] say which corners are curved. */
     fun rounded(context: Context, color: Int, radiusDp: Int, top: Boolean = true, bottom: Boolean = true, stroke: Int = 0): GradientDrawable {
         val r = PlentyTheme.corner(context, radiusDp)
@@ -213,13 +219,18 @@ class PlentyTopBar(context: Context) : LinearLayout(context) {
         titles.addView(subtitle)
         titleRow.addView(titles, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         titleRow.addView(actions)
-        titleRow.minimumHeight = PlentyUi.dp(context, 56)
+        titleRow.minimumHeight = PlentyUi.dp(context, if (PlentyUi.isShort(context)) 44 else 56)
+        if (PlentyUi.isShort(context)) {
+            // sideways: a slimmer bar, so the page gets the height
+            title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title.textSize * 0.8f)
+            setPadding(paddingLeft, 0, paddingRight, PlentyUi.dp(context, 6))
+        }
         addView(titleRow)
         addView(slot)
         ViewCompat.setAccessibilityHeading(title, true)
         ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
             val top = insets.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()).top
-            v.setPadding(v.paddingLeft, top + PlentyUi.dp(context, 4), v.paddingRight, v.paddingBottom)
+            v.setPadding(v.paddingLeft, top + PlentyUi.dp(context, if (PlentyUi.isShort(context)) 0 else 4), v.paddingRight, v.paddingBottom)
             insets
         }
         colour()
@@ -376,7 +387,8 @@ class PlentyBottomBar(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER_VERTICAL
         ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
             val bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            v.setPadding(PlentyUi.dp(context, 8), PlentyUi.dp(context, 8), PlentyUi.dp(context, 8), bottom + PlentyUi.dp(context, 8))
+            val pad = PlentyUi.dp(context, if (PlentyUi.isShort(context)) 3 else 8)
+            v.setPadding(PlentyUi.dp(context, 8), pad, PlentyUi.dp(context, 8), bottom + pad)
             insets
         }
         setPadding(PlentyUi.dp(context, 8), PlentyUi.dp(context, 8), PlentyUi.dp(context, 8), PlentyUi.dp(context, 8))
@@ -392,7 +404,8 @@ class PlentyBottomBar(context: Context) : LinearLayout(context) {
             val holder = LinearLayout(context).apply {
                 orientation = VERTICAL
                 gravity = Gravity.CENTER
-                minimumHeight = PlentyUi.dp(context, if (PlentyTheme.bigTouch(context)) 64 else 56)
+                // sideways: icons only (the names are still read out), so the bar takes less height
+                minimumHeight = PlentyUi.dp(context, (if (PlentyTheme.bigTouch(context)) 64 else 56) - (if (PlentyUi.isShort(context)) 14 else 0))
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -431,6 +444,7 @@ class PlentyBottomBar(context: Context) : LinearLayout(context) {
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(0, PlentyUi.dp(context, 4), 0, 0)
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                if (PlentyUi.isShort(context)) visibility = GONE
             }
             // The pill and label are only as wide as they need to be and centred in the tab (a vertical
             // LinearLayout would otherwise stretch them, pushing the icon to the left).

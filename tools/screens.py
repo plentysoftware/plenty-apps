@@ -230,11 +230,18 @@ def find_scrolling(text, tries=10):
 
 
 def crashed():
+    """This app's crash since the last look, or None. Only crashes of the app's own process count: another
+    process's crash that merely mentions the app (uiautomator's own, say) isn't the app's."""
     out = adb("logcat", "-d", "-b", "crash")
-    if PKG in out:
-        adb("logcat", "-c", "-b", "crash")
-        return out[-3000:]
-    return None
+    if PKG not in out:
+        return None
+    mine = []
+    for block in re.split(r"(?=FATAL EXCEPTION|\*\*\* \*\*\* \*\*\*)", out):
+        proc = re.search(r"Process: ([\w.:]+)", block) or re.search(r">>> ([\w.:]+) <<<", block)
+        if proc and proc.group(1).split(":")[0] == PKG:
+            mine.append(block)
+    adb("logcat", "-c", "-b", "crash")
+    return "".join(mine)[-3000:] if mine else None
 
 
 def note(line):
@@ -340,7 +347,7 @@ def explore_visible(page_name, depth, path, done, root):
             note(f"- {key}: changed something on the page")
             shot(f"{key} (changed)")
             tap(find(name) or n)          # change it back
-        elif re.search(r"help|privacy policy|source code|website|github|licen", name, re.I) and "chrome" in shell("dumpsys activity recents | grep -m3 -i 'chrome\\|browser'").lower():
+        elif re.search(r"help|privacy policy|source code|website|github|licen", name, re.I) and re.search(r"chrome|browser", shell("dumpsys activity activities | grep -i -E 'chrome|browser' | head -3"), re.I):
             # a web page in a browser that was already open: it may not come to the front again
             note(f"- {key}: opened in the browser (already open)")
         else:
@@ -455,10 +462,30 @@ def open_items(where, count=2):
             return
 
 
+SEED = os.environ.get("PLENTY_SCREEN_SEED", "").strip()
+
+
+def seed():
+    """The app's own test data (PLENTY_SCREEN_SEED: a script in the app's repo, run with adb on hand and PLENTY_PKG
+    set), so lists, grids and detail screens are drawn with something in them. Run after first open, each pass."""
+    if not SEED or not os.path.exists(SEED):
+        return
+    env = dict(os.environ, PLENTY_PKG=PKG)
+    try:
+        r = subprocess.run(["bash", SEED], env=env, capture_output=True, text=True, timeout=300)
+        note(f"- test data from {SEED}: {'added' if r.returncode == 0 else 'FAILED'}")
+        if r.returncode != 0:
+            problems.append(f"The app's test data script ({SEED}) failed:\n```\n{(r.stdout + r.stderr)[-1500:]}\n```")
+    except Exception as e:
+        problems.append(f"The app's test data script ({SEED}) didn't run: {e}")
+    launch()
+
+
 def run(mode):
     note(f"\n## {mode}\n")
     launch()
     first_open(mode)
+    seed()
     if HOUSEHOLD and not CONNECT_APK:
         join_household(mode)
         first_open(f"{mode} (joined)")

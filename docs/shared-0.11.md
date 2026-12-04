@@ -150,3 +150,26 @@ files are copied in and out a piece at a time through the app's cache (`PlentyFi
   - Apps that can be the phone's texting or calling app are made it after installing, so text restore runs.
   - The Plenty Connect app gets up to 2 minutes to join; a missing "Disconnect this app" now says whether the app
     wasn't joined, with a picture of the page.
+
+## 10. Third round (4 Dec, evening)
+
+- **`ConnectSync.ready` backs off.** While an app isn't ready, the sync tries again after 30 s, 1, 2, 4, 8 and 16 minutes,
+  then leaves it to the next background sync. An app that is only ready while it's open (Maps) calls
+  `ConnectSync.soon(context)` once its data is up. Safe to use in every app now.
+- **Your other phones (Declan's decision):** two phones on the same account sync everything between them, Maps
+  included: each phone shows the other's places, lists, notes and so on, and edits on either reach both. The thing stays
+  the other phone's record (its id doesn't change hands); it's shown and edited, not taken over. Someone who wants a
+  phone kept apart (a work phone) joins it as a separate person. Say so in the app's Plenty Connect help text.
+- **Shared screens workflow:** new inputs `name` (results folder, for repos with several apps), `release: true` (a
+  release build with R8, signed with a throwaway key) and `seed` (a script in your repo that adds test data after
+  first open, with adb on hand and `PLENTY_PKG` set, so grids and detail screens are drawn with something in them).
+- **Screen check:** only crashes of the app's own process count (not uiautomator's); a browser already open counts as
+  opened when sideways too.
+- **Old results folders:** set `CI_RESULTS_REMOVE: "old-folder other-folder"` on the publish step once to remove them.
+- **Sideways phones:** on a short screen (under 480 dp tall) the shared top bar is slimmer, the bottom bar shows icons
+  only (names still read out), and settings pages get a slim header row instead of the big card. Check your own
+  screens on the sideways variant: anything of your own that's tall (big headers, cards) should shrink the same way;
+  `PlentyUi.isShort(context)` tells you.
+- **True black** is the default dark, so the normal dark pass is true black; `dim-dark` checks dark without it (through
+  the check switch, which works in release builds too).
+- **Dialogs:** Cancel and Not now are clear buttons with a ripple since d90fff6 (not a black pill).

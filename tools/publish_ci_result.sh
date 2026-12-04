@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Saves a short build report to the ci-results branch: what was built, whether it passed, and the errors.
 # Usage: publish_ci_result.sh <kind> <status> <build.log> [extra files...]
+# CI_RESULTS_REMOVE="old-folder other-folder" also removes those folders from the branch (results of checks that are
+# gone or renamed). Plain folder names only.
 set -u
 kind="$1"; status="$2"; log="$3"; shift 3
 work=$(mktemp -d)
@@ -36,6 +38,14 @@ for extra in "$@"; do
     cp "$GITHUB_WORKSPACE/$extra" "$kind/$(basename "$extra")"
   fi
 done
+drop_old() {
+  for old in ${CI_RESULTS_REMOVE:-}; do
+    case "$old" in */*|*..*|.*|"") continue ;; esac
+    [ "$old" = "$kind" ] && continue
+    rm -rf "$old"
+  done
+}
+drop_old
 git add -A
 crashed=0
 grep -q "^- CRASH" "$kind/report.md" 2>/dev/null && crashed=1
@@ -56,6 +66,7 @@ else
     git checkout -q -B ci-results FETCH_HEAD
     rm -rf "$kind"
     cp -r "$saved/$kind" "$kind"
+    drop_old
     git add -A
     git -c user.name="Plenty CI" -c user.email="ci@users.noreply.github.com" commit -q -m "$kind $status ${GITHUB_SHA:0:9}" || break
   done

@@ -170,15 +170,18 @@ class PlentySettingsScreen(
     private val textSize get() = activity.getTextSize()
     private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
 
+    /** Sideways (a short screen): smaller titles and headers, so the settings get the height. */
+    private val short get() = org.plentysoftware.ui.PlentyUi.isShort(activity)
+
     /** The main page: a big "Settings" title with the cog, Restock style. */
     private fun bigTitle(): View {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(4), dp(4), dp(14))
+            setPadding(dp(4), dp(4), dp(4), dp(if (short) 6 else 14))
         }
-        row.addView(tile(R.drawable.ic_settings_cog_vector, 44))
-        row.addView(text(page.title, textSize * 2f, textColor, bold = true).apply {
+        row.addView(tile(R.drawable.ic_settings_cog_vector, if (short) 32 else 44))
+        row.addView(text(page.title, textSize * (if (short) 1.4f else 2f), textColor, bold = true).apply {
             ViewCompat.setAccessibilityHeading(this, true)
             setPadding(dp(14), 0, 0, 0)
         })
@@ -187,6 +190,7 @@ class PlentySettingsScreen(
 
     /** Every other page opens with a centred card: the page's icon, its name and what it's for. */
     private fun headerCard(): View {
+        if (short) return headerRow()
         val card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -208,6 +212,33 @@ class PlentySettingsScreen(
             gravity = Gravity.CENTER
         })
         return card
+    }
+
+    /** The header card on a short screen: icon beside the name and what it's for, in a slim row. */
+    private fun headerRow(): View {
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = org.plentysoftware.ui.PlentyUi.rounded(activity, cardColor, 18,
+                stroke = if (PlentyTheme.isSimple(activity) || PlentyTheme.highContrast(activity)) PlentyTheme.mix(textColor, activity.getProperBackgroundColor(), 0.7f) else 0)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }
+            isFocusable = true
+            contentDescription = "${page.title}. ${page.description}"
+        }
+        row.addView(tile(page.icon, 36))
+        val words = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        words.addView(text(page.title, textSize * 1.1f, textColor, bold = true).apply { ViewCompat.setAccessibilityHeading(this, true) })
+        words.addView(text(page.description, textSize * 0.85f, textColor).apply {
+            alpha = 0.8f
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        row.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        return row
     }
 
     /** An icon on a rounded tile in the accent colour (page rows and header cards). */

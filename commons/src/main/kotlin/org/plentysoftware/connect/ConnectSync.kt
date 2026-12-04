@@ -29,10 +29,15 @@ object ConnectSync {
     /**
      * Whether the app's data can be synced yet. An app whose data starts late (Maps' engine, a database opened by the
      * first screen) says no until it's up: a sync asked for before then (a background run at start, joining from
-     * the welcome) waits and tries again shortly instead of reaching into data that isn't there.
+     * the welcome) waits and tries again instead of reaching into data that isn't there. The tries back off
+     * (30 s, 1, 2, 4, 8, 16 minutes) and then stop until the next background sync, so an app that is only ready while
+     * it's open (Maps) never keeps the phone awake: it calls [soon] once its data is up.
      */
     @Volatile
     var ready: () -> Boolean = { true }
+
+    private val waits = java.util.concurrent.atomic.AtomicInteger(0)
+    private const val MAX_WAITS = 6
 
     private const val PERIODIC = "plenty-connect-sync"
     private const val SOON = "plenty-connect-soon"
@@ -92,10 +97,13 @@ object ConnectSync {
         val client = Connect.client(context)
         if (!client.isJoined) return null
         if (!ready()) {
-            // the app's data isn't up yet: again in a little while
-            soon(context, 30)
+            // the app's data isn't up yet: again in a little while, a little later each time, then leave it to the
+            // next background sync (or the app's own soon() when it's up)
+            val n = waits.getAndIncrement()
+            if (n < MAX_WAITS) soon(context, 30L shl n)
             return null
         }
+        waits.set(0)
         try {
             client.hello() // which phone this is, the household's name, the apps joined here
         } catch (_: Exception) {

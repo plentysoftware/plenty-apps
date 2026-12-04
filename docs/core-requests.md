@@ -75,7 +75,20 @@ Checked: To Do's household (debug and release) on the new tools found no problem
 | Talk 11 | Later: tidy or merge the per-app copies of contacts on the server |
 | Restock | 1.0.1 after Declan pushes 1.0.0 |
 
-## Waiting on Declan
+## Third round (4 Dec evening)
+
+Done: `ConnectSync.ready` back-off (Maps 1); Maps' decision recorded (full sync between phones on one account, so
+Maps 2 is no longer an exception); shared screens workflow `name`, `release` and `seed` (Talk, Recipes 2 and 3); crash
+filter (Maps 4); Help sideways (Clock 2); `CI_RESULTS_REMOVE` (Talk); slimmer bars and settings headers sideways (Talk,
+Recipes 1); store and README wording for Clock, Wallet and Recipes, and every app's version. Answered: true black is
+the default dark (Talk, Calculator); the Cancel button fix (Recipes 4). What each app's next chat starts with is in
+`docs/next-round.md`.
+
+Decisions from Declan: Wallet ID cards sync privately, with "on this phone only" (Wallet 0.5.0); no per-note lock in
+Notes for now; the Files patch is all in the shared code; Clock's restart-before-unlock and calendar event (Clock
+0.4.0); Recipes' tablet layout and kept scans (Recipes 0.3.1); Maps: full sync between phones on one account.
+
+## Waiting on Declan (old list, now done)
 
 - Update the Plenty Connect server and app to 0.12.0.
 - Delete the leftover branches (commands in the core chat).
