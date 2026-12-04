@@ -39,21 +39,41 @@ tools) or in a released Plenty Connect.
 | Clock 3 | tidy-duplicates: Clock's timers and cities by content | Connect tools |
 | To Do 4 | Pushes don't start Actions: a false alarm (runs were queued) | — |
 
-## In progress (Core)
+## Done in the second round (plenty-apps 38297ac, plenty-fdroid c818b16)
+
+| From | Request | Where |
+|---|---|---|
+| Talk 1 | ConnectRestore: a source is only done when nothing failed; tried again up to 5 syncs | plenty-apps |
+| Talk 4 | Test household: a contact, a call and a text for talk, contacts, phone and messages | plenty-apps |
+| Talk 5 | Shared household.yml `name` input | plenty-apps |
+| Talk 7 | A missing "Disconnect this app" now says whether the app wasn't joined, with a picture | plenty-apps |
+| Talk 8 | The Plenty Connect app gets up to 2 minutes to join | plenty-apps |
+| Talk 9 (shared part) | `PlentyInbound` and `PlentyZip`; Move your data refuses links into the app's own files | plenty-apps |
+| Files (optional) | Inbound and ZipPaths as shared helpers | plenty-apps |
+| Calculator 4, Wallet 4, Clock 4, Voice Recorder 6 | Store and website wording (Clock's "next calendar event" taken out: it isn't there yet) | plenty-fdroid, plentysoftware.org |
+| Phase 3 | READMEs: already the same in every app; only the four apps' wording changes (their chats regenerate them) | plenty-fdroid |
+
+Checked: To Do's household (debug and release) on the new tools found no problems, with leave and rejoin run for real.
+
+## Handed to the app chats
+
+| App | What |
+|---|---|
+| Calendar | `provider_paths.xml` has `root-path /storage/` and `external-path .`: keep only the cache folder it shares |
+| Maps | `file_paths.xml` has `external-path .` and `files-path .`: keep only what it shares. Its share/open handlers take file:// and its own content:// links: check with `PlentyInbound.allowed`. Own places after a reinstall (ConnectRestore) |
+| Wallet | `ReceiveActivity` takes any link: check with `PlentyInbound.allowed` |
+| Files | `root-path` stays (a file manager), guarded by its Inbound |
+| Calculator, Clock, Voice Recorder, Wallet | Regenerate the README with plenty-fdroid's `tools/make_readmes.py` (new wording) |
+| Every app | Shared code to 38297ac or later |
+| Notes | The brief's "locked notes" is wrong: Notes has the app lock only (Declan to correct the brief) |
+
+## Still open (Core)
 
 | From | Request |
 |---|---|
-| Talk 1 | ConnectRestore: a source is only done when nothing failed; failed records are tried again |
-| Talk 4 | Test household: a call and a text for Talk; seeds for the phone, messages and contacts app keys |
-| Talk 5 | Shared household.yml: a `name` input for repos with several apps |
-| Talk 7 | Phone: "Disconnect this app" not found on the Plenty Connect page |
-| Talk 8 | The Plenty Connect app's Join sometimes takes over 30 s in the check |
-| Talk 9 | Security sweep of every app: exported activities taking file paths, root-path or external-path in FileProvider paths, ACTION_CALL without CALL_PHONE, SEND taking the app's own content:// |
-| Files (optional) | `Inbound.kt` and `ZipPaths.kt` as shared helpers |
-| Calculator 4, Wallet 4, Clock 4, Voice Recorder 6 | Store, README and website wording (plenty-fdroid `tools/apps.py`) |
-| Notes 4 | Brief correction: Notes has no per-note lock |
-| Calendar 4 | Check the duplicate "Local calendar" is gone once Declan's phone has run restore |
-| Phase 3 | Same-style READMEs and release pages; consistency check across the apps |
+| Calendar 4 | Check the duplicate "Local calendar" is gone once Declan's phone has run restore (needs his server on 0.12.0) |
+| Talk 11 | Later: tidy or merge the per-app copies of contacts on the server |
+| Restock | 1.0.1 after Declan pushes 1.0.0 |
 
 ## Waiting on Declan
 
