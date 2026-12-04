@@ -128,6 +128,7 @@ object ConnectFamily {
             PlentyApps.RECIPES -> org.fossify.commons.R.string.plenty_connect_syncs_recipes
             PlentyApps.FILES -> org.fossify.commons.R.string.plenty_connect_syncs_files
             PlentyApps.WARRANTY -> org.fossify.commons.R.string.plenty_connect_syncs_warranty
+            PlentyApps.GALLERY -> org.fossify.commons.R.string.plenty_connect_syncs_gallery
             else -> org.fossify.commons.R.string.plenty_connect_syncs_maps
         }
         return context.getString(id)
