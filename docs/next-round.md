@@ -2,7 +2,7 @@
 
 What each app's next chat starts with, from the 4 Dec outcome letters and Core's answers. First step for every app:
 move the shared code to the newest plenty-apps main and read `docs/shared-0.11.md` sections 8 to 10. Testing releases
-go out as soon as the household check passes in debug and release.
+go out as soon as the household check passes in debug and release. Every app: regenerate the README with plenty-fdroid's `tools/make_readmes.py` (new versions and wording).
 
 | App | Carry over |
 |---|---|
