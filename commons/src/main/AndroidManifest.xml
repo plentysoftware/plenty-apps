@@ -36,6 +36,8 @@
         <package android:name="org.plentysoftware.files.debug" />
         <package android:name="org.plentysoftware.music.debug" />
         <package android:name="org.plentysoftware.recipes.debug" />
+        <package android:name="org.plentysoftware.warranty" />
+        <package android:name="org.plentysoftware.warranty.debug" />
     </queries>
 
     <uses-feature
