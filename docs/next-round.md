@@ -18,3 +18,14 @@ go out as soon as the household check passes in debug and release. Every app: re
 | **To Do** | Shared code to the newest. Leave and rejoin now runs in the household check: confirm it on the next run. |
 | **Voice Recorder** | Use `ConnectClient.uploadFile` for recordings over 8 MB (needs server 0.12.0, which Declan runs) and take away the "too long for your server" limit; `PlentyExport(name, type, file)` for Export everything past 150 MB; `PlentyLan` now sends any size. |
 | **Wallet** | Remove Wallet's own insets code for the Add button (`placeFab` handles it). `PlentyInbound.allowed` in `ReceiveActivity`. Regenerate the README. Rethink one thing: turning on "Keep ID cards on this phone only" on one phone makes the other phones move their copy to the recycle bin; a phone with the setting off should keep its own copy. |
+
+## Showcase pictures (tools/showcase.py, run 47336111136)
+
+Left out of the website for now (plenty-fdroid tools/place_shots.py DROP); fix, rerun Showcase for these apps, then
+take them out of DROP:
+- **Calendar**: after the first swipe the month pictures land on empty January 2027 days. Shoot the views (Month, Week, Day, Agenda) with today selected instead of swiping.
+- **Messages**: its list is empty in the run (Talk holds the texting role). Give Messages the SMS role before its pictures.
+- **Talk**: the dark picture has the "Open Plenty Talk by default" tip over it. Dismiss tips (or mark them seen in the seed) before shooting.
+- **To Do**: Today is empty. Seed a few to-dos due today.
+- **Music**: shows "Add your music" (no server in the run). Seed a Navidrome or a local folder with a few free tracks.
+- **Maps**: not in the run (APK is arm64 only). Needs an x86_64 build or an arm64 runner.
