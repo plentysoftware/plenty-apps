@@ -15,7 +15,7 @@ const h = JSON.parse(readFileSync(join(OUT, 'household.json'), 'utf8'));
 /** The collections each app's own things are in (Connect.appKey: the app's id after "org.plentysoftware."). */
 const COLLECTIONS = {
   calendar: ['calendars', 'events'], notes: ['notes'], todo: ['todo'], maps: ['places', 'tracks'], clock: ['alarms'],
-  recorder: ['recordings'], wallet: ['wallet'], recipes: ['recipes', 'mealplan'], talk: ['contacts', 'calls', 'messages'],
+  recorder: ['recordings'], wallet: ['wallet'], files: ['settings'], recipes: ['recipes', 'mealplan'], talk: ['contacts', 'calls', 'messages'],
   contacts: ['contacts'], phone: ['calls'], messages: ['messages'],
 };
 
@@ -42,4 +42,6 @@ for (const c of colls) {
   }
   records[c] = { total: rows.length, byPrefix };
 }
-console.log(JSON.stringify({ app, collections: colls, oldPhone: h.oldPhone[app] ?? null, otherPhone: h.otherPhone[app] ?? null, devices, records }));
+// the household's own phones (Declan's old phone and work phone, for every app): not the emulator's installs
+const seeded = [...Object.values(h.oldPhone ?? {}), ...Object.values(h.otherPhone ?? {})];
+console.log(JSON.stringify({ app, collections: colls, oldPhone: h.oldPhone[app] ?? null, otherPhone: h.otherPhone[app] ?? null, seeded, devices, records }));

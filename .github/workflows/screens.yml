@@ -1,0 +1,114 @@
+name: Screens
+# The screen check, shared by every Plenty app (an app's screens.yml calls this one). Opens the app on an Android
+# emulator and goes through first open, every tab, and every settings page and button (tools/screens.py), on each
+# screen in [variants]:
+#
+#   normal       a Pixel 6, light, then dark (true black, the default)
+#   large-text   text at 1.5x
+#   small-phone  720x1280
+#   tablet       1600x2560
+#   sideways     the phone turned (or, if the emulator won't turn, a wider-than-tall screen)
+#   dim-dark     dark without true black
+#
+# Each goes to the ci-results branch in its own folder: "screens" for normal, "screens-<variant>" for the rest.
+#
+# An app's screens.yml:
+#   jobs:
+#     screens:
+#       uses: plentysoftware/plenty-apps/.github/workflows/screens.yml@main
+#       with:
+#         variants: '["normal", "large-text", "small-phone", "tablet", "sideways", "dim-dark"]'
+on:
+  workflow_call:
+    inputs:
+      build:
+        description: The Gradle task that builds the APK
+        type: string
+        default: ':app:assembleFossDebug'
+      apk:
+        description: Where that APK ends up, from the repo's top
+        type: string
+        default: 'app/build/outputs/apk/foss/debug'
+      dir:
+        description: The folder the Gradle build runs in
+        type: string
+        default: '.'
+      variants:
+        description: Which screens to check on (see the top of this file)
+        type: string
+        default: '["normal", "large-text", "small-phone", "tablet", "sideways", "dim-dark"]'
+      pin:
+        description: Set a screen lock (PIN 1111) so the app's own lock can be tried
+        type: boolean
+        default: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: Build the app
+        working-directory: ${{ inputs.dir }}
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon ${{ inputs.build }} 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          cp "$(ls "$GITHUB_WORKSPACE/${{ inputs.apk }}"/*.apk | head -1)" "$GITHUB_WORKSPACE/screens.apk"
+      # built once, checked on every screen
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens-apk
+          path: |
+            screens.apk
+            build.log
+          retention-days: 2
+  screens:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(inputs.variants) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # the check's own tools, from the same commit as this workflow (not the app's copy of the shared code)
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: plentysoftware/plenty-apps
+          path: .screens/plenty-apps
+      - uses: actions/download-artifact@v4
+        with:
+          name: screens-apk
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Go through every screen
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env:
+          PLENTY_SCREEN_VARIANT: ${{ matrix.variant }}
+          PLENTY_SCREEN_PIN: ${{ inputs.pin && '1' || '' }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: python3 .screens/plenty-apps/tools/screens.py screens.apk out 2>&1 | tee -a build.log
+      - name: Save the screenshots and report
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          [ -f out/report.md ] && cp out/report.md report.md
+          kind='screens${{ matrix.variant != 'normal' && format('-{0}', matrix.variant) || '' }}'
+          bash .screens/plenty-apps/tools/publish_ci_result.sh "$kind" "${{ job.status }}" build.log report.md out/shots

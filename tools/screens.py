@@ -34,6 +34,12 @@ HOUSEHOLD = os.environ.get("PLENTY_HOUSEHOLD", "").strip()
 CONNECT_APK = os.environ.get("PLENTY_CONNECT_APK", "").strip()
 HOUSEHOLD_DIR = os.environ.get("PLENTY_HOUSEHOLD_DIR", "").strip()
 HERE = os.path.dirname(os.path.abspath(__file__))
+# which screen to check on (PLENTY_SCREEN_VARIANT): normal, large-text, small-phone, tablet, sideways, dim-dark
+# (dark without true black; the plain dark pass is true black, the default). Set up in main().
+# PLENTY_FONT_SCALE: the text size for large-text (1.5). PLENTY_SCREEN_PIN=1: set a screen lock PIN (1111).
+VARIANT = os.environ.get("PLENTY_SCREEN_VARIANT", "normal").strip() or "normal"
+FONT_SCALE = os.environ.get("PLENTY_FONT_SCALE", "1.5").strip() or "1.5"
+W, H = 1080, 2400
 SHOTS = os.path.join(OUT, "shots")
 os.makedirs(SHOTS, exist_ok=True)
 report = []
@@ -81,6 +87,8 @@ counter = [0]
 
 
 def shot(name):
+    # a launcher "isn't responding" over the screen: answered first (dump says Wait)
+    dump()
     counter[0] += 1
     safe = re.sub(r"[^a-zA-Z0-9]+", "-", name).strip("-").lower()[:60]
     path = os.path.join(SHOTS, f"{counter[0]:03d}-{safe}.png")
@@ -122,6 +130,28 @@ def nodes(root):
     return [] if root is None else list(root.iter("node"))
 
 
+def screen_size():
+    """The screen as it is now (wm size's override, turned for sideways), so swipes and areas fit any screen."""
+    global W, H
+    out = shell("wm size")
+    m = re.search(r"Override size: (\d+)x(\d+)", out) or re.search(r"Physical size: (\d+)x(\d+)", out)
+    if m:
+        W, H = int(m.group(1)), int(m.group(2))
+    rot = shell("dumpsys input | grep -m1 -E 'SurfaceOrientation|orientation='")
+    r = re.search(r"(?:SurfaceOrientation|orientation)=?:? *(\d)", rot)
+    if r and r.group(1) in ("1", "3") and H > W:
+        W, H = H, W
+    return W, H
+
+
+def y(frac):
+    return int(H * frac)
+
+
+def x(frac):
+    return int(W * frac)
+
+
 def bounds(n):
     m = re.findall(r"\d+", n.get("bounds", ""))
     return tuple(int(x) for x in m) if len(m) == 4 else None
@@ -161,14 +191,41 @@ def tap(n):
         time.sleep(1.2)
 
 
-def find(text, root=None):
+def find(text, root=None, clickable_only=False):
+    """The tappable thing called [text]: a clickable node with that name, else a clickable row that holds it (a
+    section heading with the same words isn't tappable, so it's passed over), else, unless [clickable_only], any
+    node with the words in it."""
     root = root if root is not None else dump()
-    for n in nodes(root):
-        if n.get("package") == PKG and label(n).lower() == text.lower() and n.get("clickable") == "true":
+    t = text.lower()
+    mine = [n for n in nodes(root) if n.get("package") == PKG]
+    for n in mine:
+        if n.get("clickable") == "true" and label(n).lower() == t:
             return n
-    for n in nodes(root):
-        if n.get("package") == PKG and text.lower() in label(n).lower():
+    for n in mine:
+        if n.get("clickable") == "true" and any(((c.get("text") or c.get("content-desc") or "").strip().lower() == t) for c in n.iter("node")):
             return n
+    for n in mine:
+        if n.get("clickable") == "true" and t in label(n).lower():
+            return n
+    if clickable_only:
+        return None
+    for n in mine:
+        if t in label(n).lower():
+            return n
+    return None
+
+
+def find_scrolling(text, tries=10):
+    """[find], scrolling down the page until it turns up (rows below the fold on long settings pages)."""
+    for _ in range(tries):
+        root = dump()
+        n = find(text, root, clickable_only=True)
+        if n is not None:
+            return n
+        before = signature(root)
+        scroll_down()
+        if signature(dump()) == before:
+            break
     return None
 
 
@@ -221,7 +278,7 @@ def clickables(root):
 
 
 def scroll_down():
-    shell("input swipe 540 1700 540 700 400")
+    shell(f"input swipe {x(0.5)} {y(0.72)} {x(0.5)} {y(0.3)} 400")
     time.sleep(0.8)
 
 
@@ -264,6 +321,7 @@ def explore_visible(page_name, depth, path, done, root):
             return "lost"
         if after_top[0] != PKG and after_top[0]:
             note(f"- {key}: opened another app ({after_top[0]})")
+            # (a browser that was open already comes to the front: that's opened too)
             back()
             if top()[0] != PKG:
                 shell(f"am force-stop {after_top[0]}")
@@ -282,6 +340,9 @@ def explore_visible(page_name, depth, path, done, root):
             note(f"- {key}: changed something on the page")
             shot(f"{key} (changed)")
             tap(find(name) or n)          # change it back
+        elif re.search(r"help|privacy policy|source code|website|github|licen", name, re.I) and "chrome" in shell("dumpsys activity recents | grep -m3 -i 'chrome\\|browser'").lower():
+            # a web page in a browser that was already open: it may not come to the front again
+            note(f"- {key}: opened in the browser (already open)")
         else:
             problems.append(f"Nothing happened after tapping **{key}**")
             note(f"- {key}: **nothing happened**")
@@ -336,7 +397,7 @@ def open_items(where, count=2):
     root = dump()
     home_sig = signature(root)
     rows = [(name, n) for name, n in clickables(root)
-            if (b := bounds(n)) and 480 < b[1] and b[3] < 1750 and b[3] - b[1] > 150 and not SKIP.search(name)
+            if (b := bounds(n)) and y(0.2) < b[1] and b[3] < y(0.73) and b[3] - b[1] > 150 and not SKIP.search(name)
             and not re.match(r"(new |add|search|filter|sort|all$|pinned$|shared$|archived$)", name, re.I)]
     for name, _ in rows[:count]:
         n = find(name)
@@ -357,7 +418,7 @@ def open_items(where, count=2):
         inside = top()
         for bname, bn in clickables(dump()):
             b = bounds(bn)
-            if not b or b[1] > 650 or SKIP.search(bname) or bname.lower() in ("navigate up", "back", "search"):
+            if not b or b[1] > y(0.27) or SKIP.search(bname) or bname.lower() in ("navigate up", "back", "search"):
                 continue
             n2 = find(bname)
             if n2 is None:
@@ -408,15 +469,22 @@ def run(mode):
     # every tab in the bottom bar, and the top bar buttons
     root = dump()
     main_screen = top()
+    main_sig = signature(root)
     for name, n in clickables(root):
         b = bounds(n)
-        if b and b[1] > 1700 and not SKIP.search(name):
+        # the bottom bar, or on a wide screen (a tablet, sideways) a rail down the left side
+        in_bar = b and (b[1] > y(0.85) or (W > H and b[2] < x(0.12) and b[1] > y(0.15)))
+        if in_bar and not SKIP.search(name):
+            n = find(name, clickable_only=True) or n
             tap(n)
             shot(f"{mode}: tab {name}")
-            # a + button opens a sheet or editor over the tabs: close it before the next tab
+            # a + button opens a sheet or editor over the tabs: close it (Back once, again only if it's still open)
             if re.match(r"(new |add)", name, re.I):
                 back()
-                back()
+                if top() != main_screen:
+                    back()
+                if top()[0] != PKG:
+                    launch()
             elif top() == main_screen:
                 open_items(f"{mode}: tab {name}", 1)
             # a button that opened another screen (a + button): back to the main screen for the next tab
@@ -430,7 +498,7 @@ def run(mode):
     root = dump()
     for name, n in clickables(root):
         b = bounds(n)
-        if not b or b[1] > 650 or SKIP.search(name) or name.lower() in ("search", "settings", "navigate up", "back"):
+        if not b or b[1] > y(0.27) or SKIP.search(name) or name.lower() in ("search", "settings", "navigate up", "back"):
             continue
         before = signature(dump())
         before_top = top()
@@ -519,8 +587,10 @@ def state():
 
 
 def live(st):
-    """This app's devices on the server that are still on it."""
-    return [d for d in st["devices"] if not d["removed"]]
+    """This app's installs on the emulator that are still on the server, oldest first: the test household's own
+    phones (Declan's old phone and his work phone, there on purpose) are left out."""
+    seeded = set(st.get("seeded") or [])
+    return sorted((d for d in st["devices"] if not d["removed"] and d["prefix"] not in seeded), key=lambda d: d["added"])
 
 
 def counts(st, prefix):
@@ -623,16 +693,13 @@ def scenarios():
     before = totals(st)
     second = live(st)[-1] if live(st) else None
 
-    # leave Plenty Connect in the app, then join again with a new code
+    # leave Plenty Connect in the app, then join again with a new code (the Plenty Connect row is below the fold in
+    # most apps, under a section heading of the same name: scroll to the row itself)
     open_settings()
-    n = find("Plenty Connect")
+    n = find_scrolling("Plenty Connect")
     if n is not None:
         tap(n)
-        for _ in range(6):
-            d = find("Disconnect this app")
-            if d is not None:
-                break
-            scroll_down()
+        d = find_scrolling("Disconnect this app")
         if d is not None:
             tap(d)
             # the dialog's own button (not the row under it)
@@ -674,9 +741,36 @@ def icons():
     note("\n## The icon on the home screen\n")
     shell("input keyevent KEYCODE_HOME")
     time.sleep(1)
-    shell("input swipe 540 1900 540 400 300")
+    shell(f"input swipe {x(0.5)} {y(0.8)} {x(0.5)} {y(0.17)} 300")
     time.sleep(2)
     shot("app drawer")
+
+
+def set_variant():
+    """The screen this run checks on (PLENTY_SCREEN_VARIANT, see the top of this file)."""
+    shell("wm size reset; wm density reset; settings put system font_scale 1.0")
+    shell("settings put system accelerometer_rotation 0; cmd window user-rotation lock 0")
+    if VARIANT == "large-text":
+        shell(f"settings put system font_scale {FONT_SCALE}")
+    elif VARIANT == "small-phone":
+        shell("wm size 720x1280; wm density 320")
+    elif VARIANT == "tablet":
+        shell("wm size 1600x2560; wm density 320")
+    elif VARIANT == "sideways":
+        # turning the screen (cmd window user-rotation works on API 34; settings user_rotation doesn't); if the
+        # emulator won't turn, a wider-than-tall screen instead
+        shell("cmd window user-rotation lock 1")
+        time.sleep(2)
+        w, h = screen_size()
+        if h > w:
+            shell("cmd window user-rotation lock 0; wm size 2400x1080; wm density 420")
+    time.sleep(3)
+    # changing the screen makes the launcher hang a while: let it settle and answer its "isn't responding"
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    dump()
+    screen_size()
+    note(f"Screen: {VARIANT}, {W}x{H}" + (f", text {FONT_SCALE}x" if VARIANT == "large-text" else ""))
 
 
 def main():
@@ -684,9 +778,17 @@ def main():
     adb("logcat", "-c", "-b", "all")
     shell("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
     shell("cmd uimode night no")
+    # Plenty Files and anything else that asks: All files access; and with PLENTY_SCREEN_PIN=1, a screen lock (PIN
+    # 1111) so an app's lock can be tried (off by default: a locked emulator can stop the whole check)
+    shell(f"appops set {PKG} MANAGE_EXTERNAL_STORAGE allow")
+    if os.environ.get("PLENTY_SCREEN_PIN") == "1":
+        shell("locksettings set-pin 1111; svc power stayon true")
+    set_variant()
     if CONNECT_APK and HOUSEHOLD:
         join_connect_app()
-    run("light")
+    if VARIANT != "dim-dark":
+        # (dim-dark only checks dark: light is the same as on the normal screen)
+        run("light")
     if CONNECT_APK and HOUSEHOLD:
         scenarios()
     if HOUSEHOLD:
@@ -699,8 +801,14 @@ def main():
         return
     shell(f"pm clear {PKG}")
     adb("install", "-r", "-g", APK, timeout=300)
+    shell(f"appops set {PKG} MANAGE_EXTERNAL_STORAGE allow")
     shell("cmd uimode night yes")
-    run("dark")
+    if VARIANT == "dim-dark":
+        # dark without true black (true black is the default): set inside the app through its check switch
+        launch()
+        shell(f"am broadcast -a org.plentysoftware.CHECK -p {PKG} --ez true_black false")
+        shell(f"am force-stop {PKG}")
+    run("dark (true black)" if VARIANT != "dim-dark" else "dark (not true black)")
     shell("cmd uimode night no")
     icons()
     with open(os.path.join(OUT, "report.md"), "w") as f:

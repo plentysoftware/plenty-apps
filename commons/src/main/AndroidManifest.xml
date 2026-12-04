@@ -207,5 +207,15 @@
             android:authorities="${applicationId}.family"
             android:exported="true"
             android:permission="org.plentysoftware.permission.FAMILY" />
-    </application>
+        <!-- the screen checks' switches (dark without true black): only adb can send to it (DUMP) -->
+        <receiver
+            android:name="org.plentysoftware.ui.PlentyCheckReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="org.plentysoftware.CHECK" />
+            </intent-filter>
+        </receiver>
+
+</application>
 </manifest>

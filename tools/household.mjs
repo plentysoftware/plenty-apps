@@ -10,7 +10,7 @@
 // calendar link.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { generateKeyPairSync, sign, randomBytes } from 'node:crypto';
+import { generateKeyPairSync, sign, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync, openSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -74,15 +74,20 @@ async function phone(name, person, { app = 'talk', device = `${name}'s phone`, g
   const dev = { pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64url'), name: device, app, version: '0.11.0', install: randomBytes(16).toString('base64url') };
   if (group) dev.group = group;
   const j = await req('POST', '/api/v1/join', { code: inv.code, name, device: dev });
-  const call = async (method, path, body) => {
-    const bytes = body ? Buffer.from(JSON.stringify(body)) : Buffer.alloc(0);
+  const call = async (method, path, body, raw) => {
+    const bytes = raw ?? (body ? Buffer.from(JSON.stringify(body)) : Buffer.alloc(0));
     const t = String(Date.now());
     const n = randomBytes(18).toString('base64url');
     const s = sign('sha256', Buffer.from(signingString(method, path, t, n, bytes)), privateKey).toString('base64url');
-    const r = await fetch(BASE + path, { method, headers: { Authorization: `PlentyConnect1 d=${j.deviceId}, t=${t}, n=${n}, s=${s}`, 'Content-Type': 'application/json' }, body: bytes.length ? bytes : undefined });
+    const r = await fetch(BASE + path, { method, headers: { Authorization: `PlentyConnect1 d=${j.deviceId}, t=${t}, n=${n}, s=${s}`, 'Content-Type': raw ? 'audio/mp4' : 'application/json' }, body: bytes.length ? bytes : undefined });
     return r.json();
   };
-  return { person: j.person.id, device: j.deviceId, prefix: `${j.deviceId.slice(0, 12)}.`, sync: (changes) => call('POST', '/api/v1/sync', { changes }) };
+  return {
+    person: j.person.id, device: j.deviceId, prefix: `${j.deviceId.slice(0, 12)}.`,
+    sync: (changes) => call('POST', '/api/v1/sync', { changes }),
+    // a file (a recording's audio), as the apps send it: { hash, size }
+    upload: (bytes) => call('PUT', '/api/v1/files', null, bytes),
+  };
 }
 
 const now = Date.now();
@@ -112,6 +117,11 @@ await sam.sync([
   { c: 'messages', id: 'sam.sms1', base: 0, data: { thread: '1', addresses: ['0400 999 000'], type: 'in', body: 'Only Sam should see this text', date: now - hour, read: true, sim: '1', parts: [] } },
   { c: 'wallet', id: 'sam.w1', base: 0, share: 'household', data: { kind: 'card', name: 'Library card', number: '1234 5678', format: 'CODE_128' } },
 ]);
+// a recording Sam shares with Declan, view only (with its audio)
+{
+  const f = await sam.upload(Buffer.concat([Buffer.from('ftypM4A '), randomBytes(2048)]));
+  await sam.sync([{ c: 'recordings', id: randomUUID(), base: 0, share: `people:${declan}=view`, data: { name: "Sam's voice memo", file: f.hash, ext: 'm4a', seconds: 2, made: now - 3 * hour, size: f.size, starred: false, note: '' } }]);
+}
 
 // Declan's old phone (taken off the server) and his second phone (still on it), for every app that syncs: what the
 // old phone sent must come back when the app on the emulator joins (ConnectRestore), and what the second phone sends
@@ -134,17 +144,31 @@ const seeds = (p, label, n) => {
     maps: [{ c: 'places', id: id(`p${n}`), base: 0, data: { name: `${label} (place)`, lat: -35.3, lon: 149.1, note: label } }],
     clock: [{ c: 'alarms', id: id(`a${n}`), base: 0, data: { kind: 'alarm', hour: 6, minute: 30, days: [1, 2, 3, 4, 5], label: `${label} (alarm)`, on: false } }],
     wallet: [{ c: 'wallet', id: id(`w${n}`), base: 0, data: { kind: 'card', name: `${label} (card)`, number: '9999 0000', format: 'CODE_128', made: now } }],
-    recipes: [{ c: 'recipes', id: id(`r${n}`), base: 0, data: { name: `${label} (recipe)`, ingredients: ['1 cup of rice'], steps: ['Cook it.'], created: now, modified: now } }],
+    recipes: [
+      { c: 'recipes', id: id(`r${n}`), base: 0, data: { name: `${label} (recipe)`, ingredients: ['1 cup of rice'], steps: ['Cook it.'], created: now, modified: now } },
+      { c: 'mealplan', id: id(`m${n}`), base: 0, data: { day: new Date(now + 24 * hour).toISOString().slice(0, 10), slot: 'dinner', recipe: id(`r${n}`), name: `${label} (meal)` } },
+    ],
     talk: [{ c: 'contacts', id: id(`k${n}`), base: 0, data: { name: { display: `${label} (contact)` }, phones: [{ type: 'mobile', number: `0400 000 11${n}` }] } }],
   };
 };
 const extra = { old: {}, other: {} };
-for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'recipes', 'talk']) {
+// Voice Recorder names recordings with a random id (the same on every phone), and each has an uploaded audio file
+const recording = async (ph, label) => {
+  const audio = Buffer.concat([Buffer.from('ftypM4A '), randomBytes(4096)]);
+  const f = await ph.upload(audio);
+  return [{ c: 'recordings', id: randomUUID(), base: 0, data: { name: `${label} (recording)`, file: f.hash, ext: 'm4a', seconds: 4, made: now - 2 * hour, size: f.size, starred: false, note: '' } }];
+};
+// Files keeps one settings record per person: its clouds
+const filesSettings = (person, label) => [{ c: 'settings', id: `files-${person}`, base: 0, data: { app: 'files', values: { clouds: [{ name: `${label} (WebDAV)`, url: 'https://dav.example.invalid/' }, { name: 'Home NAS', url: 'smb://10.0.2.2/share' }] } } }];
+for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'recipes', 'talk', 'recorder', 'files']) {
   const old = await phone('Declan', declan, { app, device: 'Old Pixel', group: 'household-old-phone-of-declan' });
-  await old.sync(seeds(old.prefix, OLD, 1)[app]);
+  if (app === 'recorder') await old.sync(await recording(old, OLD));
+  else if (app === 'files') await old.sync(filesSettings(declan, OLD));
+  else await old.sync(seeds(old.prefix, OLD, 1)[app]);
   await req('DELETE', `/api/v1/web/phones/${old.device}`);
   const other = await phone('Declan', declan, { app, device: 'Work phone', group: 'household-work-phone-of-declan' });
-  await other.sync(seeds(other.prefix, OTHER, 2)[app]);
+  if (app === 'recorder') await other.sync(await recording(other, OTHER));
+  else if (app !== 'files') await other.sync(seeds(other.prefix, OTHER, 2)[app]);
   extra.old[app] = old.prefix;
   extra.other[app] = other.prefix;
 }
@@ -163,6 +187,8 @@ writeFileSync(join(OUT, 'household.md'), [
   '  Groceries list, a Wi-Fi note (view only), Aunty May (a family contact), a library card in Wallet.',
   `- Declan's old phone (removed from the server): one of each thing for every app, "${OLD} (…)". They must come back.`,
   `- Declan's work phone (still on the server): one of each, "${OTHER} (…)". They stay that phone's.`,
+  '- Recordings (with their audio): one from the old phone, one from the work phone, and "Sam\'s voice memo" shared with Declan, view only.',
+  '- Recipes: a meal on the plan with each recipe. Files: Declan\'s settings with two clouds, from the old phone.',
   '',
 ].join('\n'));
 console.log('household ready:', inv.link);
