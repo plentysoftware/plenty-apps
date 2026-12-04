@@ -865,4 +865,5 @@ def main():
     print(f"{len(problems)} problems")
 
 
-main()
+if __name__ == "__main__":
+    main()

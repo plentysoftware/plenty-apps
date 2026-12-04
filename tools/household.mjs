@@ -5,6 +5,9 @@
 //
 //   node household.mjs <plenty-connect checkout> <out dir>
 //
+// PLENTY_SHOWCASE=1 sets up a lived-in household instead, for the pictures on the website and in F-Droid
+// (tools/showcase.py): realistic names and things, all from Alex's old phone so they come back as Alex's own.
+//
 // Writes <out>/join.txt (a plentyconnect://join link for Declan, the admin) and leaves the server running on port
 // 8787 (the emulator reaches it at 10.0.2.2). Also serves a small .ics on port 8788 for the household's
 // calendar link.
@@ -92,6 +95,11 @@ async function phone(name, person, { app = 'talk', device = `${name}'s phone`, g
 
 const now = Date.now();
 const hour = 3600_000;
+const SHOWCASE = process.env.PLENTY_SHOWCASE === '1';
+if (SHOWCASE) {
+  await showcase();
+  process.exit(0);
+}
 const setup = await req('POST', '/api/v1/setup', { setupCode: SETUP, houseName: 'The Testers', yourName: 'Declan', passphrase: PASS });
 const declan = setup.person.id;
 await req('PUT', '/api/v1/web/addresses', { home: 'http://10.0.2.2:8787' });
@@ -203,3 +211,100 @@ writeFileSync(join(OUT, 'household.md'), [
 ].join('\n'));
 console.log('household ready:', inv.link);
 process.exit(0);
+
+// ---- the showcase household: what the pictures show. Alex (the admin, on the emulator) and Sam. Everything of Alex's
+// comes from Alex's old phone, so each app brings it back as Alex's own when it joins.
+async function showcase() {
+  const setup = await req('POST', '/api/v1/setup', { setupCode: SETUP, houseName: 'The Parkers', yourName: 'Alex', passphrase: PASS });
+  const alex = setup.person.id;
+  await req('PUT', '/api/v1/web/addresses', { home: 'http://10.0.2.2:8787' });
+  // times: today at a given hour (Brisbane), n days on
+  const at = (days, h, m = 0) => {
+    const d = new Date(now + days * 24 * hour);
+    const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Brisbane' }).format(d);
+    return Date.parse(`${ymd}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+10:00`);
+  };
+  const ymd = (days) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Brisbane' }).format(new Date(now + days * 24 * hour));
+  const family = await req('POST', '/api/v1/web/items/calendars', { name: 'Family', color: '#2E7D32', share: 'household' });
+  const groceries = await req('POST', '/api/v1/web/items/todo', { name: 'Groceries', share: 'household' });
+  await req('POST', '/api/v1/web/items/notes', { title: 'House info', text: '# House info\n\n- Bins: Tuesday night\n- Wi-Fi: Parkers-Home\n- Plumber: Coastal Plumbing\n', share: 'household:view' });
+  await req('POST', '/api/v1/web/items/contacts', { name: 'Nan Parker', phones: ['0412 555 018'], emails: ['nan.parker@example.com'] });
+  const sam = await phone('Sam');
+  await sam.sync([
+    { c: 'events', id: 'sam.e1', base: 0, data: { calendar: family.id, title: "Dinner at Nan's", start: at(2, 18), end: at(2, 20, 30), allDay: false } },
+    { c: 'events', id: 'sam.e2', base: 0, data: { calendar: family.id, title: 'Bin night', start: Date.parse(`${ymd(1)}T00:00:00Z`), end: Date.parse(`${ymd(2)}T00:00:00Z`), allDay: true } },
+    { c: 'todo', id: 'sam.t1', base: 0, data: { listId: groceries.id, title: 'Milk', done: false } },
+    { c: 'todo', id: 'sam.t2', base: 0, data: { listId: groceries.id, title: 'Sourdough loaf', done: false } },
+    { c: 'todo', id: 'sam.t3', base: 0, data: { listId: groceries.id, title: 'Bananas', done: true } },
+  ]);
+  const C = (n, name, num, email) => ({ c: 'contacts', id: `PFX9${n}`, base: 0, data: { name: { display: name }, phones: [{ type: 'mobile', number: num }], ...(email ? { emails: [{ type: 'home', address: email }] } : {}) } });
+  const contacts = [C(1, 'Sam Parker', '0412 555 101', 'sam@example.com'), C(2, 'Mum', '0412 555 102'), C(3, 'Jordan Lee', '0412 555 103', 'jordan.lee@example.com'),
+    C(4, 'Priya Shah', '0412 555 104'), C(5, 'Coastal Plumbing', '07 5555 0105'), C(6, 'Dr Nguyen (GP)', '07 5555 0106'), C(7, 'Ella Thompson', '0412 555 107'), C(8, 'Ben Walker', '0412 555 108')];
+  const calls = [['0412 555 101', 'in', 0.5, 312], ['0412 555 102', 'out', 3, 845], ['07 5555 0105', 'missed', 5, 0], ['0412 555 103', 'in', 26, 120], ['0412 555 104', 'out', 30, 64]]
+    .map(([number, type, ago, duration], i) => ({ c: 'calls', id: `PFX8${i}`, base: 0, data: { number, name: '', type, start: now - ago * hour, duration, sim: '' } }));
+  const texts = [['0412 555 101', 'in', 0.3, "Grabbing milk on the way home. Anything else?"], ['0412 555 101', 'out', 0.25, 'Bread too please!'], ['0412 555 102', 'in', 4, 'Lunch on Sunday? 12:30 at ours'],
+    ['0412 555 103', 'in', 22, 'Footy kicks off at 3, see you there'], ['0412 555 104', 'out', 28, 'Thanks for the recipe, it was a hit']]
+    .map(([a, type, ago, body], i) => ({ c: 'messages', id: `PFXsms7${i}`, base: 0, data: { thread: `7${a.slice(-1)}`, addresses: [a], type, body, date: now - ago * hour, read: true, sim: '', parts: [] } }));
+  const P = (seeds, pre) => JSON.parse(JSON.stringify(seeds).replaceAll('PFX', pre));
+  const per = {
+    calendar: (p) => [
+      { c: 'calendars', id: `${p}c1`, base: 0, data: { name: 'Work', color: '#1565C0', kind: 'own' } },
+      { c: 'calendars', id: `${p}c2`, base: 0, data: { name: 'Home', color: '#EF6C00', kind: 'own' } },
+      ...[['c1', 'Team catch-up', 1, 9, 30, 10, 15], ['c1', 'Quarterly review', 3, 14, 0, 15, 30], ['c2', 'Swimming lessons', 1, 16, 0, 17, 0], ['c2', 'Dentist', 2, 8, 30, 9, 15],
+        ['c2', 'Date night', 4, 19, 0, 22, 0], ['c1', 'Flight to Sydney', 6, 7, 10, 8, 45]].map(([cal, title, d, h1, m1, h2, m2], i) =>
+        ({ c: 'events', id: `${p}e${i}`, base: 0, data: { calendar: `${p}${cal}`, title, start: at(d, h1, m1), end: at(d, h2, m2), allDay: false } })),
+    ],
+    notes: (p) => [['Shopping list.md', '# Shopping list\n\n- [ ] Coffee beans\n- [ ] Dishwasher tablets\n- [x] Batteries (AA)\n'],
+      ['Holiday packing.md', '# Holiday packing\n\n- Swimmers and towels\n- Chargers\n- Snorkels\n- Sunscreen\n'],
+      ['Garden plans.md', '# Garden plans\n\nTomatoes along the back fence, herbs by the kitchen door. Mulch before summer.\n'],
+      ['Book club.md', '# Book club\n\nNext pick: something set in Tasmania. Meet at Priya\'s, first Thursday.\n'],
+      ['Gift ideas.md', '# Gift ideas\n\n- Mum: a new teapot\n- Sam: hiking boots\n']]
+      .map(([path, text], i) => ({ c: 'notes', id: `${p}n${i}`, base: 0, data: { title: path.replace('.md', ''), path, text } })),
+    todo: (p) => [
+      { c: 'todo', id: `${p}l1`, base: 0, data: { kind: 'list', name: 'Weekend jobs', list: 'Weekend jobs' } },
+      ...[['Mow the lawn', false], ['Fix the side gate', false], ['Clean the gutters', false], ['Wash the car', true]].map(([title, done], i) =>
+        ({ c: 'todo', id: `${p}t${i}`, base: 0, data: { listId: `${p}l1`, list: 'Weekend jobs', title, done } })),
+      { c: 'todo', id: `${p}l2`, base: 0, data: { kind: 'list', name: 'Work', list: 'Work' } },
+      ...[['Send the budget to Jordan', false], ['Book the Sydney hotel', false]].map(([title, done], i) =>
+        ({ c: 'todo', id: `${p}w${i}`, base: 0, data: { listId: `${p}l2`, list: 'Work', title, done } })),
+    ],
+    clock: (p) => [[6, 15, [1, 2, 3, 4, 5], 'Gym', true], [7, 0, [1, 2, 3, 4, 5], 'Work', true], [8, 30, [6, 7], 'Sleep in', false]]
+      .map(([hour, minute, days, label, on], i) => ({ c: 'alarms', id: `${p}a${i}`, base: 0, data: { kind: 'alarm', hour, minute, days, label, on } })),
+    wallet: (p) => [['Everyday Rewards', '9355 0012 3456 7890', 'CODE_128'], ['Flybuys', '6014 3552 0918 4410', 'CODE_128'], ['City Library', 'LIB 204 118', 'CODE_39'], ['Gym membership', 'PKR-77812', 'QR_CODE']]
+      .map(([name, number, format], i) => ({ c: 'wallet', id: `${p}w${i}`, base: 0, data: { kind: 'card', name, number, format, made: now - i * hour } })),
+    recipes: (p) => [
+      ['Spaghetti bolognese', ['500 g beef mince', '1 onion, diced', '2 cloves garlic', '700 g passata', '400 g spaghetti'], ['Brown the mince with the onion and garlic.', 'Add the passata and simmer for 30 minutes.', 'Cook the spaghetti and serve with parmesan.']],
+      ['Chicken stir-fry', ['500 g chicken thigh', '1 head broccoli', '1 red capsicum', '3 tbsp soy sauce', 'Rice to serve'], ['Slice the chicken and vegetables.', 'Stir-fry the chicken for 5 minutes, then the vegetables for 3.', 'Add the soy sauce and serve with rice.']],
+      ['Banana bread', ['3 ripe bananas', '75 g melted butter', '150 g sugar', '1 egg', '190 g flour', '1 tsp bicarb soda'], ['Mash the bananas and mix in the butter, sugar and egg.', 'Fold in the flour and bicarb soda.', 'Bake at 175 °C for 60 minutes.']],
+      ['Greek salad', ['2 tomatoes', '1 cucumber', '1/2 red onion', '200 g feta', 'Kalamata olives'], ['Chop everything into chunks.', 'Top with the feta and olives, and dress with olive oil.']],
+    ].flatMap(([name, ingredients, steps], i) => [
+      { c: 'recipes', id: `${p}r${i}`, base: 0, data: { name, ingredients, steps, created: now - i * 24 * hour, modified: now - i * hour } },
+      { c: 'mealplan', id: `${p}m${i}`, base: 0, data: { day: ymd(i), slot: 'dinner', recipe: `${p}r${i}`, name } },
+    ]),
+    maps: (p) => [['South Bank Parklands', -27.4778, 153.0228], ['Mt Coot-tha lookout', -27.4848, 152.9573], ['Noosa Main Beach', -26.3867, 153.0912]]
+      .map(([name, lat, lon], i) => ({ c: 'places', id: `${p}p${i}`, base: 0, data: { name, lat, lon, note: '' } })),
+    talk: (p) => P([...contacts, ...calls, ...texts], p),
+    contacts: (p) => P(contacts, p),
+    phone: (p) => P([...calls, ...contacts], p),
+    messages: (p) => P([...texts, ...contacts], p),
+  };
+  for (const app of Object.keys(per)) {
+    const old = await phone('Alex', alex, { app, device: 'Old Pixel', group: 'showcase-old-phone-of-alex' });
+    await old.sync(per[app](old.prefix));
+    await req('DELETE', `/api/v1/web/phones/${old.device}`);
+  }
+  {
+    const old = await phone('Alex', alex, { app: 'recorder', device: 'Old Pixel', group: 'showcase-old-phone-of-alex' });
+    const rec = [];
+    for (const [name, seconds, ago, starred] of [['Kitchen renovation ideas', 192, 2, true], ['Lecture: the history of Brisbane', 2730, 26, false], ['Song idea', 47, 50, false], ['Notes from the plumber', 95, 75, false]]) {
+      const f = await old.upload(Buffer.concat([Buffer.from('ftypM4A '), randomBytes(4096)]));
+      rec.push({ c: 'recordings', id: randomUUID(), base: 0, data: { name, file: f.hash, ext: 'm4a', seconds, made: now - ago * hour, size: f.size, starred, note: '' } });
+    }
+    await old.sync(rec);
+    await req('DELETE', `/api/v1/web/phones/${old.device}`);
+  }
+  const inv = await req('POST', '/api/v1/web/invite', { person: alex });
+  writeFileSync(join(OUT, 'join.txt'), inv.link.replace(/h=[^&]+/, `h=${encodeURIComponent('http://10.0.2.2:8787')}`));
+  writeFileSync(join(OUT, 'household.json'), JSON.stringify({ data, base: BASE, pass: PASS, declan: alex, oldPhone: {}, otherPhone: {}, showcase: true }, null, 2));
+  console.log('showcase household ready:', inv.link);
+}
