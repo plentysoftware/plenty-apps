@@ -12,7 +12,12 @@ apps, see **[apps.plentysoftware.org](https://apps.plentysoftware.org/)**.
 
 - **The Plenty look**: the top bar and bottom bar, pinned items, and Make it yours (top bar, accent and app icon
   colours with a colour wheel; light, dark or true black).
-- **Settings the same in every app**: Restock-style pages, Accounts and sync, Backups and About.
+- **Settings the same in every app**: one fixed order (Search, the app's own, Make it yours, Notifications, Plenty
+  Connect, Backups and moving, Privacy and security, Help and About), checked by the screens check.
+- **First-time setup**: the welcome, **Use Plenty Connect?** when the phone is already joined, or bring in a backup.
+- **Your data**: Move your data, Export everything, Send to a phone nearby (any size, a piece at a time), the recycle
+  bin, automatic backups with a password, and the app lock.
+- **A crash note**: after a crash, the next launch offers Copy details. Saved on the phone only, never sent.
 - **Accessibility done properly**: text size, bold text, high contrast, reduced motion, bigger touch targets, no swiping,
   longer messages and labels for screen readers.
 - **Plenty Connect**: joining by QR code, signed requests, and the encrypted link (P-256 key agreement, HKDF-SHA256,
