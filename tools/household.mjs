@@ -148,8 +148,14 @@ const seeds = (p, label, n) => {
       { c: 'recipes', id: id(`r${n}`), base: 0, data: { name: `${label} (recipe)`, ingredients: ['1 cup of rice'], steps: ['Cook it.'], created: now, modified: now } },
       { c: 'mealplan', id: id(`m${n}`), base: 0, data: { day: new Date(now + 24 * hour).toISOString().slice(0, 10), slot: 'dinner', recipe: id(`r${n}`), name: `${label} (meal)` } },
     ],
-    talk: [{ c: 'contacts', id: id(`k${n}`), base: 0, data: { name: { display: `${label} (contact)` }, phones: [{ type: 'mobile', number: `0400 000 11${n}` }] } }],
   };
+};
+// Talk, Phone, Messages and Contacts: a contact, a call and a text (ids as they send them: numbers, and "sms<number>")
+const talkSeeds = (p, label, n) => {
+  const contact = { c: 'contacts', id: `${p}9${n}`, base: 0, data: { name: { display: `${label} (contact)` }, phones: [{ type: 'mobile', number: `0400 000 11${n}` }] } };
+  const call = { c: 'calls', id: `${p}8${n}`, base: 0, data: { number: `0400 000 22${n}`, name: '', type: 'in', start: now - (3 + n) * hour, duration: 65, sim: '' } };
+  const text = { c: 'messages', id: `${p}sms7${n}`, base: 0, data: { thread: `7${n}`, addresses: [`0400 000 33${n}`], type: 'in', body: `${label} (text)`, date: now - (4 + n) * hour, read: true, sim: '', parts: [] } };
+  return { talk: [contact, call, text], contacts: [contact], phone: [call], messages: [text] };
 };
 const extra = { old: {}, other: {} };
 // Voice Recorder names recordings with a random id (the same on every phone), and each has an uploaded audio file
@@ -160,14 +166,17 @@ const recording = async (ph, label) => {
 };
 // Files keeps one settings record per person: its clouds
 const filesSettings = (person, label) => [{ c: 'settings', id: `files-${person}`, base: 0, data: { app: 'files', values: { clouds: [{ name: `${label} (WebDAV)`, url: 'https://dav.example.invalid/' }, { name: 'Home NAS', url: 'smb://10.0.2.2/share' }] } } }];
-for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'recipes', 'talk', 'recorder', 'files']) {
+const TALK = ['talk', 'contacts', 'phone', 'messages'];
+for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'recipes', 'recorder', 'files', ...TALK]) {
   const old = await phone('Declan', declan, { app, device: 'Old Pixel', group: 'household-old-phone-of-declan' });
   if (app === 'recorder') await old.sync(await recording(old, OLD));
   else if (app === 'files') await old.sync(filesSettings(declan, OLD));
+  else if (TALK.includes(app)) await old.sync(talkSeeds(old.prefix, OLD, 1)[app]);
   else await old.sync(seeds(old.prefix, OLD, 1)[app]);
   await req('DELETE', `/api/v1/web/phones/${old.device}`);
   const other = await phone('Declan', declan, { app, device: 'Work phone', group: 'household-work-phone-of-declan' });
   if (app === 'recorder') await other.sync(await recording(other, OTHER));
+  else if (TALK.includes(app)) await other.sync(talkSeeds(other.prefix, OTHER, 2)[app]);
   else if (app !== 'files') await other.sync(seeds(other.prefix, OTHER, 2)[app]);
   extra.old[app] = old.prefix;
   extra.other[app] = other.prefix;
@@ -189,6 +198,7 @@ writeFileSync(join(OUT, 'household.md'), [
   `- Declan's work phone (still on the server): one of each, "${OTHER} (…)". They stay that phone's.`,
   '- Recordings (with their audio): one from the old phone, one from the work phone, and "Sam\'s voice memo" shared with Declan, view only.',
   '- Recipes: a meal on the plan with each recipe. Files: Declan\'s settings with two clouds, from the old phone.',
+  '- Talk: a contact, a call and a text from each phone (and the same for Contacts, Phone and Messages on their own).',
   '',
 ].join('\n'));
 console.log('household ready:', inv.link);

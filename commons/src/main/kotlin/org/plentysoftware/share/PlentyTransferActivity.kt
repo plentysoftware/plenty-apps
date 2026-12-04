@@ -68,7 +68,10 @@ class PlentyTransferActivity : BaseSimpleActivity() {
         screen.onCreate()
         if (savedInstanceState == null) intent.getStringExtra(EXTRA_RECEIVED)?.let { received(it) }
         // a file opened with this app from elsewhere (Files, an email)
-        if (savedInstanceState == null && intent.action == Intent.ACTION_VIEW) intent.data?.let { importFrom(it) }
+        // (another app's link into this app's own files is refused: see PlentyInbound)
+        if (savedInstanceState == null && intent.action == Intent.ACTION_VIEW) intent.data?.let {
+            if (org.plentysoftware.security.PlentyInbound.allowed(this, it)) importFrom(it) else toast(R.string.plenty_move_failed)
+        }
     }
 
     override fun onResume() {

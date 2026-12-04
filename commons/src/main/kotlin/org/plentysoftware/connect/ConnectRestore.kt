@@ -122,6 +122,9 @@ object ConnectRestore {
         val moved = HashMap<String, String>() // old record id -> new record id
         var restored = 0
         var failed = 0
+        // where each failure came from (an old install's prefix, or OWN): that source is looked at again next time
+        val failedFrom = HashSet<String>()
+        fun sourceOf(c: ConnectPull.Change) = c.id.take(13).takeIf { it in sources } ?: OWN
         val batch = ArrayList<Triple<ConnectPull.Change, String, String>>() // change, local id, new record id
         fun flush() {
             if (batch.isEmpty()) return
@@ -134,7 +137,12 @@ object ConnectRestore {
                     }
                 }))
             }
-            val results = (client.call("POST", "/api/v1/move", body).jsonObject["results"] as? JsonArray).orEmpty()
+            val results = try {
+                (client.call("POST", "/api/v1/move", body).jsonObject["results"] as? JsonArray).orEmpty()
+            } catch (_: Exception) {
+                // the server couldn't be reached part way: every one of these is taken back and tried again next time
+                JsonArray(emptyList())
+            }
             batch.forEachIndexed { i, (c, local, to) ->
                 val r = results.getOrNull(i) as? JsonObject
                 if (r?.get("ok")?.jsonPrimitive?.booleanOrNull == true) {
@@ -143,6 +151,7 @@ object ConnectRestore {
                     restored++
                 } else {
                     failed++
+                    failedFrom.add(sourceOf(c))
                     try {
                         app.discard(c, local)
                     } catch (_: Exception) {
@@ -162,6 +171,7 @@ object ConnectRestore {
                 app.restore(c)
             } catch (_: Exception) {
                 failed++
+                failedFrom.add(sourceOf(c0))
                 null
             } ?: continue
             batch.add(Triple(c, local, own + local))
@@ -169,11 +179,22 @@ object ConnectRestore {
         }
         flush()
 
-        // 3. done: each source once (a new one, a phone removed later, is looked at when it turns up)
-        p.edit()
-            .putStringSet(doneKey(client, app), p.getStringSet(doneKey(client, app), emptySet())!! + sources)
-            .putBoolean(ownKey(client, app), true)
-            .apply()
+        // 3. done: each source once (a new one, a phone removed later, is looked at when it turns up). A source where
+        //    something failed (the app couldn't make it, or the server said no) is looked at again at the next sync, up
+        //    to MAX_TRIES times, so a lasting problem doesn't fetch everything on every sync for ever.
+        val edit = p.edit()
+        val done = HashSet(p.getStringSet(doneKey(client, app), emptySet())!!)
+        for (src in sources + (if (checkOwn) listOf(OWN) else emptyList())) {
+            val triesKey = "tries_${doneKey(client, app)}_$src"
+            val finished = src !in failedFrom || p.getInt(triesKey, 0) + 1 >= MAX_TRIES
+            if (finished) {
+                if (src == OWN) edit.putBoolean(ownKey(client, app), true) else done.add(src)
+                edit.remove(triesKey)
+            } else {
+                edit.putInt(triesKey, p.getInt(triesKey, 0) + 1)
+            }
+        }
+        edit.putStringSet(doneKey(client, app), done).apply()
         if (restored > 0) {
             try {
                 client.hello() // what's left to take back
@@ -204,6 +225,10 @@ object ConnectRestore {
 
     /** The fields that name another record: see the server's REFERS. */
     private val REFS = setOf("calendar", "listId", "folder", "group", "recipe")
+
+    /** How many syncs a source with failures is looked at again before it's left. */
+    const val MAX_TRIES = 5
+    private const val OWN = "own"
 
     private fun ownKey(client: ConnectClient, app: App) = "own_${client.deviceId}_${app.collections.joinToString(",")}"
     private fun doneKey(client: ConnectClient, app: App) = "done_${client.deviceId}_${app.collections.joinToString(",")}"

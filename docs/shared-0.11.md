@@ -82,6 +82,10 @@ data shaped like Declan's first (old installs, duplicates, a reinstall that kept
 check (debug and release) must show no scenario problems. It still goes out straight away when it's ready. Say in
 the release note what it does to data already on the phone and the server.
 
+**It doesn't wait for Declan's OK** (he confirmed on 4 Dec): testing releases go out as soon as they're ready and
+the checks above pass. A household-check problem that is the test tool's fault (a false alarm Core has confirmed)
+doesn't hold a release.
+
 ## 6. Testing
 
 - `household.yml` now installs and joins the **Plenty Connect app first**, the app joins through "Use Plenty
@@ -122,3 +126,27 @@ files are copied in and out a piece at a time through the app's cache (`PlentyFi
 - **Send to a phone nearby** sends files over 64 MB a piece at a time too. Both phones need this shared code for those;
   smaller files work with older versions.
 - `PlentyProtect.openOutput` (apps that write their own export) now works from a file too, so any size is fine.
+
+## 9. Another round of shared fixes (4 Dec, after Talk's handover)
+
+- **ConnectRestore tries again.** A source (an old install or phone) is only marked done when everything from it came
+  back. If the app's `restore` threw, or the server refused a move, or the server couldn't be reached part way, that
+  source is looked at again at the next sync (up to 5 times). Nothing to change in apps: keep `restore` matching what's
+  already on the phone, so a second try never doubles anything.
+- **Links from other apps:** `org.plentysoftware.security.PlentyInbound.allowed(context, uri)` refuses file:// links
+  into the app's own storage and content:// links to its own providers; `allowedPath(context, path)` for paths in
+  extras. Use it in every exported door that takes a link or a path (Share, Open with, VIEW). `PlentyZip.target(folder,
+  name)` gives where a zip entry may go, or null for a "zip slip". (Files keeps its own fuller `Inbound`.)
+- **FileProvider paths:** only the folders the app really shares (cache folders). No `root-path`, `external-path` or
+  `files-path path="."` unless the app is a file manager.
+- **Contacts (Declan's decision):** Talk, Phone and Contacts each keep sending the phone's contacts, so nobody misses a
+  feature whichever of the apps they use. The server may hold a contact once per app for now; Core will tidy or merge
+  those later. Don't stop sending to work around it.
+- **Household check:**
+  - The shared `household.yml` takes a `name` input (results go to ci-results `<name>/` and `<name>-release/`): repos with
+    several apps call it once per app.
+  - The test household has a contact, a call and a text from Declan's old phone and work phone, for `talk` and for
+    `contacts`, `phone` and `messages` on their own.
+  - Apps that can be the phone's texting or calling app are made it after installing, so text restore runs.
+  - The Plenty Connect app gets up to 2 minutes to join; a missing "Disconnect this app" now says whether the app
+    wasn't joined, with a picture of the page.

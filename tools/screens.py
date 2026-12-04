@@ -632,11 +632,12 @@ def join_connect_app():
         problems.append("The Plenty Connect app's join screen had no Join button")
         return
     tap(n)
-    for _ in range(20):
-        time.sleep(1.5)
+    # joining makes this phone's keys and talks to the server: on a slow emulator that can take a while (up to 2 min)
+    for _ in range(60):
+        time.sleep(2)
         root = dump()
         s = " ".join((c.get("text") or "") for c in nodes(root) if c.get("package") == CONNECT_PKG)
-        if "Joined" in s:
+        if "Joined" in s or "joined" in s:
             shot("Plenty Connect app: joined")
             b = next((c for c in nodes(root) if c.get("package") == CONNECT_PKG and label(c) in ("OK", "Done", "Close")), None)
             if b is not None:
@@ -670,6 +671,7 @@ def scenarios():
     # uninstall and install again
     adb("uninstall", PKG, timeout=120)
     adb("install", "-r", "-g", APK, timeout=300)
+    roles()
     adb("logcat", "-c", "-b", "crash")
     launch()
     first_open("reinstalled")
@@ -699,6 +701,8 @@ def scenarios():
     n = find_scrolling("Plenty Connect")
     if n is not None:
         tap(n)
+        time.sleep(1.5)
+        shot("Plenty Connect page")
         d = find_scrolling("Disconnect this app")
         if d is not None:
             tap(d)
@@ -729,7 +733,13 @@ def scenarios():
             if totals(st) != before:
                 problems.append(f"Leave and join again: Declan's things went from {before} to {totals(st)} (lost or doubled)")
         else:
-            problems.append("Leave and join again: no \"Disconnect this app\" on the Plenty Connect page")
+            # say why: the page as it is (not joined shows "Scan a code" instead), with a picture
+            shot("Plenty Connect page: no Disconnect this app")
+            words = " ".join(label(c) for c in nodes(dump()) if c.get("package") == PKG).lower()
+            if "scan" in words and "sync now" not in words:
+                problems.append("Leave and join again: the app wasn't joined to Plenty Connect after the reinstall (its Plenty Connect page offers to join)")
+            else:
+                problems.append("Leave and join again: no \"Disconnect this app\" on the Plenty Connect page (see the picture)")
     else:
         problems.append("Leave and join again: no Plenty Connect page in Settings")
     crash = crashed()
@@ -773,8 +783,17 @@ def set_variant():
     note(f"Screen: {VARIANT}, {W}x{H}" + (f", text {FONT_SCALE}x" if VARIANT == "large-text" else ""))
 
 
+def roles():
+    """An app that can be the phone's texting or calling app (Talk, Messages, Phone) is made it, as people set it up:
+    without that, Android won't let it put texts back (and its restore of them can't be checked). Apps that can't hold
+    a role are turned down by Android, quietly."""
+    for role in ("SMS", "DIALER"):
+        shell(f"cmd role add-role-holder --user 0 android.app.role.{role} {PKG} 0 >/dev/null 2>&1")
+
+
 def main():
     adb("install", "-r", "-g", APK, timeout=300)
+    roles()
     adb("logcat", "-c", "-b", "all")
     shell("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
     shell("cmd uimode night no")
@@ -801,6 +820,7 @@ def main():
         return
     shell(f"pm clear {PKG}")
     adb("install", "-r", "-g", APK, timeout=300)
+    roles()
     shell(f"appops set {PKG} MANAGE_EXTERNAL_STORAGE allow")
     shell("cmd uimode night yes")
     if VARIANT == "dim-dark":
