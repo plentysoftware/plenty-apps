@@ -358,6 +358,78 @@ class ConnectClient(context: Context, private val app: String, private val appVe
     }
 
     /**
+     * A big answer down (a parcel's sealed body, a map region), streamed into [out] instead of held in memory, so it
+     * can be any size (Files' parcels go up to 2 GB). Like [uploadStream] it goes without the encrypted link, so only
+     * to addresses that are safe to fetch from in the open (https, or your own network): don't use it for personal
+     * data that isn't already sealed end to end. [sha256] (base64url): checked once everything has arrived; a
+     * mismatch throws ConnectException "checksum" (the caller throws away what was written). Returns the byte count.
+     * [onProgress] gets (bytes so far, total or -1). Call from a background thread.
+     */
+    fun downloadStream(path: String, out: java.io.OutputStream, sha256: String? = null, onProgress: ((got: Long, size: Long) -> Unit)? = null): Long {
+        if (!isJoined) throw ConnectException("not-joined", "This phone isn't connected to a Plenty Connect server.")
+        if (sha256 != null) checkHash(sha256)
+        val order = ConnectProtocol.addressOrder(home, away, lastWorked).filter { org.plentysoftware.PlentyNet.safeToConnect(it.trimEnd('/') + path) }
+        if (order.isEmpty()) throw ConnectException("insecure", "Big files are only fetched at home or over https. Try again at home.")
+        var lastError: IOException? = null
+        for (base in order) {
+            val c = URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection
+            var started = false
+            try {
+                c.requestMethod = "GET"
+                c.connectTimeout = AWAY_TIMEOUT
+                c.readTimeout = READ_TIMEOUT
+                c.instanceFollowRedirects = false
+                c.setRequestProperty("Accept", "application/octet-stream")
+                c.setRequestProperty("X-Plenty-App", "$app/$appVersion")
+                val t = System.currentTimeMillis()
+                val nonce = ConnectProtocol.b64u(ByteArray(18).also { random.nextBytes(it) })
+                val sig = keys.sign(ConnectProtocol.signingString("GET", path, t, nonce, null).toByteArray())
+                c.setRequestProperty("Authorization", ConnectProtocol.authorization(prefs.getString(DEVICE, "")!!, t, nonce, sig))
+                val status = c.responseCode
+                if (status !in 200..299) {
+                    val bytes = c.errorStream?.use { readLimited(it) } ?: ByteArray(0)
+                    val o = try {
+                        json.parseToJsonElement(String(bytes)) as? JsonObject
+                    } catch (_: Exception) {
+                        null
+                    }
+                    throw ConnectException(o?.get("error")?.jsonPrimitive?.contentOrNull ?: "server", o?.get("message")?.jsonPrimitive?.contentOrNull ?: "The server answered $status.", status)
+                }
+                val size = c.contentLengthLong
+                val md = java.security.MessageDigest.getInstance("SHA-256")
+                var got = 0L
+                started = true
+                c.inputStream.use { input ->
+                    val buf = ByteArray(256 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        md.update(buf, 0, n)
+                        got += n
+                        if (size >= 0 && got > size) throw ConnectException("too-big", "The server sent more than it said, so it was ignored.")
+                        onProgress?.invoke(got, size)
+                    }
+                }
+                out.flush()
+                if (size >= 0 && got != size) throw ConnectException("server", "The download stopped part of the way. Try again.")
+                if (sha256 != null && ConnectProtocol.b64u(md.digest()) != sha256) throw ConnectException("checksum", "The file came down damaged. Try again.")
+                prefs.edit().putString(LAST, base).putLong(HEARD, System.currentTimeMillis()).apply()
+                return got
+            } catch (e: ConnectException) {
+                throw e
+            } catch (e: IOException) {
+                // once some of it went into [out], another address would add to it: stop here
+                if (started) throw ConnectException("unreachable", "The download stopped part of the way. Try again.").also { it.initCause(e) }
+                lastError = e
+            } finally {
+                c.disconnect()
+            }
+        }
+        throw ConnectException("unreachable", "Can't reach the server. Check the server is running, and try again at home.").also { it.initCause(lastError) }
+    }
+
+    /**
      * A file up, of any size (a long recording, a big attachment), through the encrypted link: up to 8 MiB in one go,
      * bigger in pieces of 4 MiB (Plenty Connect 0.12), each its own request. A dropped connection loses at most one
      * piece: calling this again with the same file carries on where it stopped (the server remembers for a week).

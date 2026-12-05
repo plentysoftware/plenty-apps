@@ -71,6 +71,7 @@
     <string name="plenty_connect_syncs_recipes">Recipes with their photos, the meal plan</string>
     <string name="plenty_connect_syncs_gallery">Only the photos you send your family (nothing is backed up)</string>
     <string name="plenty_connect_syncs_plants">Homes, plants, care journals and their photos</string>
+    <string name="plenty_connect_syncs_mail">A locked backup of your mail settings (never your mail or passwords)</string>
     <string name="plenty_connect_syncs_warranty">Warranties with their receipts, photos and claims</string>
     <string name="plenty_connect_syncs_files">Settings and saved clouds (never files or passwords)</string>
     <string name="plenty_connect_syncs_connect">Looks after the server (admins)</string>

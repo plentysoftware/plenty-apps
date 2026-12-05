@@ -74,7 +74,9 @@ android {
         abortOnError = true
         warningsAsErrors = false
         baseline = file("lint-baseline.xml")
-        lintConfig = rootProject.file("lint.xml")
+        // next to commons/ (the repo root, or the plenty-apps submodule's root inside an app): not rootProject, which
+        // is the app when commons is a submodule, and which Gradle's isolated projects don't allow touching
+        lintConfig = file("../lint.xml")
     }
 
     sourceSets {
@@ -92,7 +94,7 @@ publishing.publications {
 
 detekt {
     baseline = file("detekt-baseline.xml")
-    config.setFrom("$rootDir/detekt.yml")
+    config.setFrom(file("../detekt.yml"))
     buildUponDefaultConfig = true
     allRules = false
 }
