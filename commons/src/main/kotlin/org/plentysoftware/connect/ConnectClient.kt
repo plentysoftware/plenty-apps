@@ -70,7 +70,9 @@ class ConnectClient(context: Context, private val app: String, private val appVe
      * when there is one, and that it's the same server. Null for an older server that has no key. The second value:
      * whether the key can be trusted as the server's (its fingerprint matched the QR code, or it came over https).
      */
-    private fun fetchBoxKey(addresses: List<String>, serverId: String?, fingerprint: String?): Pair<String, Boolean>? {
+    private class BoxInfo(val key: String, val checked: Boolean, val signing: List<Int>?)
+
+    private fun fetchBoxKey(addresses: List<String>, serverId: String?, fingerprint: String?): BoxInfo? {
         val raw = try {
             sendRaw("GET", "/api/v1/box", null, addresses, signed = false, box = null)
         } catch (e: ConnectException) {
@@ -86,7 +88,34 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         if (fingerprint != null && ConnectBox.fingerprint(key) != fingerprint) {
             throw ConnectException("box", "The server's key doesn't match the QR code, so this phone didn't send anything. Show a new QR code and try again.")
         }
-        return key to (fingerprint != null || viaHttps)
+        // which ways of signing the server takes (0.20.0: [1, 2] or [2]; older servers don't say)
+        val signing = (o["signing"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull?.toIntOrNull() }
+        return BoxInfo(key, fingerprint != null || viaHttps, signing)
+    }
+
+    /**
+     * Whether this phone signs with version 2 (the encrypted link's header signed too, Plenty Connect 0.20.0). Turned
+     * on when the server says it takes it (its key's answer at joining, or the signed and encrypted hello) and never
+     * turned off by an answer: once a phone has signed version 2, the server refuses version 1 from it.
+     */
+    val signsV2: Boolean get() = prefs.getBoolean(SIGNS_V2, false)
+
+    private fun learnSigning(versions: List<Int>?) {
+        if (ConnectProtocol.signsV2(versions) && !signsV2) prefs.edit().putBoolean(SIGNS_V2, true).apply()
+    }
+
+    /** The Authorization header for a request: version 2 when the server takes it, else version 1. */
+    private fun authorize(method: String, path: String, body: ByteArray?, boxHeader: String?, bodyHash: String? = null): String {
+        val t = System.currentTimeMillis()
+        val nonce = ConnectProtocol.b64u(ByteArray(18).also { random.nextBytes(it) })
+        val device = prefs.getString(DEVICE, "")!!
+        return if (signsV2) {
+            val sig = keys.sign(ConnectProtocol.signingStringV2(method, path, t, nonce, body, boxHeader, bodyHash).toByteArray())
+            ConnectProtocol.authorizationV2(device, t, nonce, sig)
+        } else {
+            val sig = keys.sign(ConnectProtocol.signingString(method, path, t, nonce, body, bodyHash).toByteArray())
+            ConnectProtocol.authorization(device, t, nonce, sig)
+        }
     }
 
     /**
@@ -127,13 +156,13 @@ class ConnectClient(context: Context, private val app: String, private val appVe
             prefs.edit().putBoolean(NO_BOX, true).apply()
             return null
         }
-        val (key, checked) = found
-        if (!checked) {
+        if (!found.checked) {
             prefs.edit().putBoolean(REJOIN, true).apply()
             throw rejoin()
         }
-        prefs.edit().putString(BOX, key).putBoolean(BOX_CHECKED, true).remove(NO_BOX).apply()
-        return ConnectBox.forServer(key)
+        prefs.edit().putString(BOX, found.key).putBoolean(BOX_CHECKED, true).remove(NO_BOX).apply()
+        learnSigning(found.signing)
+        return ConnectBox.forServer(found.key)
     }
 
     /** Join with what a QR code held. `name` is used if the code wasn't made for a particular person. */
@@ -153,7 +182,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         }
         val order = ConnectProtocol.addressOrder(link.home, link.away, null)
         val found = fetchBoxKey(order, link.serverId, link.keyFingerprint)
-        val key = found?.first
+        val key = found?.key
         val out = send("POST", "/api/v1/join", json.encodeToString(JsonObject.serializer(), body).toByteArray(), order, signed = false, box = key?.let { ConnectBox.forServer(it) })
         val o = out.jsonObject
         val addresses = o["addresses"]?.jsonObject
@@ -169,7 +198,9 @@ class ConnectClient(context: Context, private val app: String, private val appVe
             .putString(AWAY, addresses?.get("away")?.jsonPrimitive?.contentOrNull ?: link.away)
             .putString(BOX, key)
             // the key came at joining: checked against the QR code (or https), or the code had none (an old server)
-            .putBoolean(BOX_CHECKED, found?.second ?: false)
+            .putBoolean(BOX_CHECKED, found?.checked ?: false)
+            // the server's key answer says whether it takes signing version 2
+            .putBoolean(SIGNS_V2, ConnectProtocol.signsV2(found?.signing))
             .putBoolean(NO_BOX, key == null)
             .putString(DEVICE_NAME, o["deviceName"]?.jsonPrimitive?.contentOrNull ?: deviceName)
             .putString(RESTORE, (o["restore"] as? kotlinx.serialization.json.JsonArray)?.toString())
@@ -208,7 +239,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
      */
     fun preview(link: ConnectProtocol.JoinLink): Preview? {
         val order = ConnectProtocol.addressOrder(link.home, link.away, null)
-        val key = fetchBoxKey(order, link.serverId, link.keyFingerprint)?.first
+        val key = fetchBoxKey(order, link.serverId, link.keyFingerprint)?.key
         val body = buildJsonObject { put("code", link.code) }
         val o = try {
             send("POST", "/api/v1/join/preview", json.encodeToString(JsonObject.serializer(), body).toByteArray(), order, signed = false, box = key?.let { ConnectBox.forServer(it) }).jsonObject
@@ -234,6 +265,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
     fun hello(): JsonObject {
         val q = "app=$app&version=${java.net.URLEncoder.encode(appVersion, "UTF-8")}" + (group?.let { "&group=$it" } ?: "") + "&install=$install"
         val o = call("GET", "/api/v1/hello?$q").jsonObject
+        // signed and encrypted, so trusted: the server takes signing version 2 (from then on, always version 2)
+        learnSigning(((o["signing"] as? JsonObject)?.get("versions") as? kotlinx.serialization.json.JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull?.toIntOrNull() })
         val you = o["you"] as? JsonObject
         val person = you?.get("person") as? JsonObject
         prefs.edit()
@@ -324,10 +357,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
                 c.instanceFollowRedirects = false
                 c.setRequestProperty("Accept", "application/json")
                 c.setRequestProperty("X-Plenty-App", "$app/$appVersion")
-                val t = System.currentTimeMillis()
-                val nonce = ConnectProtocol.b64u(ByteArray(18).also { random.nextBytes(it) })
-                val sig = keys.sign(ConnectProtocol.signingString("PUT", path, t, nonce, null, sha256).toByteArray())
-                c.setRequestProperty("Authorization", ConnectProtocol.authorization(prefs.getString(DEVICE, "")!!, t, nonce, sig))
+                // no box: the signature covers the file's hash (and, version 2, says there's no box)
+                c.setRequestProperty("Authorization", authorize("PUT", path, null, null, sha256))
                 c.setRequestProperty("X-Content-SHA256", sha256)
                 c.setRequestProperty("Content-Type", type)
                 c.doOutput = true
@@ -381,10 +412,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
                 c.instanceFollowRedirects = false
                 c.setRequestProperty("Accept", "application/octet-stream")
                 c.setRequestProperty("X-Plenty-App", "$app/$appVersion")
-                val t = System.currentTimeMillis()
-                val nonce = ConnectProtocol.b64u(ByteArray(18).also { random.nextBytes(it) })
-                val sig = keys.sign(ConnectProtocol.signingString("GET", path, t, nonce, null).toByteArray())
-                c.setRequestProperty("Authorization", ConnectProtocol.authorization(prefs.getString(DEVICE, "")!!, t, nonce, sig))
+                c.setRequestProperty("Authorization", authorize("GET", path, null, null))
                 val status = c.responseCode
                 if (status !in 200..299) {
                     val bytes = c.errorStream?.use { readLimited(it) } ?: ByteArray(0)
@@ -627,12 +655,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
             c.instanceFollowRedirects = false
             c.setRequestProperty("Accept", "application/json")
             c.setRequestProperty("X-Plenty-App", "$app/$appVersion")
-            if (signed) {
-                val t = System.currentTimeMillis()
-                val nonce = ConnectProtocol.b64u(ByteArray(18).also { random.nextBytes(it) })
-                val sig = keys.sign(ConnectProtocol.signingString(method, path, t, nonce, body).toByteArray())
-                c.setRequestProperty("Authorization", ConnectProtocol.authorization(prefs.getString(DEVICE, "")!!, t, nonce, sig))
-            }
+            // version 2 signs the box header too (exactly the string sent below), so it can't be swapped on the way
+            if (signed) c.setRequestProperty("Authorization", authorize(method, path, body, box?.header))
             // The signature (above) covers the plain body; what goes on the wire is encrypted.
             val wire = if (box != null) box.seal(body) else body
             if (box != null) {
@@ -669,6 +693,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
                 // (only when the answer is surely the server's: encrypted, or over https. On plain http anything on the
                 // network could say "removed" and make the phone forget its join.)
                 if ((code == "removed" || code == "replaced") && (box != null || url.startsWith("https://", ignoreCase = true))) prefs.edit().clear().apply()
+                // the server only takes encrypted requests (0.20.0) and this phone has no key for it: join again
+                if (code == "box" && status == 400 && box == null && isJoined && boxKey == null) prefs.edit().putBoolean(REJOIN, true).apply()
                 throw ConnectException(code, message, status)
             }
             return bytes
@@ -721,6 +747,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         const val REJOIN = "rejoin"
         /** The server is older than 0.2.0 and has no key. */
         const val NO_BOX = "no_box"
+        /** This phone signs with version 2 (never turned off). */
+        const val SIGNS_V2 = "signs_v2"
         val HASH = Regex("^[A-Za-z0-9_-]{43}$")
     }
 }
