@@ -137,62 +137,127 @@ fun PlentyDialogs.steps(
     return builder.showPlenty(activity)
 }
 
-/** One choice in [choose]: what the button says, a line under it, whether it's the dangerous one, and what it does. */
-class PlentyChoice(val label: String, val info: String? = null, val danger: Boolean = false, val onPick: () -> Unit)
+/**
+ * One choice in [choose]: what the row says, a line under it, whether it's the dangerous one (red), and what it does.
+ * [icon] (optional) puts a small icon tile at the start of the row.
+ */
+class PlentyChoice(val label: String, val info: String? = null, val danger: Boolean = false, val onPick: () -> Unit) {
+    var icon: Int? = null
+        private set
 
-/** A choice between a few things (each a big button with a line under it), and Cancel, in the Plenty look. */
-fun PlentyDialogs.choose(activity: Activity, title: String, message: String?, choices: List<PlentyChoice>): AlertDialog? {
+    constructor(label: String, info: String?, danger: Boolean, icon: Int?, onPick: () -> Unit) : this(label, info, danger, onPick) {
+        this.icon = icon
+    }
+}
+
+/**
+ * A choice between a few things, in the same look as a Settings page: one row each (an optional icon, the name and a
+ * line under it), a thin line between rows, a tick in the accent colour on [picked] (the index of the one that's set
+ * now, or -1), the dangerous one in red, and Cancel at the bottom. Picking a row closes the dialog and runs it.
+ */
+fun PlentyDialogs.choose(activity: Activity, title: String, message: String?, choices: List<PlentyChoice>, picked: Int = -1): AlertDialog? =
+    list(activity, title, message, PlentyListRows.fromChoices(choices, picked))
+
+/**
+ * A list of rows in the Settings look ([PlentyListItem]), with Cancel at the bottom: for pickers and for menus that
+ * open as a dialog. [title] can be null for a plain menu. Picking a row closes the dialog and runs it.
+ */
+fun PlentyDialogs.list(activity: Activity, title: String?, message: String?, items: List<PlentyListItem>): AlertDialog? {
     if (activity.isFinishing || activity.isDestroyed) return null
-    val text = activity.getProperTextColor()
-    val card = PlentyUi.cardColor(activity)
-    val accent = PlentyTheme.readableAccent(activity.getProperPrimaryColor(), card, PlentyTheme.highContrast(activity))
-    val danger = PlentyTheme.readableAccent(0xFFC62828.toInt(), card, PlentyTheme.highContrast(activity))
     val dp = { v: Int -> PlentyUi.dp(activity, v) }
     var dialog: AlertDialog? = null
-    val list = android.widget.LinearLayout(activity).apply {
+    val box = android.widget.LinearLayout(activity).apply {
         orientation = android.widget.LinearLayout.VERTICAL
-        setPadding(dp(24), dp(8), dp(24), dp(4))
+        setPadding(0, dp(4), 0, dp(4))
     }
-    if (!message.isNullOrEmpty()) list.addView(android.widget.TextView(activity).apply {
-        this.text = message
-        textSize = 15f
-        setTextColor(text)
-        setPadding(0, 0, 0, dp(12))
+    if (!message.isNullOrEmpty()) box.addView(PlentyUi.text(activity, message, 0.95f).apply {
+        setPadding(dp(24), 0, dp(24), dp(10))
     })
-    for (c in choices) {
-        val colour = if (c.danger) danger else accent
-        list.addView(android.widget.TextView(activity).apply {
-            this.text = c.label
-            textSize = 16f
-            gravity = android.view.Gravity.CENTER
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(PlentyTheme.onColor(colour))
-            background = PlentyUi.rounded(activity, colour, 24)
-            minHeight = dp(52)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            isClickable = true
-            isFocusable = true
-            contentDescription = listOfNotNull(c.label, c.info).joinToString(". ")
-            setOnClickListener {
-                dialog?.dismiss()
-                c.onPick()
-            }
-            layoutParams = android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
-        })
-        if (!c.info.isNullOrEmpty()) list.addView(android.widget.TextView(activity).apply {
-            this.text = c.info
-            textSize = 13f
-            alpha = 0.75f
-            setTextColor(text)
-            setPadding(dp(4), dp(6), dp(4), dp(4))
-            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        })
-    }
-    val scroll = android.widget.ScrollView(activity).apply { addView(list) }
-    dialog = AlertDialog.Builder(activity).setTitle(title).setView(scroll)
+    box.addView(listRows(activity, items) { item ->
+        dialog?.dismiss()
+        item.onPick()
+    })
+    val builder = AlertDialog.Builder(activity).setView(android.widget.ScrollView(activity).apply { addView(box) })
         .setNegativeButton(org.fossify.commons.R.string.cancel, null)
-        .showPlenty(activity)
+    if (!title.isNullOrEmpty()) builder.setTitle(title)
+    dialog = builder.showPlenty(activity)
     return dialog
+}
+
+/**
+ * The rows of [list] on their own (for a menu card, a sheet or a page): each row is a button for screen readers, the
+ * ticked one reads as "selected". [onPick] gets the row tapped (the caller closes whatever holds the rows, then runs it).
+ */
+fun PlentyDialogs.listRows(activity: Activity, items: List<PlentyListItem>, onPick: (PlentyListItem) -> Unit): android.widget.LinearLayout {
+    val dp = { v: Int -> PlentyUi.dp(activity, v) }
+    val text = activity.getProperTextColor()
+    val card = PlentyUi.cardColor(activity)
+    val hc = PlentyTheme.highContrast(activity)
+    val accent = PlentyTheme.readableAccent(PlentyTheme.buttonColor(activity), card, hc)
+    val danger = PlentyTheme.readableAccent(0xFFC62828.toInt(), card, true)
+    val secondary = PlentyTheme.readableHint(text, card)
+    val anyIcon = items.any { it.icon != null }
+    val box = android.widget.LinearLayout(activity).apply { orientation = android.widget.LinearLayout.VERTICAL }
+    items.forEachIndexed { i, item ->
+        if (i > 0) box.addView(android.view.View(activity).apply {
+            setBackgroundColor(PlentyTheme.mix(text, card, if (hc) 0.6f else 0.88f))
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            layoutParams = android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                marginStart = dp(PlentyListRows.dividerStartDp(anyIcon))
+                marginEnd = dp(24)
+            }
+        })
+        val ink = if (item.danger) danger else text
+        val row = android.widget.LinearLayout(activity).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            minimumHeight = dp(PlentyListRows.minHeightDp(PlentyTheme.bigTouch(activity)))
+            setPadding(dp(24), dp(8), dp(20), dp(8))
+            if (!item.enabled) alpha = 0.5f
+        }
+        item.icon?.let { icon ->
+            row.addView(android.widget.FrameLayout(activity).apply {
+                background = PlentyUi.rounded(activity, PlentyTheme.mix(card, if (item.danger) danger else accent, if (PlentyTheme.isDark(activity)) 0.28f else 0.16f), 12)
+                addView(android.widget.ImageView(activity).apply {
+                    setImageResource(icon)
+                    imageTintList = ColorStateList.valueOf(if (item.danger) danger else accent)
+                    importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, android.widget.FrameLayout.LayoutParams(dp(20), dp(20), android.view.Gravity.CENTER))
+            }, android.widget.LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(12) })
+        }
+        if (item.icon == null && anyIcon) row.addView(android.view.View(activity), android.widget.LinearLayout.LayoutParams(dp(48), dp(1)))
+        row.addView(android.widget.LinearLayout(activity).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(PlentyUi.text(activity, item.label, 1f, color = ink, bold = item.picked || item.danger))
+            if (!item.value.isNullOrBlank()) addView(PlentyUi.text(activity, item.value, 0.85f, color = secondary).apply {
+                setPadding(0, dp(2), 0, 0)
+            })
+        }, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        // the tick's column is always there, so names don't shift when the tick moves
+        row.addView(android.widget.ImageView(activity).apply {
+            setImageResource(org.fossify.commons.R.drawable.ic_check_vector)
+            imageTintList = ColorStateList.valueOf(accent)
+            visibility = if (item.picked) android.view.View.VISIBLE else android.view.View.INVISIBLE
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, android.widget.LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginStart = dp(12) })
+        row.contentDescription = PlentyListRows.description(item)
+        row.isEnabled = item.enabled
+        androidx.core.view.ViewCompat.setAccessibilityDelegate(row, object : androidx.core.view.AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: android.view.View, info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Button::class.java.name
+                if (item.picked) info.stateDescription = activity.getString(org.fossify.commons.R.string.plenty_selected)
+            }
+        })
+        row.isClickable = true
+        row.isFocusable = true
+        val ripple = android.util.TypedValue()
+        activity.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+        row.foreground = activity.getDrawable(ripple.resourceId)
+        if (item.enabled) row.setOnClickListener { onPick(item) }
+        box.addView(row)
+    }
+    return box
 }
 
 /** Asks for a line of text (a name, a passphrase, an address) in the Plenty look. */

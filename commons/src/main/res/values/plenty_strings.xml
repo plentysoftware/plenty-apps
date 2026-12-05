@@ -89,6 +89,8 @@
     <!-- Shared screen parts -->
     <string name="plenty_clear_search">Clear search</string>
     <string name="plenty_tab">Tab</string>
+    <!-- said by screen readers on the picked row of a list (after its name) -->
+    <string name="plenty_selected">selected</string>
     <string name="plenty_tab_n_of">%1$s, tab %2$d of %3$d</string>
     <plurals name="plenty_badge">
         <item quantity="one">%d new</item>
