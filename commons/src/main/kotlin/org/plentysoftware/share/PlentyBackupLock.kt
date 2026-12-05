@@ -41,7 +41,10 @@ object PlentyBackupLock {
             return
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val bytes = String(password).toByteArray()
+        // straight from the characters to bytes (no String copy left behind in memory)
+        val buffer = Charsets.UTF_8.encode(java.nio.CharBuffer.wrap(password))
+        val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
+        if (buffer.hasArray()) buffer.array().fill(0)
         val sealed = cipher.iv + cipher.doFinal(bytes)
         bytes.fill(0)
         prefs(c).edit().putString(PREF, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
@@ -52,7 +55,11 @@ object PlentyBackupLock {
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, 12)) }
             val plain = cipher.doFinal(sealed, 12, sealed.size - 12)
-            String(plain).toCharArray().also { plain.fill(0) }
+            val chars = Charsets.UTF_8.decode(java.nio.ByteBuffer.wrap(plain))
+            CharArray(chars.remaining()).also { chars.get(it) }.also {
+                plain.fill(0)
+                if (chars.hasArray()) chars.array().fill(' ')
+            }
         } catch (_: Exception) {
             null
         }

@@ -53,7 +53,7 @@ class PlentyScanActivity : AppCompatActivity() {
             } else {
                 Toast.makeText(this, R.string.plenty_scan_not_signin, Toast.LENGTH_LONG).show()
             }
-            join != null -> startActivity(Intent(this, ConnectJoinActivity::class.java).putExtra(ConnectJoinActivity.EXTRA_LINK, text))
+            join != null -> startActivity(org.plentysoftware.security.PlentyInside.mark(Intent(this, ConnectJoinActivity::class.java).putExtra(ConnectJoinActivity.EXTRA_LINK, text)))
             purpose == JOIN -> Toast.makeText(this, R.string.plenty_scan_not_join, Toast.LENGTH_LONG).show()
             else -> startActivity(Intent(this, PlentyTransferActivity::class.java).putExtra(PlentyTransferActivity.EXTRA_RECEIVED, text))
         }

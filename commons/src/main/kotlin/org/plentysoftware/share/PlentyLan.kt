@@ -39,6 +39,14 @@ object PlentyLan {
         @Volatile var fetched = false
             internal set
 
+        /** The address of the phone that fetched it (shown to the person: "Sent to 192.168.1.23"), once [fetched]. */
+        @Volatile var fetchedBy: String? = null
+            internal set
+
+        /** How much was sent (bytes on the wire). */
+        @Volatile var sentBytes: Long = 0
+            internal set
+
         fun stop() = try {
             socket.close()
         } catch (_: IOException) {
@@ -117,6 +125,8 @@ object PlentyLan {
                     }
                     out.flush()
                     if (ok) {
+                        sender.fetchedBy = client.inetAddress?.hostAddress
+                        sender.sentBytes = length
                         sender.fetched = true
                         onFetched()
                         break
@@ -185,7 +195,11 @@ object PlentyLan {
             c.connectTimeout = 8_000
             c.readTimeout = 60_000
             if (c.responseCode != 200) throw IOException("The other phone has stopped sending. Ask them to show the code again.")
-            c.inputStream.buffered(256 * 1024).use { input ->
+            // the sender always says how much is coming: never take more than that (or more than there's room for)
+            val announced = c.contentLengthLong
+            if (announced <= 0) throw IOException("What the other phone is sending didn't say its size, so it wasn't used.")
+            if (announced > (file.parentFile?.usableSpace ?: Long.MAX_VALUE)) throw IOException("There isn't room on this phone for that file.")
+            Bounded(c.inputStream, announced).buffered(256 * 1024).use { input ->
                 val magic = ByteArray(MAGIC2.size)
                 val got = PlentyChunks.readFully(input, magic)
                 if (got == magic.size && magic.contentEquals(MAGIC2)) {
@@ -216,6 +230,26 @@ object PlentyLan {
             throw e
         } finally {
             c.disconnect()
+        }
+    }
+
+    /** Reads at most [limit] bytes from [input]: anything past it is refused, so a sender can't fill the phone. */
+    private class Bounded(private val input: java.io.InputStream, private val limit: Long) : java.io.FilterInputStream(input) {
+        private var count = 0L
+
+        override fun read(): Int {
+            val b = super.read()
+            if (b >= 0 && ++count > limit) throw IOException("The other phone sent more than it said, so it wasn't used.")
+            return b
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            val n = super.read(b, off, len)
+            if (n > 0) {
+                count += n
+                if (count > limit) throw IOException("The other phone sent more than it said, so it wasn't used.")
+            }
+            return n
         }
     }
 

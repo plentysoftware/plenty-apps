@@ -81,7 +81,9 @@
         android:required="false" />
 
     <!-- Plenty Connect at home is often plain http:// (everything sent is encrypted by the app itself, see
-         ConnectBox), and so is sending to a phone nearby (PlentyLan, encrypted the same way). -->
+         ConnectBox), and so is sending to a phone nearby (PlentyLan, encrypted the same way). Android can't limit
+         plain http to private addresses, so every plain request checks PlentyNet.safeToConnect first (a name is looked
+         up and must point at your own network). -->
     <application
         android:supportsRtl="true"
         android:usesCleartextTraffic="true">
@@ -167,6 +169,10 @@
             <!-- "closed unexpectedly": keeps what went wrong on the phone, offers Copy details next time (PlentyCrashNote) -->
             <meta-data
                 android:name="org.plentysoftware.ui.PlentyCrashNoteInitializer"
+                android:value="androidx.startup" />
+            <!-- shared files (exports given to other apps) and work files older than a day are removed at start -->
+            <meta-data
+                android:name="org.plentysoftware.share.PlentyCacheSweepInitializer"
                 android:value="androidx.startup" />
         </provider>
 

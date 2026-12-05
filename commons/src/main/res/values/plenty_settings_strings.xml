@@ -11,4 +11,11 @@
     <string name="plenty_feedback_details_preview">What the tick adds: %1$s</string>
     <string name="plenty_everything_newer">That file was made by a newer version of this app. Update this app on this phone, then try again.</string>
     <string name="plenty_move_same_version">Both phones need this version of the app or newer: an older version can\'t open the file.</string>
+    <string name="plenty_connect_join_not_checked">Not checked yet</string>
+    <string name="plenty_connect_join_from_outside">This link came from another app or a web page. Nothing has been sent to its server. Check the addresses below are your household\'s, then check the server or join.</string>
+    <string name="plenty_connect_join_check">Check this server</string>
+    <string name="plenty_connect_rejoin_note">This phone joined %1$s before its link was encrypted. Encryption is needed now, so join again to keep syncing: on the server\'s web page, make a QR code for this phone, then scan it here.</string>
+    <string name="plenty_connect_encrypted_rejoin">Join again</string>
+    <string name="plenty_connect_encrypted_unchecked">On (key not checked)</string>
+    <string name="plenty_move_nearby_done_to">Sent %1$s to the phone at %2$s</string>
 </resources>

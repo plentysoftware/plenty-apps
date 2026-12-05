@@ -191,9 +191,17 @@ class PlentyTransferActivity : BaseSimpleActivity() {
     }
 
     private fun sendNearby(e: PlentyExport) {
+        var sent: PlentyLan.Sender? = null
         val s = PlentyLan.send(packageName, appName, e) {
-            runOnUiThread { toast(R.string.plenty_move_nearby_done) }
+            // which phone took it, and how much: so a code someone else scanned doesn't go unnoticed
+            val who = sent?.fetchedBy
+            val size = android.text.format.Formatter.formatShortFileSize(this, e.size)
+            runOnUiThread {
+                if (who != null) toast(getString(R.string.plenty_move_nearby_done_to, size, who), android.widget.Toast.LENGTH_LONG)
+                else toast(R.string.plenty_move_nearby_done)
+            }
         }
+        sent = s
         if (s == null) {
             toast(R.string.plenty_move_no_wifi)
             return

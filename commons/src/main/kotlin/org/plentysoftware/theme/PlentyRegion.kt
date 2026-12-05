@@ -24,14 +24,24 @@ object PlentyRegion {
 
     private fun prefs(c: Context) = c.getSharedPreferences("Prefs", Context.MODE_PRIVATE)
 
-    fun dateChoice(c: Context) = prefs(c).getString(DATE, DEVICE)!!
+    /**
+     * A stored choice, only if it's one the app can use ([org.plentysoftware.settings.PlentySettingsRules.textOk]):
+     * anything else (a damaged or hand-edited file) counts as the default, so a bad value can never crash a screen.
+     */
+    private fun choice(c: Context, key: String): String = try {
+        prefs(c).getString(key, DEVICE)?.takeIf { org.plentysoftware.settings.PlentySettingsRules.textOk(key, it) } ?: DEVICE
+    } catch (_: Exception) {
+        DEVICE
+    }
+
+    fun dateChoice(c: Context) = choice(c, DATE)
     fun setDateChoice(c: Context, v: String) = prefs(c).edit().putString(DATE, v).apply().also { apply(c) }
-    fun hoursChoice(c: Context) = prefs(c).getString(HOURS, DEVICE)!!
+    fun hoursChoice(c: Context) = choice(c, HOURS)
     fun setHoursChoice(c: Context, v: String) = prefs(c).edit().putString(HOURS, v).apply().also { apply(c) }
     /** "" = the phone's, or Calendar.SUNDAY..SATURDAY as text. */
-    fun weekChoice(c: Context) = prefs(c).getString(WEEK, DEVICE)!!
+    fun weekChoice(c: Context) = choice(c, WEEK)
     fun setWeekChoice(c: Context, v: String) = prefs(c).edit().putString(WEEK, v).apply().also { apply(c) }
-    fun unitsChoice(c: Context) = prefs(c).getString(UNITS, DEVICE)!!
+    fun unitsChoice(c: Context) = choice(c, UNITS)
     fun setUnitsChoice(c: Context, v: String) = prefs(c).edit().putString(UNITS, v).apply()
 
     /** The phone's date order as one of the app's date formats (day/month/year here in Australia). */
