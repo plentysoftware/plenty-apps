@@ -775,9 +775,11 @@ object SharedPages {
     fun toggleAppLock(activity: Activity, redraw: () -> Unit) {
         val config = activity.baseConfig
         val tab = if (config.isAppPasswordProtectionOn) config.appProtectionType else SHOW_ALL_TABS
-        fun cantLock() = org.plentysoftware.ui.PlentyDialogs.show(
-            activity, s(activity, R.string.plenty_app_lock), s(activity, R.string.plenty_app_lock_failed), s(activity, R.string.plenty_got_it), {},
-        )
+        fun cantLock() {
+            org.plentysoftware.ui.PlentyDialogs.show(
+                activity, s(activity, R.string.plenty_app_lock), s(activity, R.string.plenty_app_lock_failed), s(activity, R.string.plenty_got_it), {},
+            )
+        }
         // the lock's dialog hosts Android's fingerprint prompt, which needs a FragmentActivity
         if (activity !is androidx.fragment.app.FragmentActivity || activity.isFinishing || activity.isDestroyed) return cantLock()
         try {
