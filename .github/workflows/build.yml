@@ -1,7 +1,8 @@
 name: Build
 on:
   push:
-    branches: [main]
+    # main, and the round's work branches (p1-..., p2-...): each branch's result has its own folder on ci-results
+    branches: [main, 'p1-*', 'p2-*']
   pull_request:
 permissions:
   contents: write
@@ -24,4 +25,7 @@ jobs:
         if: always() && github.event_name == 'push'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: bash tools/publish_ci_result.sh build "${{ job.status }}" build.log
+        run: |
+          kind=build
+          if [ "${GITHUB_REF_NAME}" != "main" ]; then kind="build-$(echo "${GITHUB_REF_NAME}" | tr -c 'A-Za-z0-9._\n-' '-')"; fi
+          bash tools/publish_ci_result.sh "$kind" "${{ job.status }}" build.log
