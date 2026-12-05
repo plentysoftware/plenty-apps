@@ -146,7 +146,7 @@ Android only shows Allow restricted settings after it has said no once, which is
     <string name="plenty_privacy_promise_label">Our promise</string>
     <string name="plenty_privacy_promise">No ads, no account, no analytics and no tracking. Nothing is sent anywhere except where you send it: your own Plenty Connect server, an account you added, or a phone you share with. Android\'s cloud backup is turned off for this app, so your data doesn\'t end up in anyone\'s cloud by accident. The code is open for anyone to check.</string>
     <string name="plenty_advanced">Advanced</string>
-    <string name="plenty_advanced_desc">For tinkerers: what\'s stored on this phone, and starting over. Your settings as a file are on Your data.</string>
+    <string name="plenty_advanced_desc">Settings for tinkerers and for finding problems.</string>
     <string name="plenty_settings_file_label">Settings file</string>
     <string name="plenty_export_settings">Save my settings to a file</string>
     <string name="plenty_export_settings_info">Saves your settings (colours, layout, accessibility and the rest) as a plain JSON file you can read and edit, keep as a copy, or bring into another phone. It never holds your data or anything secret: no PINs, keys, passwords, tokens or server addresses.</string>
@@ -219,7 +219,7 @@ Android only shows Allow restricted settings after it has said no once, which is
 
     <!-- Language and region -->
     <string name="plenty_language">Language and region</string>
-    <string name="plenty_language_desc">The app\'s language, how dates and times are written, the first day of the week and units.</string>
+    <string name="plenty_language_desc">The app\'s language, and your region. The region sets how things are written (Format).</string>
     <string name="plenty_language_label">Language</string>
     <string name="plenty_app_language">Language</string>
     <string name="plenty_app_language_info">Plenty Apps are in English for now.</string>

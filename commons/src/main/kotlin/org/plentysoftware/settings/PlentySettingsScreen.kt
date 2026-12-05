@@ -80,7 +80,9 @@ class PlentySettingsScreen(
         // app land on the main page, whatever they asked for (see [isFromInside]).
         if (!isFromInside(activity)) dropOutsideExtras(activity)
         pageId = activity.intent.getStringExtra(EXTRA_PAGE) ?: MAIN
-        page = pages(pageId) ?: pages(MAIN) ?: return
+        // the main page first, always: the shared pages it opens use what the app gave it (SharedPages.main)
+        val main = pages(MAIN)
+        page = (if (pageId == MAIN) main else pages(pageId)) ?: main ?: return
         // every app's main page has the same sections in the same order (SharedPages.main): a debug build that drifted
         // stops here, so the screen checks catch it before a release does
         if (pageId == MAIN && page.shape != SharedPages.MAIN_SHAPE && (activity.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && isAppSettings()) {
@@ -118,14 +120,25 @@ class PlentySettingsScreen(
             drawResults()
             return
         }
+        plain = page.shape == SharedPages.MAIN_SHAPE
         page.sections.forEach { section ->
             val rows = section.rows.filter { it.visible() }
             if (rows.isEmpty()) {
                 return@forEach
             }
-            section.label?.let { content.addView(label(it)) }
+            // a card without a label still stands apart from the one above it
+            if (section.label != null) content.addView(label(section.label)) else if (content.childCount > 0) content.addView(gap())
             content.addView(card(rows))
         }
+        plain = false
+    }
+
+    /** Drawing the main page: rows show no summary, no status and no ⓘ (the same in every app); a choice keeps its value. */
+    private var plain = false
+
+    private fun gap() = View(activity).apply {
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, PlentyTheme.space(activity, 14))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
     /** Every page reachable from the main one, each once, in the order they're found. */
@@ -392,7 +405,7 @@ class PlentySettingsScreen(
             // only a short value (On, 3 lists...): longer words are what the ⓘ is for
             is SettingsRow.Action -> row.value()?.takeIf { it.length <= 32 }
             else -> null
-        }?.takeIf { row !is SettingsRow.Page || it.length <= 32 }
+        }?.takeIf { (row !is SettingsRow.Page || it.length <= 32) && (!plain || row is SettingsRow.Choice<*>) }
         if (!summary.isNullOrEmpty()) {
             line.addView(text(summary, textSize * 0.85f, if (row is SettingsRow.Choice<*>) accentText else textColor).apply {
                 if (row !is SettingsRow.Choice<*>) alpha = 0.7f
@@ -403,7 +416,7 @@ class PlentySettingsScreen(
             })
         }
 
-        row.info?.let { info ->
+        row.info?.takeIf { !plain }?.let { info ->
             line.addView(ImageButton(activity).apply {
                 setImageResource(R.drawable.plenty_ic_info)
                 imageTintList = ColorStateList.valueOf(textColor)

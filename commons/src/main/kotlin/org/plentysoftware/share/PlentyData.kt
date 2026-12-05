@@ -53,6 +53,12 @@ interface PlentyDataSource {
 
     /** Brings back only the ticked [parts] of a file. Apps without parts bring back everything. */
     fun importFile(context: Context, file: File, name: String?, parts: Set<String>): String? = importFile(context, file, name)
+
+    /**
+     * "Choose what to export", the app's own way (Wallet's picker: file type, each card, settings, Plenty Connect
+     * details). Return true if it opened its own screen; false (the default) shows the shared tick boxes.
+     */
+    fun pickExport(activity: android.app.Activity): Boolean = false
 }
 
 /** A file on its way out: in memory (small) or in storage (made with [PlentyFiles.temp]). */

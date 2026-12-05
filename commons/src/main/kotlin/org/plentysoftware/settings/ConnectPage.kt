@@ -44,17 +44,24 @@ object ConnectPage {
     @Volatile
     private var lookedUp = 0L
 
+    /**
+     * The page. [description]: the app's own words under the title, and [note]: a first note in both states (apps
+     * that sync only their settings say so: Weather, Mail, Files, Gallery).
+     */
     fun page(
         activity: BaseSimpleActivity,
         kinds: List<Pair<String, String>>,
         syncNow: () -> Unit,
         redraw: () -> Unit,
+        description: String? = null,
+        note: String? = null,
     ): SettingsPage {
         val client = Connect.client(activity)
         val joined = client.isJoined
         val s = { id: Int -> activity.getString(id) }
 
         val sections = ArrayList<SettingsSection>()
+        if (!note.isNullOrBlank()) sections.add(SettingsSection(null, listOf(SettingsRow.Note(note))))
         if (!joined) {
             if (System.currentTimeMillis() - lookedUp > 5_000) {
                 lookedUp = System.currentTimeMillis()
@@ -134,7 +141,7 @@ object ConnectPage {
             )))
         }
 
-        return SettingsPage(ID, s(R.string.plenty_connect), R.drawable.plenty_ic_sync, s(R.string.plenty_connect_desc), sections)
+        return SettingsPage(ID, s(R.string.plenty_connect), R.drawable.plenty_ic_sync, description ?: s(R.string.plenty_connect_desc), sections)
     }
 
     /**
