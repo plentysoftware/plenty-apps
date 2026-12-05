@@ -18,4 +18,85 @@
     <string name="plenty_connect_encrypted_rejoin">Join again</string>
     <string name="plenty_connect_encrypted_unchecked">On (key not checked)</string>
     <string name="plenty_move_nearby_done_to">Sent %1$s to the phone at %2$s</string>
+    <!-- Main menu and shared pages (0.20.0) -->
+    <string name="plenty_other_sync">Other ways to sync</string>
+    <string name="plenty_other_sync_desc">Keep this app in step without the server: with a folder, or straight with your other phone.</string>
+    <string name="plenty_backups">Backups</string>
+    <string name="plenty_backups_desc">Copies made on a schedule, where they go, and their password.</string>
+    <string name="plenty_backups_none">This app has no backups of its own. Your data has export, import and moving to a new phone.</string>
+    <string name="plenty_notifications_desc">What this app tells you about, and how.</string>
+    <string name="plenty_notifications_none">This app doesn\'t send notifications.</string>
+    <string name="plenty_your_data_intro">Copies of your things, moving to a new phone, and what\'s kept on this one.</string>
+    <string name="plenty_move_to_new_phone">Move to a new phone</string>
+
+    <!-- Language and region, Format -->
+    <string name="plenty_region">Region</string>
+    <string name="plenty_region_info">Where you are. It sets how things are written in Format: units, temperature, currency, dates, times and the first day of the week. Each of those can still be changed on its own.</string>
+    <string name="plenty_region_default_value">Region default: %1$s</string>
+    <string name="plenty_format">Format</string>
+    <string name="plenty_format_desc">How measurements, money, dates and times are written. Each starts from your region.</string>
+    <string name="plenty_format_measuring">Measurements and money</string>
+    <string name="plenty_format_dates">Dates and times</string>
+    <string name="plenty_temperature">Temperature</string>
+    <string name="plenty_temperature_info">Degrees Celsius or Fahrenheit.</string>
+    <string name="plenty_celsius">Celsius (°C)</string>
+    <string name="plenty_fahrenheit">Fahrenheit (°F)</string>
+    <string name="plenty_currency">Currency</string>
+    <string name="plenty_currency_info">The money prices and amounts are shown in.</string>
+
+    <!-- Permissions -->
+    <string name="plenty_perm_desc">What this app is allowed to use, and what for. Tap one to allow it, or to change it in Android\'s settings.</string>
+    <string name="plenty_perm_none">This app doesn\'t need any permissions.</string>
+    <string name="plenty_perm_allowed">Allowed</string>
+    <string name="plenty_perm_not_allowed">Not allowed</string>
+    <string name="plenty_perm_notifications">Notifications</string>
+    <string name="plenty_perm_notifications_why">To tell you about reminders, alarms and other things you\'ve asked for.</string>
+    <string name="plenty_perm_contacts">Contacts</string>
+    <string name="plenty_perm_contacts_why">To show, add and change the contacts on this phone.</string>
+    <string name="plenty_perm_phone">Phone</string>
+    <string name="plenty_perm_phone_why">To make and answer calls, and to know which SIM a call uses.</string>
+    <string name="plenty_perm_call_log">Call history</string>
+    <string name="plenty_perm_call_log_why">To show your recent calls, and to tidy them.</string>
+    <string name="plenty_perm_texts">Texts</string>
+    <string name="plenty_perm_texts_why">To send, receive and show your text messages.</string>
+    <string name="plenty_perm_microphone">Microphone</string>
+    <string name="plenty_perm_microphone_why">To record when you tap record. Nothing is recorded otherwise.</string>
+    <string name="plenty_perm_camera">Camera</string>
+    <string name="plenty_perm_camera_why">To scan QR codes: joining Plenty Connect, and receiving from another phone. Also for photos you choose to take.</string>
+    <string name="plenty_perm_location">Location</string>
+    <string name="plenty_perm_location_why">To show where you are, only when you ask for it.</string>
+    <string name="plenty_perm_calendar">Calendar</string>
+    <string name="plenty_perm_calendar_why">To show and add events in the calendars on this phone.</string>
+    <string name="plenty_perm_photos">Photos and videos</string>
+    <string name="plenty_perm_photos_why">To show and open the photos and videos on this phone.</string>
+    <string name="plenty_perm_audio">Music and audio</string>
+    <string name="plenty_perm_audio_why">To find and play the music and sounds on this phone.</string>
+    <string name="plenty_perm_storage">Files and storage</string>
+    <string name="plenty_perm_storage_why">To open and save files on this phone (older Android versions).</string>
+    <string name="plenty_perm_nearby">Nearby devices</string>
+    <string name="plenty_perm_nearby_why">To find and connect to devices near you, like Bluetooth speakers.</string>
+    <string name="plenty_perm_activity">Physical activity</string>
+    <string name="plenty_perm_activity_why">To count steps and notice when you\'re moving.</string>
+    <string name="plenty_perm_exact_alarms">Alarms and reminders</string>
+    <string name="plenty_perm_exact_alarms_why">To go off at the exact minute, not a few minutes late.</string>
+    <string name="plenty_perm_full_screen">Full-screen alerts</string>
+    <string name="plenty_perm_full_screen_why">To fill the screen when an alarm rings or a call comes in, even when the phone is locked.</string>
+    <string name="plenty_perm_all_files">All files</string>
+    <string name="plenty_perm_all_files_why">To show and manage every file on the phone, as a file manager does.</string>
+    <string name="plenty_perm_battery">Battery</string>
+    <string name="plenty_perm_battery_why">To keep working in the background (alarms, syncing) without Android\'s battery saving stopping it.</string>
+
+    <!-- About -->
+    <string name="plenty_about_desc">%1$s, made by Plenty Software. Free and open source.</string>
+    <string name="plenty_about_version">Version</string>
+    <string name="plenty_about_version_info">Which version of the app this is. Tap to copy it, for a question or a report.</string>
+    <string name="plenty_about_version_copied">Version copied</string>
+    <string name="plenty_about_made_by">Made by</string>
+    <string name="plenty_about_licence">Licence</string>
+    <string name="plenty_about_licence_info">Free software: you can use it, share it and change it under the GNU General Public License, version 3.</string>
+    <string name="plenty_about_source">Source code</string>
+    <string name="plenty_about_whats_new">What\'s new</string>
+    <string name="plenty_about_credits">Credits</string>
+    <string name="plenty_about_fossify">Fossify</string>
+    <string name="plenty_about_fossify_info">Plenty Apps grew from Fossify\'s free and open-source apps. Thank you.</string>
 </resources>

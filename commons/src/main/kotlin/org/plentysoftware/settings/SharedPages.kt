@@ -52,6 +52,38 @@ object SharedPages {
     /** Your data: moving it (a folder, another app, a phone nearby) and the app's own import and export. */
     const val YOUR_DATA = "your_data"
 
+    // Shared pages added in 0.20.0. Their ids start "plenty_" so they never clash with an app's own page ids.
+    /** Notifications: the app's notification rows, then Android's notification settings. */
+    const val NOTIFICATIONS = "plenty_notifications"
+    /** Permissions: each permission, what it's for, Allowed or Not allowed ([PlentyPermissions]). */
+    const val PERMISSIONS = "plenty_permissions"
+    /** Format: units, temperature, currency, date format, 12/24-hour, first day of the week. */
+    const val FORMAT = "plenty_format"
+    /** Other ways to sync (under Plenty Connect): only shown when something is registered ([PlentyOtherSync]). */
+    const val OTHER_SYNC = "plenty_other_sync"
+    /** About: the shared layout ([about]). */
+    const val ABOUT = "plenty_about"
+    /** Backups, made from the rows an app passes as backupRows (apps with their own page pass backupsPage). */
+    const val BACKUPS = "plenty_backups"
+
+    /** Widgets and other look settings of the app's own, added at the end of Make it yours. Set by the app at start. */
+    @Volatile
+    var makeItYoursExtras: (Context) -> List<SettingsSection> = { emptyList() }
+
+    /**
+     * What [main] was last given that its shared pages need (Notifications, Permissions, Backups, Advanced, About).
+     * [PlentySettingsScreen] builds the main page before any other, so these are always the app's.
+     */
+    private object Given {
+        @Volatile var notificationRows: List<SettingsRow> = emptyList()
+        @Volatile var androidNotifications: Boolean = true
+        @Volatile var permissions: List<PlentyPermissions.Need>? = null
+        @Volatile var permissionRows: List<SettingsRow> = emptyList()
+        @Volatile var backupRows: List<SettingsRow> = emptyList()
+        @Volatile var advanced: List<SettingsSection> = emptyList()
+        @Volatile var about: AboutInfo? = null
+    }
+
     private fun s(c: Context, id: Int) = c.getString(id)
     private fun s(c: Context, id: Int, vararg args: Any) = c.getString(id, *args)
 
@@ -205,7 +237,11 @@ object SharedPages {
                     ),
                 )
             ),
-        )
+        ) + try {
+            makeItYoursExtras(context)
+        } catch (_: Exception) {
+            emptyList()
+        }
     )
 
     /** A small picture of the app in the chosen colours: top bar, a card, a button, a switch, the bottom bar. */
@@ -326,6 +362,10 @@ object SharedPages {
 
     // ------------------------------------------------------------------ Language and region
 
+    /**
+     * Language and region: the app's language (English for now) and the region, which sets Format's defaults (units,
+     * currency, how dates are written...). The phone's region unless you pick one.
+     */
     fun language(context: Context) = SettingsPage(
         id = LANGUAGE,
         title = s(context, R.string.plenty_language),
@@ -333,7 +373,7 @@ object SharedPages {
         description = s(context, R.string.plenty_language_desc),
         sections = listOf(
             SettingsSection(
-                s(context, R.string.plenty_language_label), listOf(
+                null, listOf(
                     SettingsRow.Choice(
                         title = s(context, R.string.plenty_app_language),
                         info = s(context, R.string.plenty_app_language_info),
@@ -341,92 +381,166 @@ object SharedPages {
                         get = { "en" },
                         set = { },
                     ),
-                )
-            ),
-            SettingsSection(
-                s(context, R.string.plenty_region_label), listOf(
                     SettingsRow.Choice(
-                        title = s(context, R.string.plenty_date_format),
-                        info = s(context, R.string.plenty_date_format_info),
+                        title = s(context, R.string.plenty_region),
+                        info = s(context, R.string.plenty_region_info),
                         options = {
-                            val today = java.util.Date()
-                            fun show(f: String) = java.text.SimpleDateFormat(f, java.util.Locale.getDefault()).format(today)
-                            listOf(PlentyRegion.DEVICE to s(context, R.string.plenty_device_default_value, show(PlentyRegion.deviceDateFormat(context)))) +
-                                listOf(DATE_FORMAT_TWO, DATE_FORMAT_ONE, DATE_FORMAT_THREE, DATE_FORMAT_FOUR, DATE_FORMAT_FIVE, DATE_FORMAT_EIGHT, DATE_FORMAT_SIX).map { it to show(it) }
+                            listOf(PlentyRegion.DEVICE to s(context, R.string.plenty_device_default_value, PlentyRegion.countryName(PlentyRegion.phoneCountry()))) +
+                                PlentyRegion.countries()
                         },
-                        get = { PlentyRegion.dateChoice(context) },
-                        set = { PlentyRegion.setDateChoice(context, it) },
-                    ),
-                    SettingsRow.Choice(
-                        title = s(context, R.string.plenty_time_format),
-                        info = s(context, R.string.plenty_24_hour_info),
-                        options = {
-                            listOf(
-                                PlentyRegion.DEVICE to s(context, R.string.plenty_device_default_value,
-                                    s(context, if (android.text.format.DateFormat.is24HourFormat(context)) R.string.plenty_24_hour_short else R.string.plenty_12_hour_short)),
-                                PlentyRegion.H12 to s(context, R.string.plenty_12_hour_short),
-                                PlentyRegion.H24 to s(context, R.string.plenty_24_hour_short),
-                            )
-                        },
-                        get = { PlentyRegion.hoursChoice(context) },
-                        set = { PlentyRegion.setHoursChoice(context, it) },
-                    ),
-                    SettingsRow.Choice(
-                        title = s(context, R.string.plenty_first_day),
-                        info = s(context, R.string.plenty_first_day_info),
-                        options = {
-                            val names = java.text.DateFormatSymbols.getInstance().weekdays
-                            val device = java.util.Calendar.getInstance(java.util.Locale.getDefault()).firstDayOfWeek
-                            listOf(PlentyRegion.DEVICE to s(context, R.string.plenty_device_default_value, names[device])) +
-                                listOf(java.util.Calendar.MONDAY, java.util.Calendar.SUNDAY, java.util.Calendar.SATURDAY).map { it.toString() to names[it] }
-                        },
-                        get = { PlentyRegion.weekChoice(context) },
-                        set = { PlentyRegion.setWeekChoice(context, it) },
-                    ),
-                    SettingsRow.Choice(
-                        title = s(context, R.string.plenty_units),
-                        info = s(context, R.string.plenty_units_info),
-                        options = {
-                            val device = java.util.Locale.getDefault().country !in setOf("US", "LR", "MM")
-                            listOf(
-                                PlentyRegion.DEVICE to s(context, R.string.plenty_device_default_value, s(context, if (device) R.string.plenty_metric else R.string.plenty_imperial)),
-                                PlentyRegion.METRIC to s(context, R.string.plenty_metric),
-                                PlentyRegion.IMPERIAL to s(context, R.string.plenty_imperial),
-                            )
-                        },
-                        get = { PlentyRegion.unitsChoice(context) },
-                        set = { PlentyRegion.setUnitsChoice(context, it) },
-                        visible = { usesUnits },
+                        get = { PlentyRegion.countryChoice(context) },
+                        set = { PlentyRegion.setCountryChoice(context, it) },
                     ),
                 )
             ),
+            SettingsSection(null, listOf(SettingsRow.Page(s(context, R.string.plenty_format), R.drawable.plenty_ic_globe, FORMAT))),
         ),
     )
+
+    /** "Region default: Metric": the first choice of every Format row, showing what the region writes. */
+    private fun regionDefault(context: Context, shown: String) = s(context, R.string.plenty_region_default_value, shown)
+
+    /**
+     * Format: how things are written. Each starts from the region (Language and region) and can be changed on its
+     * own. Apps read them with [PlentyRegion]'s getters: metric, fahrenheit, currency, dateFormat, use24Hour,
+     * firstDayOfWeek.
+     */
+    fun format(context: Context): SettingsPage {
+        val today = java.util.Date()
+        fun show(f: String) = try {
+            java.text.SimpleDateFormat(f, java.util.Locale.ENGLISH).format(today)
+        } catch (_: Exception) {
+            f
+        }
+        return SettingsPage(
+            id = FORMAT,
+            title = s(context, R.string.plenty_format),
+            icon = R.drawable.plenty_ic_globe,
+            description = s(context, R.string.plenty_format_desc),
+            sections = listOf(
+                SettingsSection(
+                    s(context, R.string.plenty_format_measuring), listOf(
+                        SettingsRow.Choice(
+                            title = s(context, R.string.plenty_units),
+                            info = s(context, R.string.plenty_units_info),
+                            options = {
+                                val metric = PlentyRegion.defaults(context).metric
+                                listOf(
+                                    PlentyRegion.DEVICE to regionDefault(context, s(context, if (metric) R.string.plenty_metric else R.string.plenty_imperial)),
+                                    PlentyRegion.METRIC to s(context, R.string.plenty_metric),
+                                    PlentyRegion.IMPERIAL to s(context, R.string.plenty_imperial),
+                                )
+                            },
+                            get = { PlentyRegion.unitsChoice(context) },
+                            set = { PlentyRegion.setUnitsChoice(context, it) },
+                        ),
+                        SettingsRow.Choice(
+                            title = s(context, R.string.plenty_temperature),
+                            info = s(context, R.string.plenty_temperature_info),
+                            options = {
+                                val f = PlentyRegion.defaults(context).fahrenheit
+                                listOf(
+                                    PlentyRegion.DEVICE to regionDefault(context, s(context, if (f) R.string.plenty_fahrenheit else R.string.plenty_celsius)),
+                                    PlentyRegion.CELSIUS to s(context, R.string.plenty_celsius),
+                                    PlentyRegion.FAHRENHEIT to s(context, R.string.plenty_fahrenheit),
+                                )
+                            },
+                            get = { PlentyRegion.temperatureChoice(context) },
+                            set = { PlentyRegion.setTemperatureChoice(context, it) },
+                        ),
+                        SettingsRow.Choice(
+                            title = s(context, R.string.plenty_currency),
+                            info = s(context, R.string.plenty_currency_info),
+                            options = {
+                                val region = PlentyRegion.defaults(context).currency.ifEmpty { "AUD" }
+                                val common = listOf("AUD", "NZD", "USD", "CAD", "GBP", "EUR", "JPY", "CNY", "INR", "SGD", "HKD", "ZAR", "CHF", "SEK", "NOK", "DKK")
+                                val all = (listOf(region) + common + java.util.Currency.getAvailableCurrencies().map { it.currencyCode }.sorted()).distinct()
+                                listOf(PlentyRegion.DEVICE to regionDefault(context, currencyName(region))) + all.map { it to currencyName(it) }
+                            },
+                            get = { PlentyRegion.currencyChoice(context) },
+                            set = { PlentyRegion.setCurrencyChoice(context, it) },
+                        ),
+                    )
+                ),
+                SettingsSection(
+                    s(context, R.string.plenty_format_dates), listOf(
+                        SettingsRow.Choice(
+                            title = s(context, R.string.plenty_date_format),
+                            info = s(context, R.string.plenty_date_format_info),
+                            options = {
+                                listOf(PlentyRegion.DEVICE to regionDefault(context, show(PlentyRegion.deviceDateFormat(context)))) +
+                                    listOf(DATE_FORMAT_TWO, DATE_FORMAT_ONE, DATE_FORMAT_THREE, DATE_FORMAT_FOUR, DATE_FORMAT_FIVE, DATE_FORMAT_EIGHT, DATE_FORMAT_SIX).map { it to show(it) }
+                            },
+                            get = { PlentyRegion.dateChoice(context) },
+                            set = { PlentyRegion.setDateChoice(context, it) },
+                        ),
+                        SettingsRow.Choice(
+                            title = s(context, R.string.plenty_time_format),
+                            info = s(context, R.string.plenty_24_hour_info),
+                            options = {
+                                listOf(
+                                    PlentyRegion.DEVICE to regionDefault(context, s(context, if (PlentyRegion.default24Hour(context)) R.string.plenty_24_hour_short else R.string.plenty_12_hour_short)),
+                                    PlentyRegion.H12 to s(context, R.string.plenty_12_hour_short),
+                                    PlentyRegion.H24 to s(context, R.string.plenty_24_hour_short),
+                                )
+                            },
+                            get = { PlentyRegion.hoursChoice(context) },
+                            set = { PlentyRegion.setHoursChoice(context, it) },
+                        ),
+                        SettingsRow.Choice(
+                            title = s(context, R.string.plenty_first_day),
+                            info = s(context, R.string.plenty_first_day_info),
+                            options = {
+                                val names = java.text.DateFormatSymbols.getInstance(java.util.Locale.ENGLISH).weekdays
+                                listOf(PlentyRegion.DEVICE to regionDefault(context, names[PlentyRegion.defaultFirstDay(context)])) +
+                                    listOf(java.util.Calendar.MONDAY, java.util.Calendar.SUNDAY, java.util.Calendar.SATURDAY).map { it.toString() to names[it] }
+                            },
+                            get = { PlentyRegion.weekChoice(context) },
+                            set = { PlentyRegion.setWeekChoice(context, it) },
+                        ),
+                    )
+                ),
+            ),
+        )
+    }
+
+    private fun currencyName(code: String) = try {
+        val c = java.util.Currency.getInstance(code)
+        "${c.getDisplayName(java.util.Locale.ENGLISH)} ($code)"
+    } catch (_: Exception) {
+        code
+    }
 
     // ------------------------------------------------------------------ The main page, the same in every app
 
     /** What [SharedPages.main] puts on the pages it makes, checked by [PlentySettingsScreen]. */
-    const val MAIN_SHAPE = "plenty-main-2"
+    const val MAIN_SHAPE = "plenty-main-3"
 
     /**
-     * Every app's main settings page has the same shape, in the same order, with the same names (agreed 4 Dec 2026):
+     * Every app's main settings page has the same shape, in the same order, with the same names (agreed for 0.20.0,
+     * see [PlentyMainOrder]):
      *
-     *  1. Search settings (at the top of every page, drawn by [PlentySettingsScreen])
-     *  2. Plenty Connect: the Plenty Connect page, then [connectRows] (accounts that sync through other apps). At the
-     *     top since 6 Dec 2026: it's what most people set up first.
+     *  1. Plenty Connect: the Plenty Connect page, [connectRows], and Other ways to sync (only once something is
+     *     registered with [PlentyOtherSync]). Apps without Plenty Connect ([connect] false) skip it.
+     *  2. Your data (one row: export and import, Move to a new phone, what's on this phone), Backups (its own row:
+     *     [backupsPage], or a page made from [backupRows]), Recycle bin
      *  3. The app's own settings: [appSections]
-     *  4. Look and feel: Make it yours, Accessibility, Language
-     *  5. Notifications: one Notifications row. An app with its own notification settings gives [notificationsPage]
-     *     (made with [notifications], Android's settings at the end); otherwise [notificationRows] then Android's.
-     *  6. Permissions: [permissionRows] (default apps, full-screen alerts...), then Android's permissions for this app.
-     *     Always its own section, never inside Notifications.
-     *  7. Backups and moving: Your data (choose what to export or import, the settings file, move your data),
-     *     [backupRows], the recycle bin
-     *  8. Privacy and security: Privacy, [privacyRows], Advanced
-     *  9. Help and About: [extraHelp], Help, Send feedback (email or GitHub), About
+     *  4. Notifications: one row, opening [notificationsPage] or the shared one ([notificationRows], then Android's
+     *     notification settings last)
+     *  5. Permissions: its own section, never inside Notifications. One row, opening the shared page ([permissions],
+     *     by default everything the manifest asks for, then App permissions)
+     *  6. Look and feel: Make it yours (widgets too: [makeItYoursExtras]), Accessibility, Language and region, Format
+     *  7. Privacy and security: Privacy, [privacyRows]
+     *  8. Advanced: only when the app has real advanced settings ([advanced])
+     *  9. Help and About: [extraHelp], Help ([helpPage], or the [helpUrl] link), Send feedback (email or GitHub),
+     *     About ([aboutPage], by default the shared one made from [about])
      *
      * The sections are fixed: an app fills them and can't add its own between them, so apps can't drift apart. A
-     * section with nothing in it isn't shown. The main page of a debug build that wasn't made here stops with an error.
+     * section with nothing in it isn't shown. Rows on this page show no words under them and no ⓘ. The main page of a
+     * debug build that wasn't made here stops with an error.
+     *
+     * Older parameters still work: [permissionRows] go on the Permissions page, [syncRows] with [connectRows],
+     * [moveData] false hides Your data, [notifications] false leaves Android's notification settings out.
      */
     fun main(
         context: Context,
@@ -436,90 +550,125 @@ object SharedPages {
         notificationRows: List<SettingsRow> = emptyList(),
         /** Android's own notification settings for this app, at the end of Notifications (apps with no notifications: false). */
         notifications: Boolean = true,
-        /** The app's own Notifications page (made with [notifications]): one row opens it. */
+        /** The app's own Notifications page (made with [notifications]): the Notifications row opens it. */
         notificationsPage: String? = null,
-        /** Permissions the app needs explained or set up (default apps, alarms...). Android's permission page follows. */
+        /** Before 0.20.0: rows for the Permissions section. Now they go on the Permissions page, after [permissions]. */
         permissionRows: List<SettingsRow> = emptyList(),
         connectRows: List<SettingsRow> = emptyList(),
+        /** Rows for the shared Backups page (one Backups row opens it). Apps with their own page pass [backupsPage]. */
         backupRows: List<SettingsRow> = emptyList(),
         privacyRows: List<SettingsRow> = emptyList(),
-        /** Before 0.11: rows for "Sync and your data". They go in the Plenty Connect section: use [connectRows] or [backupRows]. */
+        /** Before 0.11: rows for "Sync and your data". They go in the Plenty Connect section: use [connectRows]. */
         syncRows: List<SettingsRow> = emptyList(),
         connect: Boolean = true,
         bin: Boolean = true,
         moveData: Boolean = true,
-        /** The app's own Your data page (with [moveSection] first), or the shared one. */
+        /** The app's own Your data page (made with [yourData]), or the shared one. */
         dataPage: String = YOUR_DATA,
         helpUrl: String,
-        aboutPage: String,
+        /** The app's own About page, or the shared one ([about]). */
+        aboutPage: String = ABOUT,
         extraHelp: List<SettingsRow> = emptyList(),
         /** Apps with a bin of their own (Notes keeps it in the notes folder) open it here instead. */
         openBin: ((Activity) -> Unit)? = null,
-    ) = SettingsPage(
-        id = PlentySettingsScreen.MAIN,
-        title = s(context, org.fossify.commons.R.string.settings),
-        icon = icon,
-        description = description,
-        shape = MAIN_SHAPE,
-        sections = listOf(
-            SettingsSection(
-                s(context, R.string.plenty_section_connect),
-                listOfNotNull(
-                    if (connect) SettingsRow.Page(s(context, R.string.plenty_connect), R.drawable.plenty_ic_sync, ConnectPage.ID) else null,
-                ) + connectRows + syncRows,
-            ),
-        ) + appSections + listOf(
-            SettingsSection(
-                s(context, R.string.plenty_section_look), listOf(
-                    SettingsRow.Page(s(context, R.string.plenty_make_it_yours), R.drawable.plenty_ic_palette, MAKE_IT_YOURS),
-                    SettingsRow.Page(s(context, R.string.plenty_accessibility), R.drawable.plenty_ic_accessibility, ACCESSIBILITY),
-                    SettingsRow.Page(s(context, R.string.plenty_language), R.drawable.plenty_ic_language, LANGUAGE),
-                )
-            ),
-            SettingsSection(
-                s(context, R.string.plenty_section_notifications),
-                if (notificationsPage != null) {
-                    listOf(SettingsRow.Page(s(context, R.string.plenty_section_notifications), R.drawable.plenty_ic_bell, notificationsPage))
-                } else {
-                    notificationRows + listOfNotNull(
-                        if (notifications) SettingsRow.Action(s(context, R.string.plenty_notifications_system), s(context, R.string.plenty_notifications_system_info), icon = R.drawable.plenty_ic_bell) { a ->
-                            openNotificationSettings(a)
-                        } else null,
+        /** The app's own Backups page (made with [backups]). */
+        backupsPage: String? = null,
+        /** The Permissions page's list. Null: everything the app's manifest asks for ([PlentyPermissions.declared]). */
+        permissions: List<PlentyPermissions.Need>? = null,
+        /** Real advanced or developer settings: the Advanced row shows only when there are some. */
+        advanced: List<SettingsSection> = emptyList(),
+        /** An in-app Help page; otherwise Help opens [helpUrl] (the README's #help). */
+        helpPage: String? = null,
+        /** What the shared About page shows (source, what's new, credits). Null: worked out from [issuesUrl]. */
+        about: AboutInfo? = null,
+    ): SettingsPage {
+        // for the shared pages this main page opens
+        Given.notificationRows = notificationRows
+        Given.androidNotifications = notifications
+        Given.permissions = permissions
+        Given.permissionRows = permissionRows
+        Given.backupRows = backupRows
+        Given.advanced = advanced
+        Given.about = about
+
+        val parts = PlentyMainOrder.parts(
+            connect = connect || connectRows.isNotEmpty() || syncRows.isNotEmpty() || PlentyOtherSync.hasAny(context),
+            data = true,
+            app = appSections.isNotEmpty(),
+            notifications = notifications || notificationRows.isNotEmpty() || notificationsPage != null,
+            advanced = advanced.isNotEmpty(),
+        )
+        val sections = parts.flatMap { part ->
+            when (part) {
+                PlentyMainOrder.Part.CONNECT -> listOf(
+                    SettingsSection(
+                        null, listOfNotNull(
+                            if (connect) SettingsRow.Page(s(context, R.string.plenty_connect), R.drawable.plenty_ic_sync, ConnectPage.ID) else null,
+                        ) + connectRows + syncRows + listOf(
+                            // hidden until an app (or a shared sync engine) registers a way: never a "coming soon" row
+                            SettingsRow.Page(s(context, R.string.plenty_other_sync), R.drawable.plenty_ic_sync, OTHER_SYNC, visible = { PlentyOtherSync.hasAny(context) }),
+                        )
                     )
-                }
-            ),
-            SettingsSection(
-                s(context, R.string.plenty_section_permissions),
-                permissionRows + listOf(
-                    SettingsRow.Action(s(context, R.string.plenty_permissions_system), s(context, R.string.plenty_permissions_system_info), icon = R.drawable.plenty_ic_shield) { a ->
-                        openAppDetails(a)
-                    },
                 )
-            ),
-            SettingsSection(
-                s(context, R.string.plenty_section_backups),
-                listOfNotNull(
-                    if (moveData || dataPage != YOUR_DATA) SettingsRow.Page(s(context, R.string.plenty_your_data), R.drawable.plenty_ic_data, dataPage) else null,
-                ) + backupRows + listOfNotNull(
-                    if (bin) SettingsRow.Action(s(context, R.string.plenty_bin), s(context, R.string.plenty_bin_info, org.plentysoftware.bin.PlentyBin.DAYS), icon = R.drawable.plenty_ic_bin) { a ->
-                        (openBin ?: { x -> org.plentysoftware.bin.PlentyBin.open(x) })(a)
-                    } else null,
+                PlentyMainOrder.Part.YOUR_DATA -> listOf(
+                    SettingsSection(
+                        null, listOfNotNull(
+                            if (moveData || dataPage != YOUR_DATA) SettingsRow.Page(s(context, R.string.plenty_your_data), R.drawable.plenty_ic_data, dataPage) else null,
+                            when {
+                                backupsPage != null -> SettingsRow.Page(s(context, R.string.plenty_backups), R.drawable.plenty_ic_backup, backupsPage)
+                                backupRows.isNotEmpty() -> SettingsRow.Page(s(context, R.string.plenty_backups), R.drawable.plenty_ic_backup, BACKUPS)
+                                else -> null
+                            },
+                            if (bin) SettingsRow.Action(s(context, R.string.plenty_bin), icon = R.drawable.plenty_ic_bin) { a ->
+                                (openBin ?: { x -> org.plentysoftware.bin.PlentyBin.open(x) })(a)
+                            } else null,
+                        )
+                    )
                 )
-            ),
-            SettingsSection(
-                s(context, R.string.plenty_section_privacy),
-                listOf(SettingsRow.Page(s(context, R.string.plenty_privacy), R.drawable.plenty_ic_lock, PRIVACY)) + privacyRows +
-                    listOf(SettingsRow.Page(s(context, R.string.plenty_advanced), R.drawable.plenty_ic_key, ADVANCED)),
-            ),
-            SettingsSection(
-                s(context, R.string.plenty_section_help), extraHelp + listOf(
-                    SettingsRow.Action(s(context, R.string.plenty_help), icon = R.drawable.plenty_ic_help) { a -> openLink(a, helpUrl) },
-                    SettingsRow.Action(s(context, R.string.plenty_send_feedback), icon = R.drawable.plenty_ic_feedback) { a -> sendFeedback(a) },
-                    SettingsRow.Page(s(context, R.string.plenty_about), R.drawable.plenty_ic_about, aboutPage),
+                PlentyMainOrder.Part.APP -> appSections
+                PlentyMainOrder.Part.NOTIFICATIONS -> listOf(
+                    SettingsSection(null, listOf(SettingsRow.Page(s(context, R.string.plenty_section_notifications), R.drawable.plenty_ic_bell, notificationsPage ?: NOTIFICATIONS)))
                 )
-            ),
-        ),
-    )
+                PlentyMainOrder.Part.PERMISSIONS -> listOf(
+                    SettingsSection(null, listOf(SettingsRow.Page(s(context, R.string.plenty_section_permissions), R.drawable.plenty_ic_shield, PERMISSIONS)))
+                )
+                PlentyMainOrder.Part.LOOK -> listOf(
+                    SettingsSection(
+                        s(context, R.string.plenty_section_look), listOf(
+                            SettingsRow.Page(s(context, R.string.plenty_make_it_yours), R.drawable.plenty_ic_palette, MAKE_IT_YOURS),
+                            SettingsRow.Page(s(context, R.string.plenty_accessibility), R.drawable.plenty_ic_accessibility, ACCESSIBILITY),
+                            SettingsRow.Page(s(context, R.string.plenty_language), R.drawable.plenty_ic_language, LANGUAGE),
+                            SettingsRow.Page(s(context, R.string.plenty_format), R.drawable.plenty_ic_globe, FORMAT),
+                        )
+                    )
+                )
+                PlentyMainOrder.Part.PRIVACY -> listOf(
+                    SettingsSection(null, listOf(SettingsRow.Page(s(context, R.string.plenty_privacy), R.drawable.plenty_ic_lock, PRIVACY)) + privacyRows)
+                )
+                PlentyMainOrder.Part.ADVANCED -> listOf(
+                    SettingsSection(null, listOf(SettingsRow.Page(s(context, R.string.plenty_advanced), R.drawable.plenty_ic_key, ADVANCED)))
+                )
+                PlentyMainOrder.Part.HELP -> listOf(
+                    SettingsSection(
+                        s(context, R.string.plenty_section_help), extraHelp + listOf(
+                            if (helpPage != null) SettingsRow.Page(s(context, R.string.plenty_help), R.drawable.plenty_ic_help, helpPage)
+                            else SettingsRow.Action(s(context, R.string.plenty_help), icon = R.drawable.plenty_ic_help) { a -> openLink(a, helpUrl) },
+                            SettingsRow.Action(s(context, R.string.plenty_send_feedback), icon = R.drawable.plenty_ic_feedback) { a -> sendFeedback(a) },
+                            SettingsRow.Page(s(context, R.string.plenty_about), R.drawable.plenty_ic_about, aboutPage),
+                        )
+                    )
+                )
+            }
+        }
+        return SettingsPage(
+            id = PlentySettingsScreen.MAIN,
+            title = s(context, org.fossify.commons.R.string.settings),
+            icon = icon,
+            description = description,
+            shape = MAIN_SHAPE,
+            sections = sections,
+        )
+    }
 
     /** Android's notification settings for this app (its channels, sounds, which are on). */
     fun openNotificationSettings(activity: Activity) {
@@ -550,10 +699,11 @@ object SharedPages {
      * A Notifications page: the app's own notification settings ([sections]), then Android's notification settings
      * for this app (sounds, vibration, which kinds are on) at the end.
      */
-    fun notifications(context: Context, id: String, description: String, sections: List<SettingsSection>) = SettingsPage(
+    fun notifications(context: Context, id: String, description: String, sections: List<SettingsSection>, android: Boolean = true) = SettingsPage(
         id, s(context, R.string.plenty_section_notifications), R.drawable.plenty_ic_bell, description,
-        sections + listOf(
-            SettingsSection(
+        sections + listOfNotNull(
+            if (sections.isEmpty() && !android) SettingsSection(null, listOf(SettingsRow.Note(s(context, R.string.plenty_notifications_none)))) else null,
+            if (!android) null else SettingsSection(
                 s(context, R.string.plenty_notifications_android_label), listOf(
                     SettingsRow.Action(s(context, R.string.plenty_notifications_system), s(context, R.string.plenty_notifications_system_info), icon = R.drawable.plenty_ic_bell) { a ->
                         openNotificationSettings(a)
@@ -676,36 +826,47 @@ object SharedPages {
         }
     }
 
-    /** The pages every app has: call from the app's page lookup before its own. */
+    /**
+     * The pages every app has: call from the app's page lookup before its own. Pages that need what the app gave
+     * [main] (Notifications, Permissions, Backups, Advanced, About) use what it was last given.
+     */
     fun shared(context: Context, id: String, redraw: () -> Unit): SettingsPage? = when (id) {
         MAKE_IT_YOURS -> makeItYours(context)
         ACCESSIBILITY -> accessibility(context)
         LANGUAGE -> language(context)
+        FORMAT -> format(context)
         PRIVACY -> privacy(context, redraw)
-        ADVANCED -> advanced(context)
+        // Advanced only when the app has real advanced settings; an old link to it opens Your data
+        ADVANCED -> if (Given.advanced.isNotEmpty()) advanced(context, Given.advanced) else yourData(context)
         YOUR_DATA -> yourData(context)
+        NOTIFICATIONS -> notifications(context, NOTIFICATIONS, s(context, R.string.plenty_notifications_desc), listOfNotNull(
+            Given.notificationRows.takeIf { it.isNotEmpty() }?.let { SettingsSection(null, it) },
+        ), android = Given.androidNotifications)
+        PERMISSIONS -> PlentyPermissions.page(context, Given.permissions ?: PlentyPermissions.declared(context), Given.permissionRows)
+        BACKUPS -> backups(context, BACKUPS, listOf(SettingsSection(null, Given.backupRows)))
+        ABOUT -> about(context, Given.about ?: AboutInfo())
+        OTHER_SYNC -> PlentyOtherSync.page(context)
         else -> null
     }
 
     // ------------------------------------------------------------------ Your data
 
     /**
-     * The top of every app's Your data page: what it's for, in plain words, and Move your data (save everything to
-     * a folder, share it to another app, send it to a phone nearby by QR code, or bring it in from any of those).
+     * Every app's Your data page, top part (agreed for 0.20.0):
+     *  - a one-line intro, or the app's own [note] (Weather, Mail, Files and Gallery: Plenty Connect keeps only their
+     *    settings);
+     *  - Export and import: "Choose what to export" (the app's own picker if it has one, [PlentyDataSource.pickExport],
+     *    else tick boxes for each kind of the app's data, Settings (the settings file) and Plenty Connect details) and
+     *    "Choose what to import";
+     *  - Move to a new phone: a full copy of everything, with a plain warning on its page.
+     * Then the app's own sections ([yourData]'s appSections), then [onThisPhone] (What's stored, Reset all settings).
      */
-    /**
-     * The top of every app's Your data page (agreed 6 Dec 2026):
-     *  - Export and import: "Choose what to export" and "Choose what to import", with a tick box for each kind of the
-     *    app's data (Talk: call history, texts, contacts), Settings (the settings file, folded in from Advanced) and
-     *    Plenty Connect details. Ticking only Settings is the old "Save my settings to a file".
-     *  - Move your data: a full copy of everything, with a plain warning that it is everything.
-     */
-    fun dataSections(context: Context): List<SettingsSection> = listOf(
-        SettingsSection(null, listOf(SettingsRow.Note(s(context, R.string.plenty_your_data_note)))),
+    fun dataSections(context: Context, note: String? = null): List<SettingsSection> = listOf(
+        SettingsSection(null, listOf(SettingsRow.Note(note ?: s(context, R.string.plenty_your_data_intro)))),
         SettingsSection(
             s(context, R.string.plenty_data_export_label), listOf(
                 SettingsRow.Action(s(context, R.string.plenty_data_choose_export), s(context, R.string.plenty_data_choose_export_info), icon = R.drawable.plenty_ic_checklist) {
-                    org.plentysoftware.share.PlentyEverythingActivity.start(it, org.plentysoftware.share.PlentyEverythingActivity.PICK)
+                    chooseExport(it)
                 },
                 SettingsRow.Action(s(context, R.string.plenty_data_choose_import), s(context, R.string.plenty_data_choose_import_info), icon = R.drawable.plenty_ic_import) {
                     org.plentysoftware.share.PlentyEverythingActivity.start(it, org.plentysoftware.share.PlentyEverythingActivity.IMPORT)
@@ -713,23 +874,59 @@ object SharedPages {
             )
         ),
         SettingsSection(
-            s(context, R.string.plenty_move_data), listOf(
-                SettingsRow.Note(s(context, R.string.plenty_data_move_note)),
-                SettingsRow.Action(s(context, R.string.plenty_move_data), s(context, R.string.plenty_move_row_info), icon = R.drawable.plenty_ic_send) {
+            s(context, R.string.plenty_move_to_new_phone), listOf(
+                SettingsRow.Action(s(context, R.string.plenty_move_to_new_phone), s(context, R.string.plenty_data_move_note), icon = R.drawable.plenty_ic_send) {
                     it.startActivity(android.content.Intent(it, org.plentysoftware.share.PlentyTransferActivity::class.java))
                 },
             )
         ),
     )
 
-    /** Before 0.12: one section for the top of Your data. Use [dataSections] (an app's page: dataSections + its own). */
-    @Deprecated("Use dataSections", ReplaceWith("dataSections(context)"))
+    /** "Choose what to export": the app's own picker when it has one (Wallet), otherwise the shared tick boxes. */
+    fun chooseExport(activity: Activity) {
+        val own = try {
+            org.plentysoftware.share.PlentyData.app?.pickExport(activity) == true
+        } catch (_: Exception) {
+            false
+        }
+        if (!own) org.plentysoftware.share.PlentyEverythingActivity.start(activity, org.plentysoftware.share.PlentyEverythingActivity.PICK)
+    }
+
+    /** The end of every Your data page: what this app keeps on the phone, and putting every setting back (in red). */
+    fun onThisPhone(context: Context) = SettingsSection(
+        s(context, R.string.plenty_storage_label), listOf(
+            SettingsRow.Action(title = s(context, R.string.plenty_whats_stored), info = s(context, R.string.plenty_whats_stored_info)) { a ->
+                PlentySettingsFile.showStored(a)
+            },
+            SettingsRow.Action(title = s(context, R.string.plenty_reset_settings), info = s(context, R.string.plenty_reset_settings_info), danger = true) { a ->
+                PlentySettingsFile.reset(a)
+            },
+        )
+    )
+
+    /** Before 0.12: one section for the top of Your data. Use [yourData] (with the app's sections). */
+    @Deprecated("Use yourData(context, appSections, id, note)", ReplaceWith("dataSections(context)"))
     fun moveSection(context: Context) = SettingsSection(null, dataSections(context).flatMap { it.rows })
 
-    /** The Your data page: [dataSections], then the app's own sections (backups, its own imports). */
-    fun yourData(context: Context, appSections: List<SettingsSection> = emptyList(), id: String = YOUR_DATA) = SettingsPage(
-        id, s(context, R.string.plenty_your_data), R.drawable.plenty_ic_data, s(context, R.string.plenty_your_data_desc),
-        dataSections(context) + appSections,
+    /**
+     * The Your data page: [dataSections] (with the app's [note]), then the app's own sections (its own imports and
+     * exports, like Maps' saved places), then On this phone. [description]: the app's own words under the title.
+     */
+    fun yourData(
+        context: Context,
+        appSections: List<SettingsSection> = emptyList(),
+        id: String = YOUR_DATA,
+        note: String? = null,
+        description: String? = null,
+    ) = SettingsPage(
+        id, s(context, R.string.plenty_your_data), R.drawable.plenty_ic_data, description ?: s(context, R.string.plenty_your_data_desc),
+        dataSections(context, note) + appSections + listOf(onThisPhone(context)),
+    )
+
+    /** A Backups page (its own row on the main page): the app's backup sections. */
+    fun backups(context: Context, id: String = BACKUPS, sections: List<SettingsSection>, description: String? = null) = SettingsPage(
+        id, s(context, R.string.plenty_backups), R.drawable.plenty_ic_backup, description ?: s(context, R.string.plenty_backups_desc),
+        sections.filter { it.rows.isNotEmpty() }.ifEmpty { listOf(SettingsSection(null, listOf(SettingsRow.Note(s(context, R.string.plenty_backups_none))))) },
     )
 
     // ------------------------------------------------------------------ Privacy and security
@@ -822,24 +1019,71 @@ object SharedPages {
 
     // ------------------------------------------------------------------ Advanced
 
-    /** For people who like to tinker: settings as a file, what's stored, starting over. */
+    /**
+     * Advanced: the app's real advanced or developer settings ([more]). Shown only when there are some: What's stored
+     * and Reset all settings moved to Your data (On this phone), the settings file to Choose what to export.
+     */
     fun advanced(context: Context, more: List<SettingsSection> = emptyList()) = SettingsPage(
         id = ADVANCED,
         title = s(context, R.string.plenty_advanced),
         icon = R.drawable.plenty_ic_key,
         description = s(context, R.string.plenty_advanced_desc),
-        // the settings file moved to Your data (Choose what to export / import, tick Settings) on 6 Dec 2026
-        sections = more + listOf(
-            SettingsSection(
-                s(context, R.string.plenty_storage_label), listOf(
-                    SettingsRow.Action(title = s(context, R.string.plenty_whats_stored), info = s(context, R.string.plenty_whats_stored_info)) { a ->
-                        PlentySettingsFile.showStored(a)
-                    },
-                    SettingsRow.Action(title = s(context, R.string.plenty_reset_settings), info = s(context, R.string.plenty_reset_settings_info), danger = true) { a ->
-                        PlentySettingsFile.reset(a)
-                    },
-                )
-            ),
-        ),
+        sections = more.ifEmpty { listOf(onThisPhone(context)) },
     )
+
+    // ------------------------------------------------------------------ About
+
+    /**
+     * What the shared About page shows. Everything has a default: the source is worked out from [issuesUrl] (every app
+     * sets it), what's new is its releases, the licence GPL-3.0, credits Fossify (whose code the apps grew from).
+     */
+    class AboutInfo(
+        val sourceUrl: String? = null,
+        val whatsNewUrl: String? = null,
+        val licence: String = "GPL-3.0",
+        val licenceUrl: String = "https://www.gnu.org/licenses/gpl-3.0.html",
+        /** Name and link (or null) of each credit, after Fossify. */
+        val credits: List<Pair<String, String?>> = emptyList(),
+        /** Rows of the app's own, before the shared ones (a privacy policy, a donation link). */
+        val extra: List<SettingsRow> = emptyList(),
+    )
+
+    /** The app's source: [AboutInfo.sourceUrl], or its GitHub page from [issuesUrl]. */
+    fun sourceUrl(info: AboutInfo) = info.sourceUrl ?: issuesUrl.removeSuffix("/").removeSuffix("/issues")
+
+    /**
+     * The About page, the same in every app: the version (tap to copy), Made by Plenty Software, the licence, the
+     * source code, what's new, and credits.
+     */
+    fun about(context: Context, info: AboutInfo = AboutInfo(), id: String = ABOUT): SettingsPage {
+        val (version, code) = versionOf(context)
+        val source = sourceUrl(info)
+        val shown = listOfNotNull(version, code?.let { "($it)" }).joinToString(" ").ifEmpty { "?" }
+        return SettingsPage(
+            id, s(context, R.string.plenty_about), R.drawable.plenty_ic_about, s(context, R.string.plenty_about_desc, appName(context)),
+            listOfNotNull(
+                SettingsSection(null, info.extra + listOf(
+                    SettingsRow.Action(s(context, R.string.plenty_about_version), s(context, R.string.plenty_about_version_info), value = { shown }) { a ->
+                        try {
+                            val clip = a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clip.setPrimaryClip(android.content.ClipData.newPlainText(appName(a), "${appName(a)} $shown"))
+                            if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(a, R.string.plenty_about_version_copied, android.widget.Toast.LENGTH_SHORT).show()
+                        } catch (_: Exception) {
+                        }
+                    },
+                    SettingsRow.Action(s(context, R.string.plenty_about_made_by), value = { "Plenty Software" }) { a -> openLink(a, "https://plentysoftware.org") },
+                    SettingsRow.Action(s(context, R.string.plenty_about_licence), s(context, R.string.plenty_about_licence_info), value = { info.licence }) { a -> openLink(a, info.licenceUrl) },
+                    SettingsRow.Action(s(context, R.string.plenty_about_source)) { a -> openLink(a, source) },
+                    SettingsRow.Action(s(context, R.string.plenty_about_whats_new)) { a -> openLink(a, info.whatsNewUrl ?: "$source/releases") },
+                )),
+                SettingsSection(
+                    s(context, R.string.plenty_about_credits), listOf(
+                        SettingsRow.Action(s(context, R.string.plenty_about_fossify), s(context, R.string.plenty_about_fossify_info)) { a -> openLink(a, "https://www.fossify.org") },
+                    ) + info.credits.map { (name, url) ->
+                        if (url != null) SettingsRow.Action(name) { a -> openLink(a, url) } else SettingsRow.Note(name)
+                    }
+                ),
+            ),
+        )
+    }
 }
