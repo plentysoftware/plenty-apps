@@ -40,6 +40,19 @@ interface PlentyDataSource {
 
     /** One item that arrived as text (scanned from another phone's Send once code). Null if not understood. */
     fun importText(context: Context, text: String): String? = null
+
+    /**
+     * The app's own kinds of data, each its own tick box in Your data's "Choose what to export" and "Choose what to
+     * import" (Talk: call history, texts, contacts). Id to name, in the order shown. Empty (the default): one tick
+     * box for all the app's data.
+     */
+    fun parts(context: Context): List<Pair<String, String>> = emptyList()
+
+    /** Only the ticked [parts] (ids from [parts]). Apps without parts get everything. Called away from the main thread. */
+    fun export(context: Context, parts: Set<String>): PlentyExport = export(context)
+
+    /** Brings back only the ticked [parts] of a file. Apps without parts bring back everything. */
+    fun importFile(context: Context, file: File, name: String?, parts: Set<String>): String? = importFile(context, file, name)
 }
 
 /** A file on its way out: in memory (small) or in storage (made with [PlentyFiles.temp]). */
