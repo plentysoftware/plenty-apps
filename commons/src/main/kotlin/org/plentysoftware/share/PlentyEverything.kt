@@ -46,12 +46,32 @@ object PlentyEverything {
      */
     private val SKIP_FILES = Regex("(?i)^(plenty_connect.*|plenty_calendar_household|plenty_family_contacts|.*_sync|androidx.*|WorkManager.*|com\\.google.*|_has_set_default.*|.*crash.*)$")
 
-    /** What can go in, in words: the app's own parts, then settings and Plenty Connect. */
-    fun parts(context: Context): List<Pair<String, String>> = listOfNotNull(
-        PlentyData.app?.let { DATA to context.getString(R.string.plenty_everything_part_data, it.appName) },
-        SETTINGS to context.getString(R.string.plenty_everything_part_settings),
-        CONNECT to context.getString(R.string.plenty_everything_part_connect),
-    )
+    /** An app's own part in the file's parts list: "data:calls". */
+    const val PART = "data:"
+
+    /**
+     * What can go in, in words: the app's own parts (one tick box each, or one for all its data), then settings and
+     * Plenty Connect.
+     */
+    fun parts(context: Context): List<Pair<String, String>> {
+        val app = PlentyData.app
+        val own = app?.parts(context).orEmpty()
+        val data = when {
+            app == null -> emptyList()
+            own.isEmpty() -> listOf(DATA to context.getString(R.string.plenty_everything_part_data, app.appName))
+            else -> own.map { (id, name) -> PART + id to name }
+        }
+        return data + listOf(
+            SETTINGS to context.getString(R.string.plenty_everything_part_settings),
+            CONNECT to context.getString(R.string.plenty_everything_part_connect),
+        )
+    }
+
+    /** The app's own part ids among ticked [parts] (empty: none of the app's data). */
+    private fun appParts(parts: Set<String>): Set<String> = parts.filter { it.startsWith(PART) }.map { it.removePrefix(PART) }.toSet()
+
+    /** Does a tick list ask for any of the app's data? */
+    private fun wantsData(parts: Set<String>) = DATA in parts || parts.any { it.startsWith(PART) }
 
     private fun prefsDir(context: Context) = File(context.applicationInfo.dataDir, "shared_prefs")
 
@@ -132,13 +152,15 @@ object PlentyEverything {
                 zip.write(bytes)
                 zip.closeEntry()
             }
-            if (DATA in parts && app != null) {
-                val e = app.export(context)
+            if (wantsData(parts) && app != null) {
+                val own = appParts(parts)
+                val e = if (own.isEmpty()) app.export(context) else app.export(context, own)
                 zip.putNextEntry(ZipEntry("data/" + e.fileName.substringAfterLast('/')))
                 e.writeTo(zip)
                 zip.closeEntry()
                 e.file?.takeIf { it.parentFile == PlentyFiles.workDir(context) }?.delete()
                 included.put(DATA)
+                own.forEach { included.put(PART + it) }
             }
             if (SETTINGS in parts) {
                 put("settings.json", settingsJson(context).toString(1).toByteArray())
@@ -252,13 +274,26 @@ object PlentyEverything {
             val n = applySettings(context, JSONObject(String(it)))
             said.add(context.getString(R.string.plenty_everything_did_settings, n))
         }
-        if (DATA in parts && app != null) {
+        if (wantsData(parts) && app != null) {
             val data = opened.data
+            val own = appParts(parts)
             if (data != null) {
-                app.importFile(context, data.second, data.first.removePrefix("data/"))?.let { said.add(it) }
+                val name = data.first.removePrefix("data/")
+                (if (own.isEmpty()) app.importFile(context, data.second, name) else app.importFile(context, data.second, name, own))?.let { said.add(it) }
             } else {
                 opened.files.entries.firstOrNull { it.key.startsWith("data/") }?.let { (name, bytes) ->
-                    app.import(context, bytes, name.removePrefix("data/"))?.let { said.add(it) }
+                    val n = name.removePrefix("data/")
+                    if (own.isEmpty()) {
+                        app.import(context, bytes, n)?.let { said.add(it) }
+                    } else {
+                        val f = PlentyFiles.temp(context)
+                        try {
+                            f.writeBytes(bytes)
+                            app.importFile(context, f, n, own)?.let { said.add(it) }
+                        } finally {
+                            f.delete()
+                        }
+                    }
                 }
             }
         }
@@ -410,6 +445,29 @@ class PlentyEverythingActivity : androidx.appcompat.app.AppCompatActivity() {
 
     /** Not an Export everything file: hand it to the app's own import (Move your data's files, .vcf, .ics...). */
     private fun importOther(file: File, uri: Uri) {
+        // a settings file saved before 0.12 (plain JSON, "Save my settings to a file"): its settings come back
+        val settings = try {
+            if (file.length() in 1..4L * 1024 * 1024) JSONObject(file.readText()).takeIf { it.has("plenty_settings") } else null
+        } catch (_: Exception) {
+            null
+        }
+        if (settings != null) {
+            file.delete()
+            val n = try {
+                PlentySettingsFile.fromJson(this, settings)
+            } catch (_: Exception) {
+                -1
+            }
+            if (n < 0) {
+                toast(R.string.plenty_everything_not_ours)
+                return finish()
+            }
+            org.plentysoftware.ui.PlentyDialogs.show(this, getString(R.string.plenty_everything_import_title), getString(R.string.plenty_everything_did_settings, n), getString(R.string.plenty_got_it), {
+                packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(Intent.makeRestartActivityTask(it.component)) }
+                finish()
+            })
+            return
+        }
         val app = PlentyData.app ?: return finish().also { file.delete(); toast(R.string.plenty_everything_not_ours) }
         ensureBackgroundThread {
             val said = try {
@@ -430,7 +488,13 @@ class PlentyEverythingActivity : androidx.appcompat.app.AppCompatActivity() {
             return finish()
         }
         val names = PlentyEverything.parts(this).toMap()
-        val inFile = opened.parts.mapNotNull { p -> names[p]?.let { p to it } }
+        val listed = opened.parts
+        // a file with the app's own parts ticks each one; an older file (or an app without parts) has one "data" tick
+        val own = listed.filter { it.startsWith(PlentyEverything.PART) }
+        val shown = if (own.isNotEmpty()) listed.filter { it != PlentyEverything.DATA } else listed
+        val inFile = shown.mapNotNull { p ->
+            names[p]?.let { p to it } ?: if (p == PlentyEverything.DATA) PlentyData.app?.let { p to getString(R.string.plenty_everything_part_data, it.appName) } else null
+        }
         pickParts(inFile, getString(R.string.plenty_everything_import_title), getString(R.string.plenty_everything_import)) { chosen ->
             ensureBackgroundThread {
                 val said = try {

@@ -12,6 +12,7 @@ import org.plentysoftware.theme.PlentyIcons
 import org.plentysoftware.theme.PlentyRegion
 import org.plentysoftware.theme.PlentyTheme
 import org.plentysoftware.ui.PlentyUi
+import org.plentysoftware.ui.showPlenty
 import org.fossify.commons.R
 import org.fossify.commons.extensions.appLockManager
 import org.fossify.commons.extensions.baseConfig
@@ -410,13 +411,18 @@ object SharedPages {
      * Every app's main settings page has the same shape, in the same order, with the same names (agreed 4 Dec 2026):
      *
      *  1. Search settings (at the top of every page, drawn by [PlentySettingsScreen])
-     *  2. The app's own settings: [appSections]
-     *  3. Look and feel: Make it yours, Accessibility, Language
-     *  4. Notifications: [notificationRows], then Android's notification settings for this app
-     *  5. Plenty Connect: the Plenty Connect page, then [connectRows] (accounts that sync through other apps)
-     *  6. Backups and moving: Your data (move your data), [backupRows], the recycle bin
-     *  7. Privacy and security: Privacy, [privacyRows], Advanced
-     *  8. Help and About: [extraHelp], Help, Send feedback, About
+     *  2. Plenty Connect: the Plenty Connect page, then [connectRows] (accounts that sync through other apps). At the
+     *     top since 6 Dec 2026: it's what most people set up first.
+     *  3. The app's own settings: [appSections]
+     *  4. Look and feel: Make it yours, Accessibility, Language
+     *  5. Notifications: one Notifications row. An app with its own notification settings gives [notificationsPage]
+     *     (made with [notifications], Android's settings at the end); otherwise [notificationRows] then Android's.
+     *  6. Permissions: [permissionRows] (default apps, full-screen alerts...), then Android's permissions for this app.
+     *     Always its own section, never inside Notifications.
+     *  7. Backups and moving: Your data (choose what to export or import, the settings file, move your data),
+     *     [backupRows], the recycle bin
+     *  8. Privacy and security: Privacy, [privacyRows], Advanced
+     *  9. Help and About: [extraHelp], Help, Send feedback (email or GitHub), About
      *
      * The sections are fixed: an app fills them and can't add its own between them, so apps can't drift apart. A
      * section with nothing in it isn't shown. The main page of a debug build that wasn't made here stops with an error.
@@ -429,6 +435,10 @@ object SharedPages {
         notificationRows: List<SettingsRow> = emptyList(),
         /** Android's own notification settings for this app, at the end of Notifications (apps with no notifications: false). */
         notifications: Boolean = true,
+        /** The app's own Notifications page (made with [notifications]): one row opens it. */
+        notificationsPage: String? = null,
+        /** Permissions the app needs explained or set up (default apps, alarms...). Android's permission page follows. */
+        permissionRows: List<SettingsRow> = emptyList(),
         connectRows: List<SettingsRow> = emptyList(),
         backupRows: List<SettingsRow> = emptyList(),
         privacyRows: List<SettingsRow> = emptyList(),
@@ -450,7 +460,14 @@ object SharedPages {
         icon = icon,
         description = description,
         shape = MAIN_SHAPE,
-        sections = appSections + listOf(
+        sections = listOf(
+            SettingsSection(
+                s(context, R.string.plenty_section_connect),
+                listOfNotNull(
+                    if (connect) SettingsRow.Page(s(context, R.string.plenty_connect), R.drawable.plenty_ic_sync, ConnectPage.ID) else null,
+                ) + connectRows + syncRows,
+            ),
+        ) + appSections + listOf(
             SettingsSection(
                 s(context, R.string.plenty_section_look), listOf(
                     SettingsRow.Page(s(context, R.string.plenty_make_it_yours), R.drawable.plenty_ic_palette, MAKE_IT_YOURS),
@@ -460,17 +477,23 @@ object SharedPages {
             ),
             SettingsSection(
                 s(context, R.string.plenty_section_notifications),
-                notificationRows + listOfNotNull(
-                    if (notifications) SettingsRow.Action(s(context, R.string.plenty_notifications_system), s(context, R.string.plenty_notifications_system_info), icon = R.drawable.plenty_ic_bell) { a ->
-                        openNotificationSettings(a)
-                    } else null,
-                )
+                if (notificationsPage != null) {
+                    listOf(SettingsRow.Page(s(context, R.string.plenty_section_notifications), R.drawable.plenty_ic_bell, notificationsPage))
+                } else {
+                    notificationRows + listOfNotNull(
+                        if (notifications) SettingsRow.Action(s(context, R.string.plenty_notifications_system), s(context, R.string.plenty_notifications_system_info), icon = R.drawable.plenty_ic_bell) { a ->
+                            openNotificationSettings(a)
+                        } else null,
+                    )
+                }
             ),
             SettingsSection(
-                s(context, R.string.plenty_section_connect),
-                listOfNotNull(
-                    if (connect) SettingsRow.Page(s(context, R.string.plenty_connect), R.drawable.plenty_ic_sync, ConnectPage.ID) else null,
-                ) + connectRows + syncRows,
+                s(context, R.string.plenty_section_permissions),
+                permissionRows + listOf(
+                    SettingsRow.Action(s(context, R.string.plenty_permissions_system), s(context, R.string.plenty_permissions_system_info), icon = R.drawable.plenty_ic_shield) { a ->
+                        openAppDetails(a)
+                    },
+                )
             ),
             SettingsSection(
                 s(context, R.string.plenty_section_backups),
@@ -490,7 +513,7 @@ object SharedPages {
             SettingsSection(
                 s(context, R.string.plenty_section_help), extraHelp + listOf(
                     SettingsRow.Action(s(context, R.string.plenty_help), icon = R.drawable.plenty_ic_help) { a -> openLink(a, helpUrl) },
-                    SettingsRow.Action(s(context, R.string.plenty_send_feedback), icon = R.drawable.plenty_ic_feedback) { a -> openLink(a, issuesUrl) },
+                    SettingsRow.Action(s(context, R.string.plenty_send_feedback), icon = R.drawable.plenty_ic_feedback) { a -> sendFeedback(a) },
                     SettingsRow.Page(s(context, R.string.plenty_about), R.drawable.plenty_ic_about, aboutPage),
                 )
             ),
@@ -514,8 +537,123 @@ object SharedPages {
         }
     }
 
-    /** Where Send feedback goes: the app's GitHub issues (set by the app). */
+    /** Android's page for this app: its permissions, storage, battery and defaults. */
+    fun openAppDetails(activity: Activity) {
+        try {
+            activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", activity.packageName, null)))
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * A Notifications page: the app's own notification settings ([sections]), then Android's notification settings
+     * for this app (sounds, vibration, which kinds are on) at the end.
+     */
+    fun notifications(context: Context, id: String, description: String, sections: List<SettingsSection>) = SettingsPage(
+        id, s(context, R.string.plenty_section_notifications), R.drawable.plenty_ic_bell, description,
+        sections + listOf(
+            SettingsSection(
+                s(context, R.string.plenty_notifications_android_label), listOf(
+                    SettingsRow.Action(s(context, R.string.plenty_notifications_system), s(context, R.string.plenty_notifications_system_info), icon = R.drawable.plenty_ic_bell) { a ->
+                        openNotificationSettings(a)
+                    },
+                )
+            ),
+        ),
+    )
+
+    /** Where Send feedback's "Report on GitHub" goes: the app's GitHub issues (set by the app). */
     var issuesUrl: String = "https://github.com/plentysoftware/plenty-fdroid/issues"
+
+    /** Where Send feedback's email goes. */
+    const val SUPPORT_EMAIL = "support@plentysoftware.org"
+
+    /**
+     * Send feedback: email Plenty Software (no account needed) or report it on GitHub. Not everyone has GitHub, so
+     * email comes first. The email can carry the app's version, the phone's model and the Android version, but only
+     * if you tick it: nothing else, and nothing personal.
+     */
+    fun sendFeedback(activity: Activity) {
+        val app = appName(activity)
+        org.plentysoftware.ui.PlentyDialogs.choose(
+            activity, s(activity, R.string.plenty_send_feedback), s(activity, R.string.plenty_feedback_intro), listOf(
+                org.plentysoftware.ui.PlentyChoice(s(activity, R.string.plenty_feedback_email), s(activity, R.string.plenty_feedback_email_info, SUPPORT_EMAIL)) {
+                    feedbackEmail(activity, app)
+                },
+                org.plentysoftware.ui.PlentyChoice(s(activity, R.string.plenty_feedback_github), s(activity, R.string.plenty_feedback_github_info)) {
+                    openLink(activity, issuesUrl.removeSuffix("/") + "/new")
+                },
+            )
+        )
+    }
+
+    private fun appName(context: Context) = try {
+        context.applicationInfo.loadLabel(context.packageManager).toString()
+    } catch (_: Exception) {
+        "Plenty app"
+    }
+
+    /** The details an email can carry, if ticked: the app and its version, the phone's model, the Android version. */
+    fun feedbackDetails(context: Context): String {
+        val version = try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        } catch (_: Exception) {
+            null
+        }
+        val model = listOf(android.os.Build.MANUFACTURER, android.os.Build.MODEL).filter { it.isNotBlank() }
+            .let { if (it.size == 2 && it[1].startsWith(it[0], ignoreCase = true)) listOf(it[1]) else it }.joinToString(" ")
+        return s(context, R.string.plenty_feedback_details_body, appName(context), version ?: "?", model, android.os.Build.VERSION.RELEASE, android.os.Build.VERSION.SDK_INT)
+    }
+
+    private fun feedbackEmail(activity: Activity, app: String) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val dp = { v: Int -> org.plentysoftware.ui.PlentyUi.dp(activity, v) }
+        val details = feedbackDetails(activity)
+        val text = activity.getProperTextColor()
+        val tick = android.widget.CheckBox(activity).apply {
+            this.text = s(activity, R.string.plenty_feedback_add_details)
+            setTextColor(text)
+            isChecked = false
+            minHeight = dp(48)
+        }
+        val preview = android.widget.TextView(activity).apply {
+            this.text = details
+            textSize = 13f
+            alpha = 0.75f
+            setTextColor(text)
+            setPadding(dp(32), 0, 0, dp(8))
+        }
+        val box = android.widget.LinearLayout(activity).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(24), dp(4), dp(24), 0)
+            addView(android.widget.TextView(activity).apply {
+                this.text = s(activity, R.string.plenty_feedback_email_note)
+                textSize = 15f
+                setTextColor(text)
+                setPadding(0, 0, 0, dp(8))
+            })
+            addView(tick)
+            addView(preview)
+        }
+        androidx.appcompat.app.AlertDialog.Builder(activity)
+            .setTitle(s(activity, R.string.plenty_feedback_email))
+            .setView(android.widget.ScrollView(activity).apply { addView(box) })
+            .setPositiveButton(s(activity, R.string.plenty_feedback_write)) { _, _ ->
+                val body = if (tick.isChecked) "\n\n\n--\n$details" else ""
+                val mail = android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:"))
+                    .putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf(SUPPORT_EMAIL))
+                    .putExtra(android.content.Intent.EXTRA_SUBJECT, s(activity, R.string.plenty_feedback_subject, app))
+                    .putExtra(android.content.Intent.EXTRA_TEXT, body)
+                try {
+                    activity.startActivity(mail)
+                } catch (_: Exception) {
+                    // no email app: say where to write instead
+                    org.plentysoftware.ui.PlentyDialogs.show(activity, s(activity, R.string.plenty_feedback_email), s(activity, R.string.plenty_feedback_no_email, SUPPORT_EMAIL), s(activity, R.string.plenty_got_it), {})
+                }
+            }
+            .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+            .showPlenty(activity)
+    }
 
     fun openLink(activity: Activity, url: String) {
         try {
@@ -541,26 +679,43 @@ object SharedPages {
      * The top of every app's Your data page: what it's for, in plain words, and Move your data (save everything to
      * a folder, share it to another app, send it to a phone nearby by QR code, or bring it in from any of those).
      */
-    fun moveSection(context: Context) = SettingsSection(null, listOf(
-        SettingsRow.Note(s(context, R.string.plenty_your_data_note)),
-        SettingsRow.Action(s(context, R.string.plenty_everything_export_all), s(context, R.string.plenty_everything_export_all_info), icon = R.drawable.plenty_ic_backup) {
-            org.plentysoftware.share.PlentyEverythingActivity.start(it, org.plentysoftware.share.PlentyEverythingActivity.EVERYTHING)
-        },
-        SettingsRow.Action(s(context, R.string.plenty_everything_export_some), s(context, R.string.plenty_everything_export_some_info), icon = R.drawable.plenty_ic_checklist) {
-            org.plentysoftware.share.PlentyEverythingActivity.start(it, org.plentysoftware.share.PlentyEverythingActivity.PICK)
-        },
-        SettingsRow.Action(s(context, R.string.plenty_everything_import_row), s(context, R.string.plenty_everything_import_info), icon = R.drawable.plenty_ic_import) {
-            org.plentysoftware.share.PlentyEverythingActivity.start(it, org.plentysoftware.share.PlentyEverythingActivity.IMPORT)
-        },
-        SettingsRow.Action(s(context, R.string.plenty_move_data), s(context, R.string.plenty_move_row_info), icon = R.drawable.plenty_ic_send) {
-            it.startActivity(android.content.Intent(it, org.plentysoftware.share.PlentyTransferActivity::class.java))
-        },
-    ))
+    /**
+     * The top of every app's Your data page (agreed 6 Dec 2026):
+     *  - Export and import: "Choose what to export" and "Choose what to import", with a tick box for each kind of the
+     *    app's data (Talk: call history, texts, contacts), Settings (the settings file, folded in from Advanced) and
+     *    Plenty Connect details. Ticking only Settings is the old "Save my settings to a file".
+     *  - Move your data: a full copy of everything, with a plain warning that it is everything.
+     */
+    fun dataSections(context: Context): List<SettingsSection> = listOf(
+        SettingsSection(null, listOf(SettingsRow.Note(s(context, R.string.plenty_your_data_note)))),
+        SettingsSection(
+            s(context, R.string.plenty_data_export_label), listOf(
+                SettingsRow.Action(s(context, R.string.plenty_data_choose_export), s(context, R.string.plenty_data_choose_export_info), icon = R.drawable.plenty_ic_checklist) {
+                    org.plentysoftware.share.PlentyEverythingActivity.start(it, org.plentysoftware.share.PlentyEverythingActivity.PICK)
+                },
+                SettingsRow.Action(s(context, R.string.plenty_data_choose_import), s(context, R.string.plenty_data_choose_import_info), icon = R.drawable.plenty_ic_import) {
+                    org.plentysoftware.share.PlentyEverythingActivity.start(it, org.plentysoftware.share.PlentyEverythingActivity.IMPORT)
+                },
+            )
+        ),
+        SettingsSection(
+            s(context, R.string.plenty_move_data), listOf(
+                SettingsRow.Note(s(context, R.string.plenty_data_move_note)),
+                SettingsRow.Action(s(context, R.string.plenty_move_data), s(context, R.string.plenty_move_row_info), icon = R.drawable.plenty_ic_send) {
+                    it.startActivity(android.content.Intent(it, org.plentysoftware.share.PlentyTransferActivity::class.java))
+                },
+            )
+        ),
+    )
 
-    /** The Your data page: [moveSection], then the app's own import and export sections. */
+    /** Before 0.12: one section for the top of Your data. Use [dataSections] (an app's page: dataSections + its own). */
+    @Deprecated("Use dataSections", ReplaceWith("dataSections(context)"))
+    fun moveSection(context: Context) = SettingsSection(null, dataSections(context).flatMap { it.rows })
+
+    /** The Your data page: [dataSections], then the app's own sections (backups, its own imports). */
     fun yourData(context: Context, appSections: List<SettingsSection> = emptyList(), id: String = YOUR_DATA) = SettingsPage(
         id, s(context, R.string.plenty_your_data), R.drawable.plenty_ic_data, s(context, R.string.plenty_your_data_desc),
-        listOf(moveSection(context)) + appSections,
+        dataSections(context) + appSections,
     )
 
     // ------------------------------------------------------------------ Privacy and security
@@ -639,17 +794,8 @@ object SharedPages {
         title = s(context, R.string.plenty_advanced),
         icon = R.drawable.plenty_ic_key,
         description = s(context, R.string.plenty_advanced_desc),
+        // the settings file moved to Your data (Choose what to export / import, tick Settings) on 6 Dec 2026
         sections = more + listOf(
-            SettingsSection(
-                s(context, R.string.plenty_settings_file_label), listOf(
-                    SettingsRow.Action(title = s(context, R.string.plenty_export_settings), info = s(context, R.string.plenty_export_settings_info)) { a ->
-                        PlentySettingsFile.export(a)
-                    },
-                    SettingsRow.Action(title = s(context, R.string.plenty_import_settings), info = s(context, R.string.plenty_import_settings_info)) { a ->
-                        PlentySettingsFile.import(a)
-                    },
-                )
-            ),
             SettingsSection(
                 s(context, R.string.plenty_storage_label), listOf(
                     SettingsRow.Action(title = s(context, R.string.plenty_whats_stored), info = s(context, R.string.plenty_whats_stored_info)) { a ->
