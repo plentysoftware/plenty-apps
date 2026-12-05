@@ -43,4 +43,17 @@ class ConnectRestoreTest {
         assertEquals(JsonPrimitive("dev_old00000.2"), out["title"])
         assertEquals(data, ConnectRestore.renamed(data, emptyMap()))
     }
+
+    @Test
+    fun aPlantNamesItsMovedHomeAndParent() {
+        val data = buildJsonObject {
+            put("homeId", "dev_old00000.h1")
+            put("parentId", "dev_old00000.p1")
+            put("spotId", "dev_old00000.h1") // a spot inside the home, not a record: left alone
+        }
+        val out = ConnectRestore.renamed(data, mapOf("dev_old00000.h1" to "dev_new00000.h9", "dev_old00000.p1" to "dev_new00000.p9"))
+        assertEquals(JsonPrimitive("dev_new00000.h9"), out["homeId"])
+        assertEquals(JsonPrimitive("dev_new00000.p9"), out["parentId"])
+        assertEquals(JsonPrimitive("dev_old00000.h1"), out["spotId"])
+    }
 }

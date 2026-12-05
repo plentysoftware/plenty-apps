@@ -214,7 +214,7 @@ object ConnectRestore {
         return app.collections.indexOf(c.collection).coerceAtLeast(0) * 2 + if (container) 0 else 1
     }
 
-    /** The data with references to moved records (its calendar, list, folder, group, recipe) naming their new ids. */
+    /** The data with references to moved records (its calendar, list, folder, group, recipe, a plant's home and parent) naming their new ids. */
     internal fun renamed(data: JsonObject, moved: Map<String, String>): JsonObject {
         if (moved.isEmpty()) return data
         return JsonObject(data.mapValues { (k, v) ->
@@ -224,7 +224,7 @@ object ConnectRestore {
     }
 
     /** The fields that name another record: see the server's REFERS. */
-    private val REFS = setOf("calendar", "listId", "folder", "group", "recipe")
+    private val REFS = setOf("calendar", "listId", "folder", "group", "recipe", "homeId", "parentId")
 
     /** How many syncs a source with failures is looked at again before it's left. */
     const val MAX_TRIES = 5
