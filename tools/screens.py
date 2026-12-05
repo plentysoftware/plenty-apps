@@ -216,14 +216,16 @@ def find(text, root=None, clickable_only=False):
 
 
 def find_scrolling(text, tries=10):
-    """[find], scrolling down the page until it turns up (rows below the fold on long settings pages)."""
+    """[find], from the top of the page and scrolling down until it turns up (rows below the fold on long settings
+    pages; a page opened part way down still finds rows above where it opened)."""
+    scroll_to_top()
     for _ in range(tries):
         root = dump()
         n = find(text, root, clickable_only=True)
         if n is not None:
             return n
         before = signature(root)
-        scroll_down()
+        scroll_down(root)
         if signature(dump()) == before:
             break
     return None
@@ -284,9 +286,53 @@ def clickables(root):
     return result
 
 
-def scroll_down():
-    shell(f"input swipe {x(0.5)} {y(0.72)} {x(0.5)} {y(0.3)} 400")
+def scroll_area(root=None):
+    """The app's scrolling list on screen (the biggest scrollable node of the app), as bounds, or None."""
+    root = root if root is not None else dump()
+    best, area = None, 0
+    for n in nodes(root):
+        if n.get("package") != PKG or n.get("scrollable") != "true":
+            continue
+        b = bounds(n)
+        if not b:
+            continue
+        a = (b[2] - b[0]) * (b[3] - b[1])
+        if a > area:
+            best, area = b, a
+    return best
+
+
+def swipe_in_list(down, root=None):
+    """One swipe inside the list's own bounds (so it never starts on the top or bottom bar), about half the list's
+    height, slow enough not to fling: rows aren't skipped on short or sideways screens."""
+    b = scroll_area(root)
+    if b and b[3] - b[1] > 200:
+        cx = (b[0] + b[2]) // 2
+        lo, hi = b[1] + int(0.25 * (b[3] - b[1])), b[1] + int(0.78 * (b[3] - b[1]))
+    else:
+        # no list found (a screen without the semantics): the old fractions of the screen
+        cx, lo, hi = x(0.5), y(0.3), y(0.72)
+    start, end = (hi, lo) if down else (lo, hi)
+    shell(f"input swipe {cx} {start} {cx} {end} 1200")
     time.sleep(0.8)
+
+
+def scroll_down(root=None):
+    swipe_in_list(True, root)
+
+
+def scroll_up(root=None):
+    swipe_in_list(False, root)
+
+
+def scroll_to_top(tries=8):
+    """Up until the page stops moving."""
+    for _ in range(tries):
+        root = dump()
+        before = signature(root)
+        scroll_up(root)
+        if signature(dump()) == before:
+            break
 
 
 def explore(page_name, depth, path, done):
@@ -296,8 +342,9 @@ def explore(page_name, depth, path, done):
         root = dump()
         if explore_visible(page_name, depth, path, done, root) == "lost":
             return
-        before = signature(dump())
-        scroll_down()
+        root = dump()
+        before = signature(root)
+        scroll_down(root)
         if signature(dump()) == before:
             break
 
@@ -633,6 +680,39 @@ def describe(st):
                        "records": {c: r["byPrefix"] for c, r in st["records"].items()}})
 
 
+def check_seeded(st):
+    """Declan's old phone's things came back, and his work phone's stayed its own. Followed by the exact ids each
+    seeded phone sent (household.json), so apps whose ids aren't "<device prefix>.<id>" (Voice Recorder, Files) are
+    checked too instead of always looking taken over; by id prefix only for an older household without them."""
+    ids = st.get("seededIds") or {}
+    old, other = ids.get("old") or [], ids.get("other") or []
+    per_device = st.get("perDevice", True)
+    if old or other:
+        if per_device:
+            # taken over by the new install: moved to its own name, so nothing is left under the old phone's ids
+            left = [r for r in old if r["exists"]]
+            if left:
+                problems.append(f"Fresh install: {len(left)} things from Declan's old phone didn't come back "
+                                f"(still on the old phone's name: the app doesn't take them over with ConnectRestore yet)")
+        else:
+            # the same id on every phone: they must still be there, not deleted
+            gone = [r for r in old if not r["exists"]]
+            if gone:
+                problems.append(f"Fresh install: {len(gone)} things from Declan's old phone are gone from the server "
+                                f"({', '.join(r['c'] + '/' + r['id'] for r in gone[:5])})")
+        # the work phone is still on the server: what it sent must still be there, under its own ids
+        taken = [r for r in other if not r["exists"]]
+        if taken:
+            problems.append(f"Second phone: {len(taken)} of the work phone's things were taken over or deleted, but that phone is still on the server "
+                            f"({', '.join(r['c'] + '/' + r['id'] for r in taken[:5])})")
+        return
+    if st["oldPhone"] and counts(st, st["oldPhone"]):
+        problems.append(f"Fresh install: {counts(st, st['oldPhone'])} things from Declan's old phone didn't come back "
+                        f"(still on the old phone's name: the app doesn't take them over with ConnectRestore yet)")
+    if per_device and st["otherPhone"] and not counts(st, st["otherPhone"]):
+        problems.append("Second phone: the work phone's things were taken over, but that phone is still on the server")
+
+
 def join_connect_app():
     """The Plenty Connect app first, joined to the household, as most people set up."""
     note("\n## Plenty Connect app first\n")
@@ -688,11 +768,7 @@ def scenarios():
         problems.append("Fresh install after Plenty Connect was joined: the app didn't join through Use Plenty Connect?")
         return
     first = on[-1]
-    if st["oldPhone"] and counts(st, st["oldPhone"]):
-        problems.append(f"Fresh install: {counts(st, st['oldPhone'])} things from Declan's old phone didn't come back "
-                        f"(still on the old phone's name: the app doesn't take them over with ConnectRestore yet)")
-    if st["otherPhone"] and not counts(st, st["otherPhone"]):
-        problems.append("Second phone: the work phone's things were taken over, but that phone is still on the server")
+    check_seeded(st)
     before = totals(st)
 
     # uninstall and install again
@@ -722,8 +798,8 @@ def scenarios():
     before = totals(st)
     second = live(st)[-1] if live(st) else None
 
-    # leave Plenty Connect in the app, then join again with a new code (the Plenty Connect row is below the fold in
-    # most apps, under a section heading of the same name: scroll to the row itself)
+    # leave Plenty Connect in the app, then join again with a new code (the Plenty Connect row is the first row of
+    # every app's settings since 0.20.0; find_scrolling starts from the top, and takes the row, not a heading)
     open_settings()
     n = find_scrolling("Plenty Connect")
     if n is not None:
@@ -778,7 +854,7 @@ def icons():
     note("\n## The icon on the home screen\n")
     shell("input keyevent KEYCODE_HOME")
     time.sleep(1)
-    shell(f"input swipe {x(0.5)} {y(0.8)} {x(0.5)} {y(0.17)} 300")
+    shell(f"input swipe {x(0.5)} {y(0.8)} {x(0.5)} {y(0.17)} 600")
     time.sleep(2)
     shot("app drawer")
 

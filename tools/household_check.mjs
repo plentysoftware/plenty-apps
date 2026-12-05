@@ -44,4 +44,14 @@ for (const c of colls) {
 }
 // the household's own phones (Declan's old phone and work phone, for every app): not the emulator's installs
 const seeded = [...Object.values(h.oldPhone ?? {}), ...Object.values(h.otherPhone ?? {})];
-console.log(JSON.stringify({ app, collections: colls, oldPhone: h.oldPhone[app] ?? null, otherPhone: h.otherPhone[app] ?? null, seeded, devices, records }));
+// Each thing the seeded phones sent, by its exact id: still there under that id, deleted, or gone (moved to a new id
+// by ConnectRestore), and which device wrote it last. Apps whose ids aren't per device (Voice Recorder, Files) can
+// only be followed this way; counting by id prefix would see none of them.
+const one = db.prepare('SELECT deleted, by, owner FROM records WHERE coll = ? AND id = ?');
+const follow = (list) => (list ?? []).map(({ c, id }) => {
+  const r = one.get(c, id);
+  return { c, id, exists: !!r && !r.deleted, deleted: !!r?.deleted, by: r?.by ?? null, mine: r?.owner === h.declan };
+});
+const seededIds = { old: follow(h.oldPhoneIds?.[app]), other: follow(h.otherPhoneIds?.[app]) };
+const perDevice = h.perDevice?.[app] ?? true;
+console.log(JSON.stringify({ app, collections: colls, oldPhone: h.oldPhone[app] ?? null, otherPhone: h.otherPhone[app] ?? null, seeded, devices, records, seededIds, perDevice }));
