@@ -408,7 +408,14 @@ val photoExtensions: Array<String>
         ".heif",
         ".apng",
         ".avif",
-        ".jxl"
+        ".jxl",
+        // Plenty Gallery 0.2.0's extra kinds, for every app
+        ".jfif",
+        ".jpe",
+        ".heics",
+        ".hif",
+        ".ico",
+        ".wbmp"
     )
 
 val videoExtensions: Array<String>
@@ -420,7 +427,19 @@ val videoExtensions: Array<String>
         ".3gp",
         ".mov",
         ".m4v",
-        ".3gpp"
+        ".3gpp",
+        // Plenty Gallery 0.2.0's extra kinds (not ".ts": that's also a TypeScript file)
+        ".mts",
+        ".m2ts",
+        ".mpg",
+        ".mpeg",
+        ".m2v",
+        ".flv",
+        ".f4v",
+        ".ogv",
+        ".3g2",
+        ".mpe",
+        ".vob"
     )
 
 val audioExtensions: Array<String>
@@ -444,7 +463,21 @@ val rawExtensions: Array<String>
         ".arw",
         ".rw2",
         ".cr2",
-        ".cr3"
+        ".cr3",
+        // Plenty Gallery 0.2.0's extra RAW kinds
+        ".raf",
+        ".pef",
+        ".srw",
+        ".nrw",
+        ".rwl",
+        ".srf",
+        ".sr2",
+        ".erf",
+        ".kdc",
+        ".mrw",
+        ".x3f",
+        ".3fr",
+        ".iiq"
     )
 
 val extensionsSupportingEXIF: Array<String>

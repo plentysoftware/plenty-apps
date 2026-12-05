@@ -274,13 +274,15 @@
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.App.MaterialAlertDialog</item>
     </style>
 
-    <style name="PinNumberStyle.Base">
+    <!-- not "PinNumberStyle.Base": a dotted name takes PinNumberStyle as its parent, and PinNumberStyle takes it,
+         which lint reports as a cycle (ResourceCycle) -->
+    <style name="PinNumberBase" parent="">
         <item name="android:gravity">center</item>
         <item name="android:padding">@dimen/small_margin</item>
         <item name="android:textSize">@dimen/big_text_size</item>
     </style>
 
-    <style name="PinNumberStyle" parent="PinNumberStyle.Base">
+    <style name="PinNumberStyle" parent="PinNumberBase">
         <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
     </style>
 

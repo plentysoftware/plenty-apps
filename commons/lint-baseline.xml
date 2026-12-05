@@ -2,23 +2,6 @@
 <issues format="6" by="lint 9.3.1" type="baseline" client="gradle" dependencies="false" name="AGP (9.3.1)" variant="all" version="9.3.1">
 
     <issue
-        id="ResourceCycle"
-        message="Style Resource definition cycle: PinNumberStyle => PinNumberStyle.Base => PinNumberStyle"
-        errorLine1="    &lt;style name=&quot;PinNumberStyle&quot; parent=&quot;PinNumberStyle.Base&quot;>"
-        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/styles.xml"
-            line="283"
-            column="34"
-            message="Reference from @style/PinNumberStyle to style/PinNumberStyle here"/>
-        <location
-            file="src/main/res/values/styles.xml"
-            line="277"
-            column="12"
-            message="Reference from @style/PinNumberStyle.Base to style/PinNumberStyle here"/>
-    </issue>
-
-    <issue
         id="ApplySharedPref"
         message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
         errorLine1="            prefs.edit().putBoolean(USE_ENGLISH, useEnglish).commit()"

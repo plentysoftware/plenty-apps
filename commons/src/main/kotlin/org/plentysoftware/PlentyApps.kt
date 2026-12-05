@@ -29,9 +29,11 @@ object PlentyApps {
     const val WARRANTY = "org.plentysoftware.warranty"
     const val GALLERY = "org.plentysoftware.gallery"
     const val PLANTS = "org.plentysoftware.plants"
+    /** Plenty Mail: Plenty Connect keeps a locked backup of its settings (never mail, never passwords). */
+    const val MAIL = "org.plentysoftware.mail"
 
     /** Every Plenty app that syncs with Plenty Connect, in the order the Connect app lists them. */
-    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, MAPS, CLOCK, RECORDER, WALLET, MUSIC, RECIPES, FILES, WARRANTY, GALLERY, PLANTS)
+    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, MAPS, CLOCK, RECORDER, WALLET, MUSIC, RECIPES, FILES, WARRANTY, GALLERY, PLANTS, MAIL)
 
     fun id(packageName: String) = packageName.removeSuffix(".debug")
 
