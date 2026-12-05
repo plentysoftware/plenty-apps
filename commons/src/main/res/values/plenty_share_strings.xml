@@ -19,8 +19,9 @@
     <string name="plenty_your_data">Your data</string>
     <string name="plenty_your_data_desc">Everything this app keeps is yours: copy it, move it, or bring it back.</string>
     <string name="plenty_your_data_note">Your things stay on this phone. Plenty Connect keeps your phones in step by itself, and Backups keeps copies on a schedule. Use this page for everything else: a copy of your own in a folder, moving to a new phone, sending to someone who isn\'t on your server, or opening files from another app.</string>
-    <string name="plenty_move_row_info">Save everything to a folder, share it to another app, or send it to a phone nearby with a QR code. Bring it back in from any of those.</string>
-    <string name="plenty_move_desc">Take everything out of %1$s, or bring it in.</string>
+    <string name="plenty_move_row_info">A full copy of everything in this app (all your data, every setting, your look and your Plenty Connect details), for a new phone. Save it to a folder, share it to another app, or send it to a phone nearby with a QR code, and bring it back in from any of those.</string>
+    <string name="plenty_move_desc">A full copy of everything in %1$s, for a new phone or a copy of your own.</string>
+    <string name="plenty_move_warning">⚠ This is everything in %1$s: all your data, every setting, your colours and look, and your Plenty Connect details (which server, what syncs). Anyone who gets the file can see all of it, so add a password when you\'re asked, or send it straight to your other phone. Passwords, app-lock codes and this phone\'s Plenty Connect key never go in it.\n\nOnly want some of it? Use Choose what to export on Your data instead.</string>
     <string name="plenty_move_out">Take a copy</string>
     <string name="plenty_move_in">Bring in</string>
     <string name="plenty_move_save">Save to a folder</string>
@@ -114,4 +115,11 @@
     <string name="plenty_share_someone">someone</string>
     <string name="plenty_share_from">Shared by %1$s</string>
     <string name="plenty_share_view_only_note">Shared with you to view. Ask %1$s if you need to change it.</string>
+
+    <string name="plenty_data_export_label">Export and import</string>
+    <string name="plenty_data_choose_export">Choose what to export</string>
+    <string name="plenty_data_choose_export_info">Tick exactly what goes in the file: each kind of your data, your settings (colours, layout and every option, the same as a settings file), and your Plenty Connect details. Tick only Settings to save just your settings. You can add a password before it\'s saved.</string>
+    <string name="plenty_data_choose_import">Choose what to import</string>
+    <string name="plenty_data_choose_import_info">Pick a file, then tick what to bring back from it. Works with files exported here, Move your data files, settings files, and other files this app can open (like contacts from another app).</string>
+    <string name="plenty_data_move_note">A full copy of absolutely everything in this app, for a new phone. Read the warning on the next page before you send it anywhere.</string>
 </resources>

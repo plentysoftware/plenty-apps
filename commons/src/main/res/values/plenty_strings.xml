@@ -146,7 +146,7 @@ Android only shows Allow restricted settings after it has said no once, which is
     <string name="plenty_privacy_promise_label">Our promise</string>
     <string name="plenty_privacy_promise">No ads, no account, no analytics and no tracking. Nothing is sent anywhere except where you send it: your own Plenty Connect server, an account you added, or a phone you share with. Android\'s cloud backup is turned off for this app, so your data doesn\'t end up in anyone\'s cloud by accident. The code is open for anyone to check.</string>
     <string name="plenty_advanced">Advanced</string>
-    <string name="plenty_advanced_desc">For tinkerers: your settings as a file, what\'s stored on this phone, and starting over.</string>
+    <string name="plenty_advanced_desc">For tinkerers: what\'s stored on this phone, and starting over. Your settings as a file are on Your data.</string>
     <string name="plenty_settings_file_label">Settings file</string>
     <string name="plenty_export_settings">Save my settings to a file</string>
     <string name="plenty_export_settings_info">Saves your settings (colours, layout, accessibility and the rest) as a plain JSON file you can read and edit, keep as a copy, or bring into another phone. It never holds your data or anything secret: no PINs, keys, passwords, tokens or server addresses.</string>
@@ -279,4 +279,21 @@ Android only shows Allow restricted settings after it has said no once, which is
     <string name="plenty_contacts_thing">contact card (.vcf)</string>
     <string name="plenty_set_default">Set as default</string>
     <string name="plenty_set_default_info">Make this the app that opens when you tap a %1$s.</string>
+
+    <!-- 6 Dec 2026: Permissions section, Notifications page, Send feedback menu, Your data -->
+    <string name="plenty_section_permissions">Permissions</string>
+    <string name="plenty_permissions_system">App permissions</string>
+    <string name="plenty_permissions_system_info">What this app is allowed to use (contacts, phone, storage...) and its other Android settings. Change any of them here; the app asks again only when it needs one.</string>
+    <string name="plenty_notifications_android_label">Android</string>
+    <string name="plenty_feedback_intro">Found a problem or have an idea? Tell us whichever way suits you.</string>
+    <string name="plenty_feedback_email">Email Plenty Software</string>
+    <string name="plenty_feedback_email_info">Writes to %1$s from your own email app. No account needed.</string>
+    <string name="plenty_feedback_github">Report on GitHub</string>
+    <string name="plenty_feedback_github_info">Opens a new report on this app\'s GitHub page, where anyone can follow it. Needs a free GitHub account.</string>
+    <string name="plenty_feedback_email_note">Your email app opens with the address and subject filled in. Say what happened, or what you\'d like.</string>
+    <string name="plenty_feedback_add_details">Add the app version and phone details</string>
+    <string name="plenty_feedback_details_body">App: %1$s %2$s\nPhone: %3$s\nAndroid: %4$s (API %5$d)</string>
+    <string name="plenty_feedback_write">Write email</string>
+    <string name="plenty_feedback_subject">%1$s feedback</string>
+    <string name="plenty_feedback_no_email">There\'s no email app on this phone. Write to %1$s from any email account.</string>
 </resources>

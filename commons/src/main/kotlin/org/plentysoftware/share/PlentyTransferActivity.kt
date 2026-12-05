@@ -90,6 +90,7 @@ class PlentyTransferActivity : BaseSimpleActivity() {
         val app = source?.appName ?: ""
         return SettingsPage(
             "move", s(R.string.plenty_move_data), R.drawable.plenty_ic_data, getString(R.string.plenty_move_desc, app), listOf(
+                SettingsSection(null, listOf(SettingsRow.Note(getString(R.string.plenty_move_warning, app)))),
                 SettingsSection(
                     s(R.string.plenty_move_out), listOf(
                         SettingsRow.Action(s(R.string.plenty_move_save), s(R.string.plenty_move_save_info)) { withExport { e ->
@@ -124,12 +125,19 @@ class PlentyTransferActivity : BaseSimpleActivity() {
         )
     }
 
+    /**
+     * Moving is everything (agreed 6 Dec 2026): all the app's data, every setting and look, and the Plenty Connect
+     * details, the same file as "Choose what to export" with every box ticked. The page says so plainly.
+     */
+    private fun everything(): PlentyExport =
+        PlentyEverything.export(this, PlentyEverything.parts(this).map { it.first }.toSet())
+
     private fun withExport(then: (PlentyExport) -> Unit) {
         val app = source ?: return
         toast(R.string.plenty_move_preparing)
         ensureBackgroundThread {
             val result = try {
-                app.export(this)
+                everything()
             } catch (e: Exception) {
                 runOnUiThread { toast(e.message ?: s(R.string.plenty_move_failed)) }
                 return@ensureBackgroundThread
@@ -145,7 +153,7 @@ class PlentyTransferActivity : BaseSimpleActivity() {
         toast(R.string.plenty_move_preparing)
         ensureBackgroundThread {
             val result = try {
-                app.export(this)
+                everything()
             } catch (e: Exception) {
                 runOnUiThread { toast(e.message ?: s(R.string.plenty_move_failed)) }
                 return@ensureBackgroundThread
@@ -283,14 +291,38 @@ class PlentyTransferActivity : BaseSimpleActivity() {
         PlentyProtect.openImportFile(this, file, name) { plain, plainName ->
             if (plain != file) file.delete()
             ensureBackgroundThread {
+                var restart = false
                 val message = try {
-                    app.importFile(this, plain, plainName)
+                    // a whole move (everything): every part in it comes back; anything else goes to the app's own import
+                    val opened = PlentyEverything.open(this, plain)
+                    if (opened == null) {
+                        app.importFile(this, plain, plainName)
+                    } else try {
+                        if (opened.manifest.optString("app") != packageName.removeSuffix(".debug")) {
+                            getString(R.string.plenty_everything_other_app, opened.manifest.optString("appName"))
+                        } else {
+                            val parts = opened.parts.toSet()
+                            restart = PlentyEverything.SETTINGS in parts
+                            PlentyEverything.import(this, opened, parts)
+                        }
+                    } finally {
+                        opened.close()
+                    }
                 } catch (e: Exception) {
                     e.message ?: s(R.string.plenty_move_failed)
                 } finally {
                     plain.delete()
                 }
-                runOnUiThread { done(message) }
+                runOnUiThread {
+                    if (restart && !isDestroyed && message != null) {
+                        org.plentysoftware.ui.PlentyDialogs.show(this, getString(R.string.plenty_move_data), message, getString(R.string.plenty_got_it), {
+                            // settings take effect when the app starts again
+                            packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(Intent.makeRestartActivityTask(it.component)) }
+                        })
+                    } else {
+                        done(message)
+                    }
+                }
             }
         }
     }
