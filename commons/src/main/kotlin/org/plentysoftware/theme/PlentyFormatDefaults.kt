@@ -31,12 +31,31 @@ object PlentyFormatDefaults {
     /** Countries that give temperatures in Fahrenheit. */
     private val FAHRENHEIT = setOf("US", "BS", "BZ", "KY", "PW", "LR", "FM", "MH")
 
-    /** A locale for [country] in the language people there mostly use with it (for its date and time patterns). */
+    /** Regions where English is the main language: their English conventions are the region's own. */
+    private val ENGLISH = setOf(
+        "AU", "NZ", "US", "GB", "IE", "CA", "ZA", "IN", "SG", "PH", "MY", "HK", "NG", "KE", "GH", "JM", "TT", "BS", "BZ",
+        "FJ", "PG", "WS", "TO", "VU", "SB", "KY", "BM", "MT", "UG", "ZW", "ZM", "BW", "NA", "PK", "LR", "PW", "FM", "MH",
+    )
+
+    /** The main language of regions that have several (otherwise the first, by name, that isn't English). */
+    private val MAIN = mapOf(
+        "BE" to "nl", "CH" to "de", "LU" to "fr", "CN" to "zh", "TW" to "zh", "NO" to "nb", "ES" to "es", "IL" to "he",
+        "FI" to "fi", "IQ" to "ar", "MA" to "ar", "DZ" to "ar", "SN" to "fr", "CM" to "fr", "RW" to "rw",
+    )
+
+    /**
+     * A locale for [country] in the language people there mostly write dates in (for its date and time patterns): English
+     * for English-speaking regions, else the region's main language.
+     */
     fun localeFor(country: String): Locale {
         val cc = country.uppercase(Locale.ROOT)
-        val all = Locale.getAvailableLocales().filter { it.country == cc && it.variant.isEmpty() && it.script.isEmpty() }
-        // English where the region has it (the apps are in English), else the first language listed for it
-        return all.firstOrNull { it.language == "en" } ?: all.firstOrNull() ?: Locale.Builder().setLanguage("en").setRegion(cc).build()
+        val all = Locale.getAvailableLocales().filter { it.country == cc && it.variant.isEmpty() && it.script.isEmpty() }.sortedBy { it.language }
+        val pick = when {
+            cc in ENGLISH -> all.firstOrNull { it.language == "en" }
+            cc in MAIN -> all.firstOrNull { it.language == MAIN[cc] }
+            else -> null
+        } ?: all.firstOrNull { it.language != "en" } ?: all.firstOrNull()
+        return pick ?: Locale.Builder().setLanguage("en").setRegion(cc).build()
     }
 
     fun forCountry(country: String): Defaults {
