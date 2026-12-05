@@ -13,7 +13,7 @@
 // calendar link.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { generateKeyPairSync, sign, randomBytes, randomUUID } from 'node:crypto';
+import { generateKeyPairSync, sign, randomBytes, randomUUID, createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync, openSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -77,19 +77,39 @@ async function phone(name, person, { app = 'talk', device = `${name}'s phone`, g
   const dev = { pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64url'), name: device, app, version: '0.11.0', install: randomBytes(16).toString('base64url') };
   if (group) dev.group = group;
   const j = await req('POST', '/api/v1/join', { code: inv.code, name, device: dev });
-  const call = async (method, path, body, raw) => {
+  const call = async (method, path, body, raw, type = 'audio/mp4') => {
     const bytes = raw ?? (body ? Buffer.from(JSON.stringify(body)) : Buffer.alloc(0));
     const t = String(Date.now());
     const n = randomBytes(18).toString('base64url');
     const s = sign('sha256', Buffer.from(signingString(method, path, t, n, bytes)), privateKey).toString('base64url');
-    const r = await fetch(BASE + path, { method, headers: { Authorization: `PlentyConnect1 d=${j.deviceId}, t=${t}, n=${n}, s=${s}`, 'Content-Type': raw ? 'audio/mp4' : 'application/json' }, body: bytes.length ? bytes : undefined });
+    const r = await fetch(BASE + path, { method, headers: { Authorization: `PlentyConnect1 d=${j.deviceId}, t=${t}, n=${n}, s=${s}`, 'Content-Type': raw ? type : 'application/json' }, body: bytes.length ? bytes : undefined });
     return r.json();
   };
+  // every change this phone sent, exactly ({ c, id }), so the check can follow each one (see household_check.mjs)
+  const sent = [];
   return {
-    person: j.person.id, device: j.deviceId, prefix: `${j.deviceId.slice(0, 12)}.`,
-    sync: (changes) => call('POST', '/api/v1/sync', { changes }),
+    person: j.person.id, device: j.deviceId, prefix: `${j.deviceId.slice(0, 12)}.`, sent,
+    sync: (changes) => {
+      sent.push(...changes.map((x) => ({ c: x.c, id: x.id })));
+      return call('POST', '/api/v1/sync', { changes });
+    },
     // a file (a recording's audio), as the apps send it: { hash, size }
-    upload: (bytes) => call('PUT', '/api/v1/files', null, bytes),
+    upload: (bytes, type) => call('PUT', '/api/v1/files', null, bytes, type),
+    // a big file in pieces (Plenty Connect 0.12, as the apps send files over 8 MiB): { hash, size }
+    uploadBig: async (bytes, type = 'audio/wav') => {
+      const sha = createHash('sha256').update(bytes).digest('base64url');
+      let st = await call('POST', '/api/v1/uploads', { size: bytes.length, sha, type });
+      if (st.error) throw new Error(`upload: ${JSON.stringify(st)}`);
+      let offset = st.offset ?? 0;
+      while (!st.done) {
+        const piece = bytes.subarray(offset, Math.min(bytes.length, offset + st.piece));
+        const a = await call('PUT', `/api/v1/uploads/${st.id}?offset=${offset}`, null, Buffer.from(piece), 'application/octet-stream');
+        if (a.error) throw new Error(`upload piece: ${JSON.stringify(a)}`);
+        if (a.done) return { hash: a.hash, size: bytes.length };
+        offset = a.offset;
+      }
+      return { hash: sha, size: bytes.length };
+    },
   };
 }
 
@@ -171,18 +191,64 @@ const talkSeeds = (p, label, n) => {
   return { talk: [contact, call, text], contacts: [contact], phone: [call], messages: [text] };
 };
 const extra = { old: {}, other: {} };
+// exactly what each seeded phone sent, per app
+const ids = { old: {}, other: {} };
 // Voice Recorder names recordings with a random id (the same on every phone), and each has an uploaded audio file
+const wav = (seconds, rate = 16000) => {
+  // a real WAV header (16-bit mono), then noise
+  const data = randomBytes(seconds * rate * 2);
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + data.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
+  h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(data.length, 40);
+  return Buffer.concat([h, data]);
+};
 const recording = async (ph, label) => {
   const audio = Buffer.concat([Buffer.from('ftypM4A '), randomBytes(4096)]);
   const f = await ph.upload(audio);
-  return [{ c: 'recordings', id: randomUUID(), base: 0, data: { name: `${label} (recording)`, file: f.hash, ext: 'm4a', seconds: 4, made: now - 2 * hour, size: f.size, starred: false, note: '' } }];
+  return [{ c: 'recordings', id: randomUUID(), base: 0, data: { name: `${label} (recording)`, file: f.hash, ext: 'm4a', format: 'm4a', seconds: 4, made: now - 2 * hour, size: f.size, starred: false, note: '' } }];
 };
+// Voice Recorder 0.5.0's details: a description, a transcript, markers, WAV and FLAC, and one over 40 MB (piece
+// uploads up, part downloads back), so restoring and rejoining have real things to lose
+const richRecordings = async (ph, label) => {
+  const out = [];
+  {
+    const a = wav(6);
+    const f = await ph.upload(a, 'audio/wav');
+    out.push({ c: 'recordings', id: randomUUID(), base: 0, data: {
+      name: `${label} (meeting, WAV)`, file: f.hash, ext: 'wav', format: 'wav', rate: 16000, channels: 1, bitrate: 256000, seconds: 6,
+      made: now - 5 * hour, size: f.size, starred: true, note: `${label}: the description of a meeting.`, description: `${label}: the description of a meeting.`,
+      transcript: [[0, 2500, 'Thanks for coming, everyone.'], [2600, 5800, 'First item: the school holidays.']], markers: [1200, 4100],
+      author: 'Declan', device: 'Old Pixel',
+    } });
+  }
+  {
+    const a = Buffer.concat([Buffer.from('fLaC'), randomBytes(64 * 1024)]);
+    const f = await ph.upload(a, 'audio/flac');
+    out.push({ c: 'recordings', id: randomUUID(), base: 0, data: {
+      name: `${label} (song idea, FLAC)`, file: f.hash, ext: 'flac', format: 'flac', rate: 44100, channels: 2, seconds: 3,
+      made: now - 6 * hour, size: f.size, starred: false, note: '', transcript: [], markers: [500],
+    } });
+  }
+  {
+    // a long lecture: 41 MiB of 16-bit mono at 16 kHz (about 22 minutes)
+    const a = wav(1345);
+    const f = await ph.uploadBig(a, 'audio/wav');
+    out.push({ c: 'recordings', id: randomUUID(), base: 0, data: {
+      name: `${label} (long lecture, WAV)`, file: f.hash, ext: 'wav', format: 'wav', rate: 16000, channels: 1, bitrate: 256000, seconds: 1345,
+      made: now - 30 * hour, size: f.size, starred: false, note: 'Over 40 MB: sent and fetched in pieces.', transcript: [[0, 4000, 'Welcome to the lecture.']], markers: [60000, 600000],
+    } });
+  }
+  return out;
+};
+/** Apps whose record ids aren't "<device prefix>.<id>": their things can only be followed by the exact ids sent. */
+const PER_DEVICE_IDS = { recorder: false, files: false };
 // Files keeps one settings record per person: its clouds
 const filesSettings = (person, label) => [{ c: 'settings', id: `files-${person}`, base: 0, data: { app: 'files', values: { clouds: [{ name: `${label} (WebDAV)`, url: 'https://dav.example.invalid/' }, { name: 'Home NAS', url: 'smb://10.0.2.2/share' }] } } }];
 const TALK = ['talk', 'contacts', 'phone', 'messages'];
 for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'recipes', 'warranty', 'plants', 'recorder', 'files', ...TALK]) {
   const old = await phone('Declan', declan, { app, device: 'Old Pixel', group: 'household-old-phone-of-declan' });
-  if (app === 'recorder') await old.sync(await recording(old, OLD));
+  if (app === 'recorder') await old.sync([...(await recording(old, OLD)), ...(await richRecordings(old, OLD))]);
   else if (app === 'files') await old.sync(filesSettings(declan, OLD));
   else if (TALK.includes(app)) await old.sync(talkSeeds(old.prefix, OLD, 1)[app]);
   else await old.sync(seeds(old.prefix, OLD, 1)[app]);
@@ -193,12 +259,17 @@ for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'reci
   else if (app !== 'files') await other.sync(seeds(other.prefix, OTHER, 2)[app]);
   extra.old[app] = old.prefix;
   extra.other[app] = other.prefix;
+  ids.old[app] = old.sent;
+  ids.other[app] = other.sent;
 }
 
 // Declan's own join code, for the app on the emulator
 const inv = await req('POST', '/api/v1/web/invite', { person: declan });
 writeFileSync(join(OUT, 'join.txt'), inv.link.replace(/h=[^&]+/, `h=${encodeURIComponent('http://10.0.2.2:8787')}`));
-writeFileSync(join(OUT, 'household.json'), JSON.stringify({ data, base: BASE, pass: PASS, declan, oldPhone: extra.old, otherPhone: extra.other, markers: { old: OLD, other: OTHER } }, null, 2));
+writeFileSync(join(OUT, 'household.json'), JSON.stringify({
+  data, base: BASE, pass: PASS, declan, oldPhone: extra.old, otherPhone: extra.other, markers: { old: OLD, other: OTHER },
+  oldPhoneIds: ids.old, otherPhoneIds: ids.other, perDevice: PER_DEVICE_IDS,
+}, null, 2));
 writeFileSync(join(OUT, 'household.md'), [
   '# The test household',
   '',
@@ -209,7 +280,8 @@ writeFileSync(join(OUT, 'household.md'), [
   '  Groceries list, a Wi-Fi note (view only), Aunty May (a family contact), a library card in Wallet.',
   `- Declan's old phone (removed from the server): one of each thing for every app, "${OLD} (…)". They must come back.`,
   `- Declan's work phone (still on the server): one of each, "${OTHER} (…)". They stay that phone's.`,
-  '- Recordings (with their audio): one from the old phone, one from the work phone, and "Sam\'s voice memo" shared with Declan, view only.',
+  '- Recordings (with their audio): from the old phone, a plain one, a WAV meeting with a description, transcript and markers, a FLAC',
+  '  song idea and a 41 MB WAV lecture (sent in pieces); one from the work phone; and "Sam\'s voice memo" shared with Declan, view only.',
   '- Recipes: a meal on the plan with each recipe. Warranty: a warranty. Plants: a home with a plant in it. Files: Declan\'s settings with two clouds, from the old phone.',
   '- Talk: a contact, a call and a text from each phone (and the same for Contacts, Phone and Messages on their own).',
   '',
