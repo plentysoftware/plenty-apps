@@ -283,6 +283,28 @@ async function showcase() {
     ]),
     maps: (p) => [['South Bank Parklands', -27.4778, 153.0228], ['Mt Coot-tha lookout', -27.4848, 152.9573], ['Noosa Main Beach', -26.3867, 153.0912]]
       .map(([name, lat, lon], i) => ({ c: 'places', id: `${p}p${i}`, base: 0, data: { name, lat, lon, note: '' } })),
+    plants: (p) => {
+      const home = `${p}ph1`;
+      const day = 24 * hour;
+      const plant = (i, name, scientific, family, spot, water, wateredDaysAgo, extra = {}) => ({
+        c: 'plants', id: `${p}pl${i}`, base: 0, data: {
+          name, scientific, family, homeId: home, spotId: spot, status: 'growing', careKey: '', every: { water, fertilise: 28 },
+          last: { water: now - wateredDaysAgo * day, fertilise: now - 10 * day }, snoozed: {}, toxicity: '', toxicNote: '', lightNeed: '',
+          potCm: 20, notes: '', photos: [], log: [{ id: `${p}lg${i}`, kind: 'water', at: now - wateredDaysAgo * day, by: 'Alex', text: '', photo: '' }],
+          parentId: '', sensor: '', dryBelow: 25, checkAt: 0, checkWhy: '', created: now - 60 * day, changed: now - wateredDaysAgo * day, ...extra,
+        },
+      });
+      return [
+        { c: 'planthomes', id: home, base: 0, data: { name: 'Home', place: 'Bohle Plains, Queensland', lat: -19.31, lon: 146.69, climate: 'tropical', created: now - 90 * day,
+          spots: [{ id: 's1', name: 'Lounge', light: 'medium', outdoors: false }, { id: 's2', name: 'Kitchen window', light: 'bright', outdoors: false }, { id: 's3', name: 'Back patio', light: 'bright', outdoors: true }] } },
+        plant(1, 'Monstera', 'Monstera deliciosa', 'Araceae', 's1', 7, 8, { toxicity: 'toxic' }),
+        plant(2, 'Peace lily', 'Spathiphyllum wallisii', 'Araceae', 's1', 5, 6, { toxicity: 'toxic' }),
+        plant(3, 'Basil', 'Ocimum basilicum', 'Lamiaceae', 's2', 2, 1),
+        plant(4, 'Devil\'s ivy', 'Epipremnum aureum', 'Araceae', 's2', 7, 2, { toxicity: 'toxic' }),
+        plant(5, 'Frangipani', 'Plumeria rubra', 'Apocynaceae', 's3', 10, 12),
+        plant(6, 'Bird of paradise', 'Strelitzia reginae', 'Strelitziaceae', 's3', 7, 3),
+      ];
+    },
     warranty: (p) => [
       ['Dishwasher', 'Bosch', 'Series 6', 'Kitchen', 'The Good Guys', -420, 1299, 2, 0, false],
       ['Laptop', 'Lenovo', 'ThinkPad T14', 'Computers', 'JB Hi-Fi', -340, 1849, 1, 0, false],
