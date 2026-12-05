@@ -755,9 +755,27 @@ object SharedPages {
         ),
     )
 
+    /**
+     * Turns App lock on or off, after the fingerprint, PIN or pattern. If the lock can't be shown on this phone (no
+     * fingerprint support Android lets the app use, a screen that can't host it), it says so instead of closing the app.
+     */
     fun toggleAppLock(activity: Activity, redraw: () -> Unit) {
         val config = activity.baseConfig
         val tab = if (config.isAppPasswordProtectionOn) config.appProtectionType else SHOW_ALL_TABS
+        fun cantLock() = org.plentysoftware.ui.PlentyDialogs.show(
+            activity, s(activity, R.string.plenty_app_lock), s(activity, R.string.plenty_app_lock_failed), s(activity, R.string.plenty_got_it), {},
+        )
+        // the lock's dialog hosts Android's fingerprint prompt, which needs a FragmentActivity
+        if (activity !is androidx.fragment.app.FragmentActivity || activity.isFinishing || activity.isDestroyed) return cantLock()
+        try {
+            showLockDialog(activity, config, tab, redraw)
+        } catch (_: Exception) {
+            // SecurityException (fingerprint not allowed), or the dialog couldn't be made: nothing changes
+            cantLock()
+        }
+    }
+
+    private fun showLockDialog(activity: Activity, config: org.fossify.commons.helpers.BaseConfig, tab: Int, redraw: () -> Unit) {
         SecurityDialog(activity = activity, requiredHash = config.appPasswordHash, showTabIndex = tab) { hash, type, success ->
             if (success) {
                 val wasOn = config.isAppPasswordProtectionOn

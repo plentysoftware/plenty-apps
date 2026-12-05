@@ -19,9 +19,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 
 /**
  * Export everything: one file with absolutely everything about the app, to keep or to move to a new phone.
@@ -139,59 +137,105 @@ object PlentyEverything {
             .put("interval", Connect.syncMinutes(context))
     }
 
-    /** The file: [parts] of what [parts] lists. Called away from the main thread. */
-    fun export(context: Context, parts: Set<String>): PlentyExport {
+    /** The file: [parts] of what [parts] lists. Called away from the main thread. See [exportChecked]. */
+    fun export(context: Context, parts: Set<String>): PlentyExport = exportChecked(context, parts).export
+
+    /** An Export everything file, and the parts that had to be left out (empty when everything went in). */
+    class Result(val export: PlentyExport, val skipped: List<PlentyEverythingZip.Skipped>) {
+        /** What was left out, in words for the person ("Your Plenty Notes data: it couldn't be read"), or null. */
+        fun skippedText(context: Context): String? {
+            if (skipped.isEmpty()) return null
+            val names = parts(context).toMap()
+            val app = PlentyData.app?.appName ?: appLabel(context)
+            val lines = skipped.joinToString("\n") { k ->
+                val name = names[k.id] ?: if (k.id == DATA) context.getString(R.string.plenty_everything_part_data, app) else k.id
+                context.getString(R.string.plenty_everything_skipped_line, name, k.problem)
+            }
+            return context.getString(R.string.plenty_everything_skipped, lines)
+        }
+    }
+
+    /**
+     * The file: [parts] of what [parts] lists, made one part at a time. If the app's own data can't be made, it's left
+     * out and the rest (settings, Plenty Connect details) still goes in: [Result.skipped] says what and why, for the
+     * person. Throws only when nothing asked for could go in, or the file itself couldn't be written (no room).
+     * Called away from the main thread.
+     */
+    fun exportChecked(context: Context, parts: Set<String>): Result {
         val app = PlentyData.app
         // made in a work file, the app's data copied in a piece at a time: any size
         val file = PlentyFiles.temp(context, ".plenty")
-        val included = JSONArray()
-        try {
-        ZipOutputStream(file.outputStream().buffered(256 * 1024)).use { zip ->
-            fun put(name: String, bytes: ByteArray) {
-                zip.putNextEntry(ZipEntry(name))
-                zip.write(bytes)
-                zip.closeEntry()
-            }
-            if (wantsData(parts) && app != null) {
-                val own = appParts(parts)
+        val list = ArrayList<PlentyEverythingZip.Part>()
+        if (wantsData(parts) && app != null) {
+            val own = appParts(parts)
+            list.add(PlentyEverythingZip.Part(DATA, listOf(DATA) + own.map { PART + it }) {
                 val e = if (own.isEmpty()) app.export(context) else app.export(context, own)
-                zip.putNextEntry(ZipEntry("data/" + e.fileName.substringAfterLast('/')))
-                e.writeTo(zip)
-                zip.closeEntry()
-                e.file?.takeIf { it.parentFile == PlentyFiles.workDir(context) }?.delete()
-                included.put(DATA)
-                own.forEach { included.put(PART + it) }
-            }
-            if (SETTINGS in parts) {
-                put("settings.json", settingsJson(context).toString(1).toByteArray())
-                included.put(SETTINGS)
-            }
-            if (CONNECT in parts) {
-                put("connect.json", connectJson(context).toString(1).toByteArray())
-                included.put(CONNECT)
-            }
-            val version = try {
-                context.packageManager.getPackageInfo(context.packageName, 0).versionName
-            } catch (_: Exception) {
-                null
-            }
-            put("manifest.json", JSONObject()
-                .put("plenty_everything", VERSION)
-                .put("app", context.packageName.removeSuffix(".debug"))
-                .put("appName", app?.appName ?: context.applicationInfo.loadLabel(context.packageManager).toString())
-                .put("version", version)
-                .put("made", System.currentTimeMillis())
-                .put("parts", included)
-                .toString(1).toByteArray())
+                PlentyEverythingZip.Entry("data/" + e.fileName.substringAfterLast('/').ifEmpty { "data" }, { out -> e.writeTo(out) }) {
+                    e.file?.takeIf { it.parentFile == PlentyFiles.workDir(context) }?.delete()
+                }
+            })
         }
+        if (SETTINGS in parts) list.add(PlentyEverythingZip.Part(SETTINGS, listOf(SETTINGS)) {
+            val bytes = settingsJson(context).toString(1).toByteArray()
+            PlentyEverythingZip.Entry("settings.json", { it.write(bytes) })
+        })
+        if (CONNECT in parts) list.add(PlentyEverythingZip.Part(CONNECT, listOf(CONNECT)) {
+            val bytes = connectJson(context).toString(1).toByteArray()
+            PlentyEverythingZip.Entry("connect.json", { it.write(bytes) })
+        })
+        val version = try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        } catch (_: Exception) {
+            null
+        }
+        val skipped = try {
+            PlentyEverythingZip.write(file.outputStream().buffered(256 * 1024), list) { included, skipped ->
+                JSONObject()
+                    .put("plenty_everything", VERSION)
+                    .put("app", context.packageName.removeSuffix(".debug"))
+                    .put("appName", app?.appName ?: appLabel(context))
+                    .put("version", version)
+                    .put("made", System.currentTimeMillis())
+                    .put("parts", JSONArray(included))
+                    .put("skipped", JSONArray(skipped.map { JSONObject().put("part", it.id).put("problem", it.problem) }))
+                    .toString(1).toByteArray()
+            }
         } catch (e: Exception) {
             file.delete()
             if (PlentyFiles.isFull(e)) throw java.io.IOException("There isn't room on this phone to make the file.")
             throw e
         }
+        val result = Result(PlentyExport(fileName(context), "application/zip", file), skipped)
+        if (list.isNotEmpty() && skipped.size == list.size) {
+            // nothing that was asked for could go in: there's no file worth saving
+            file.delete()
+            throw java.io.IOException(result.skippedText(context) ?: context.getString(R.string.plenty_move_failed))
+        }
+        return result
+    }
+
+    /**
+     * If [result] left a part out, says which and why, then [then] (Carry on) or [onCancel]; otherwise [then] at once.
+     * The file is still worth having: everything else is in it.
+     */
+    fun tellSkipped(activity: Activity, result: Result, onCancel: () -> Unit = {}, then: () -> Unit) {
+        val text = result.skippedText(activity) ?: return then()
+        if (activity.isFinishing || activity.isDestroyed) return
+        org.plentysoftware.ui.PlentyDialogs.show(activity, activity.getString(R.string.plenty_everything_skipped_title), text,
+            activity.getString(R.string.plenty_everything_carry_on), then, activity.getString(R.string.cancel), onCancel)
+            ?.setOnCancelListener { onCancel() }
+    }
+
+    private fun fileName(context: Context): String {
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val slug = (app?.kind ?: context.packageName.substringAfterLast('.'))
-        return PlentyExport("plenty-$slug-everything-$day.plenty", "application/zip", file)
+        val slug = (PlentyData.app?.kind ?: context.packageName.substringAfterLast('.'))
+        return "plenty-$slug-everything-$day.plenty"
+    }
+
+    private fun appLabel(context: Context) = try {
+        context.applicationInfo.loadLabel(context.packageManager).toString()
+    } catch (_: Exception) {
+        "Plenty app"
     }
 
     /**
@@ -266,45 +310,61 @@ object PlentyEverything {
         return Opened(m, files)
     }
 
-    /** Puts back the ticked [parts]. Returns what happened, in words. Called away from the main thread. */
+    /**
+     * Puts back the ticked [parts]. Returns what happened, in words. One part going wrong doesn't stop the others:
+     * its problem is said with the rest. Called away from the main thread.
+     */
     fun import(context: Context, opened: Opened, parts: Set<String>): String {
         val said = ArrayList<String>()
         val app = PlentyData.app
         if (SETTINGS in parts) opened.files["settings.json"]?.let {
-            val n = applySettings(context, JSONObject(String(it)))
-            said.add(context.getString(R.string.plenty_everything_did_settings, n))
+            try {
+                val n = applySettings(context, JSONObject(String(it)))
+                said.add(context.getString(R.string.plenty_everything_did_settings, n))
+            } catch (e: Exception) {
+                said.add(context.getString(R.string.plenty_everything_part_failed, context.getString(R.string.plenty_everything_part_settings), PlentyEverythingZip.problem(e)))
+            }
         }
         if (wantsData(parts) && app != null) {
-            val data = opened.data
-            val own = appParts(parts)
-            if (data != null) {
-                val name = data.first.removePrefix("data/")
-                (if (own.isEmpty()) app.importFile(context, data.second, name) else app.importFile(context, data.second, name, own))?.let { said.add(it) }
-            } else {
-                opened.files.entries.firstOrNull { it.key.startsWith("data/") }?.let { (name, bytes) ->
-                    val n = name.removePrefix("data/")
-                    if (own.isEmpty()) {
-                        app.import(context, bytes, n)?.let { said.add(it) }
-                    } else {
-                        val f = PlentyFiles.temp(context)
-                        try {
-                            f.writeBytes(bytes)
-                            app.importFile(context, f, n, own)?.let { said.add(it) }
-                        } finally {
-                            f.delete()
-                        }
-                    }
-                }
+            try {
+                importData(context, app, opened, appParts(parts))?.let { said.add(it) }
+            } catch (e: Exception) {
+                said.add(context.getString(R.string.plenty_everything_part_failed, context.getString(R.string.plenty_everything_part_data, app.appName), PlentyEverythingZip.problem(e)))
             }
         }
         if (CONNECT in parts) opened.files["connect.json"]?.let {
-            val o = JSONObject(String(it))
-            o.optInt("interval", 0).takeIf { m -> m in Connect.INTERVALS }?.let { m -> Connect.setSyncMinutes(context, m) }
-            if (!Connect.client(context).isJoined && o.optBoolean("joined")) {
-                said.add(context.getString(R.string.plenty_everything_did_connect, o.optString("house").ifEmpty { "Plenty Connect" }))
+            try {
+                val o = JSONObject(String(it))
+                o.optInt("interval", 0).takeIf { m -> m in Connect.INTERVALS }?.let { m -> Connect.setSyncMinutes(context, m) }
+                if (!Connect.client(context).isJoined && o.optBoolean("joined")) {
+                    said.add(context.getString(R.string.plenty_everything_did_connect, o.optString("house").take(80).ifEmpty { "Plenty Connect" }))
+                }
+            } catch (e: Exception) {
+                said.add(context.getString(R.string.plenty_everything_part_failed, context.getString(R.string.plenty_everything_part_connect), PlentyEverythingZip.problem(e)))
             }
         }
+        // parts the other phone couldn't put in the file
+        val left = opened.manifest.optJSONArray("skipped")
+        if (left != null && left.length() > 0) said.add(context.getString(R.string.plenty_everything_was_skipped))
         return said.joinToString("\n").ifEmpty { context.getString(R.string.plenty_everything_nothing) }
+    }
+
+    private fun importData(context: Context, app: PlentyDataSource, opened: Opened, own: Set<String>): String? {
+        val data = opened.data
+        if (data != null) {
+            val name = data.first.removePrefix("data/")
+            return if (own.isEmpty()) app.importFile(context, data.second, name) else app.importFile(context, data.second, name, own)
+        }
+        val (name, bytes) = opened.files.entries.firstOrNull { it.key.startsWith("data/") } ?: return null
+        val n = name.removePrefix("data/")
+        if (own.isEmpty()) return app.import(context, bytes, n)
+        val f = PlentyFiles.temp(context)
+        try {
+            f.writeBytes(bytes)
+            return app.importFile(context, f, n, own)
+        } finally {
+            f.delete()
+        }
     }
 }
 
@@ -347,14 +407,21 @@ class PlentyEverythingActivity : androidx.appcompat.app.AppCompatActivity() {
     private fun exportParts(parts: Set<String>) {
         toast(R.string.plenty_move_preparing)
         ensureBackgroundThread {
-            val e = try {
-                PlentyEverything.export(this, parts)
+            val result = try {
+                PlentyEverything.exportChecked(this, parts)
             } catch (ex: Exception) {
-                runOnUiThread { toast(ex.message ?: getString(R.string.plenty_move_failed)); finish() }
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    org.plentysoftware.ui.PlentyDialogs.show(this, getString(R.string.plenty_everything_export), ex.message ?: getString(R.string.plenty_move_failed), getString(R.string.plenty_got_it), { finish() })
+                        ?.setOnCancelListener { finish() }
+                }
                 return@ensureBackgroundThread
             }
+            val e = result.export
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
+                // a part that couldn't go in: say which, then carry on with the rest
+                PlentyEverything.tellSkipped(this, result, onCancel = { e.file?.delete(); finish() }) {
                 PlentyProtect.askExport(this, e) { locked ->
                     pending = locked
                     try {
@@ -364,6 +431,7 @@ class PlentyEverythingActivity : androidx.appcompat.app.AppCompatActivity() {
                         toast(R.string.system_service_disabled)
                         finish()
                     }
+                }
                 }
             }
         }

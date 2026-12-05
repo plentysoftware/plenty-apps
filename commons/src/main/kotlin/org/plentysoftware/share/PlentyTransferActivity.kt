@@ -127,40 +127,40 @@ class PlentyTransferActivity : BaseSimpleActivity() {
 
     /**
      * Moving is everything (agreed 6 Dec 2026): all the app's data, every setting and look, and the Plenty Connect
-     * details, the same file as "Choose what to export" with every box ticked. The page says so plainly.
+     * details, the same file as "Choose what to export" with every box ticked. The page says so plainly. If the app's
+     * data can't be made, the rest still goes and the person is told what was left out (see [PlentyEverything.exportChecked]).
      */
-    private fun everything(): PlentyExport =
-        PlentyEverything.export(this, PlentyEverything.parts(this).map { it.first }.toSet())
+    private fun everything(): PlentyEverything.Result =
+        PlentyEverything.exportChecked(this, PlentyEverything.parts(this).map { it.first }.toSet())
 
-    private fun withExport(then: (PlentyExport) -> Unit) {
-        val app = source ?: return
+    /** Makes the Move file away from the main thread, says if a part was left out, then hands it on. */
+    private fun withEverything(then: (PlentyExport) -> Unit) {
+        // (an app without data of its own still moves its settings and Plenty Connect details)
         toast(R.string.plenty_move_preparing)
         ensureBackgroundThread {
             val result = try {
                 everything()
             } catch (e: Exception) {
-                runOnUiThread { toast(e.message ?: s(R.string.plenty_move_failed)) }
+                runOnUiThread { done(e.message ?: s(R.string.plenty_move_failed)) }
                 return@ensureBackgroundThread
             }
-            // before it leaves the app: lock it with a password? (sending to a phone nearby is already encrypted)
-            runOnUiThread { if (!isDestroyed) PlentyProtect.askExport(this, result, then) }
+            runOnUiThread {
+                if (isDestroyed) {
+                    result.export.file?.delete()
+                    return@runOnUiThread
+                }
+                PlentyEverything.tellSkipped(this, result, onCancel = { result.export.file?.delete() }) { then(result.export) }
+            }
         }
+    }
+
+    private fun withExport(then: (PlentyExport) -> Unit) = withEverything { e ->
+        // before it leaves the app: lock it with a password? (sending to a phone nearby is already encrypted)
+        PlentyProtect.askExport(this, e, then)
     }
 
     /** Sending nearby: encrypted with a one-time key already, so no password to ask for. */
-    private fun withPlainExport(then: (PlentyExport) -> Unit) {
-        val app = source ?: return
-        toast(R.string.plenty_move_preparing)
-        ensureBackgroundThread {
-            val result = try {
-                everything()
-            } catch (e: Exception) {
-                runOnUiThread { toast(e.message ?: s(R.string.plenty_move_failed)) }
-                return@ensureBackgroundThread
-            }
-            runOnUiThread { if (!isDestroyed) then(result) }
-        }
-    }
+    private fun withPlainExport(then: (PlentyExport) -> Unit) = withEverything(then)
 
     private fun shareFile(e: PlentyExport) {
         val file = PlentyFileProvider.file(this, e.fileName)
@@ -180,9 +180,14 @@ class PlentyTransferActivity : BaseSimpleActivity() {
         startActivity(Intent.createChooser(intent, e.fileName))
     }
 
+    private val appName get() = source?.appName ?: try {
+        applicationInfo.loadLabel(packageManager).toString()
+    } catch (_: Exception) {
+        ""
+    }
+
     private fun sendNearby(e: PlentyExport) {
-        val app = source ?: return
-        val s = PlentyLan.send(packageName, app.appName, e) {
+        val s = PlentyLan.send(packageName, appName, e) {
             runOnUiThread { toast(R.string.plenty_move_nearby_done) }
         }
         if (s == null) {
@@ -202,7 +207,7 @@ class PlentyTransferActivity : BaseSimpleActivity() {
             contentDescription = getString(R.string.plenty_move_nearby_qr)
         })
         box.addView(TextView(this).apply {
-            text = getString(R.string.plenty_move_nearby_hint, app.appName)
+            text = getString(R.string.plenty_move_nearby_hint, appName)
             setTextColor(getProperTextColor())
             setPadding(0, pad / 2, 0, 0)
         })
@@ -262,7 +267,6 @@ class PlentyTransferActivity : BaseSimpleActivity() {
     }
 
     private fun importFrom(uri: Uri) {
-        if (source == null) return
         toast(R.string.plenty_move_receiving)
         ensureBackgroundThread {
             // copied in a piece at a time: any size, never all in memory
@@ -284,7 +288,7 @@ class PlentyTransferActivity : BaseSimpleActivity() {
     /** A work file that came in (picked, opened or sent nearby): asks for its password if it has one, then adds it. */
     private fun importWork(file: java.io.File, name: String?) {
         val app = source
-        if (isDestroyed || app == null) {
+        if (isDestroyed) {
             file.delete()
             return
         }
@@ -296,7 +300,7 @@ class PlentyTransferActivity : BaseSimpleActivity() {
                     // a whole move (everything): every part in it comes back; anything else goes to the app's own import
                     val opened = PlentyEverything.open(this, plain)
                     if (opened == null) {
-                        app.importFile(this, plain, plainName)
+                        app?.importFile(this, plain, plainName) ?: getString(R.string.plenty_everything_not_ours)
                     } else try {
                         if (opened.manifest.optString("app") != packageName.removeSuffix(".debug")) {
                             getString(R.string.plenty_everything_other_app, opened.manifest.optString("appName"))

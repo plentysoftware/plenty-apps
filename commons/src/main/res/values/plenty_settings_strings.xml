@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings for every Plenty app: the 0.20.0 round (order, Your data, Format, Permissions, About, safety fixes) -->
+<resources>
+    <string name="plenty_app_lock_failed">App lock can\'t be set up on this phone right now, so nothing was changed. Try again, or use a PIN or a pattern.</string>
+    <string name="plenty_everything_skipped_title">Part of it was left out</string>
+    <string name="plenty_everything_skipped">This couldn\'t go in the file:\n\n%1$s\n\nEverything else is in it. Carry on with what\'s there?</string>
+    <string name="plenty_everything_skipped_line">• %1$s (%2$s)</string>
+    <string name="plenty_everything_carry_on">Carry on</string>
+    <string name="plenty_everything_part_failed">%1$s couldn\'t come back: %2$s</string>
+    <string name="plenty_everything_was_skipped">Part of the other phone\'s data couldn\'t go in this file when it was made, so it isn\'t here. Everything that was in it has come back.</string>
+</resources>
