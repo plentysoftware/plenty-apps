@@ -152,6 +152,11 @@ const seeds = (p, label, n) => {
     maps: [{ c: 'places', id: id(`p${n}`), base: 0, data: { name: `${label} (place)`, lat: -19.3, lon: 146.7, note: label } }],
     clock: [{ c: 'alarms', id: id(`a${n}`), base: 0, data: { kind: 'alarm', hour: 6, minute: 30, days: [1, 2, 3, 4, 5], label: `${label} (alarm)`, on: false } }],
     wallet: [{ c: 'wallet', id: id(`w${n}`), base: 0, data: { kind: 'card', name: `${label} (card)`, number: '9999 0000', format: 'CODE_128', made: now } }],
+    warranty: [{ c: 'warranties', id: id(`wr${n}`), base: 0, data: { kind: 'warranty', name: `${label} (warranty)`, brand: 'Bosch', vendor: 'The Good Guys', purchaseDate: new Date(now - 100 * 24 * hour).toISOString().slice(0, 10), years: 2, months: 0, days: 0, lifetime: false, price: 499, currency: 'AUD', serials: [], tags: [], files: [], claims: [], archived: false, created: now, updated: now } }],
+    plants: [
+      { c: 'planthomes', id: id(`ph${n}`), base: 0, data: { name: `${label} (home)`, place: 'Bohle Plains, Queensland', lat: -19.31, lon: 146.69, climate: 'tropical', spots: [{ id: 's1', name: 'Lounge', light: 'medium', outdoors: false }], created: now } },
+      { c: 'plants', id: id(`pl${n}`), base: 0, data: { name: `${label} (plant)`, scientific: 'Monstera deliciosa', family: 'Araceae', homeId: id(`ph${n}`), spotId: 's1', status: 'growing', careKey: '', every: { water: 7 }, last: { water: now - 3 * 24 * hour }, snoozed: {}, photos: [], log: [], created: now, changed: now } },
+    ],
     recipes: [
       { c: 'recipes', id: id(`r${n}`), base: 0, data: { name: `${label} (recipe)`, ingredients: ['1 cup of rice'], steps: ['Cook it.'], created: now, modified: now } },
       { c: 'mealplan', id: id(`m${n}`), base: 0, data: { day: new Date(now + 24 * hour).toISOString().slice(0, 10), slot: 'dinner', recipe: id(`r${n}`), name: `${label} (meal)` } },
@@ -175,7 +180,7 @@ const recording = async (ph, label) => {
 // Files keeps one settings record per person: its clouds
 const filesSettings = (person, label) => [{ c: 'settings', id: `files-${person}`, base: 0, data: { app: 'files', values: { clouds: [{ name: `${label} (WebDAV)`, url: 'https://dav.example.invalid/' }, { name: 'Home NAS', url: 'smb://10.0.2.2/share' }] } } }];
 const TALK = ['talk', 'contacts', 'phone', 'messages'];
-for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'recipes', 'recorder', 'files', ...TALK]) {
+for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'recipes', 'warranty', 'plants', 'recorder', 'files', ...TALK]) {
   const old = await phone('Declan', declan, { app, device: 'Old Pixel', group: 'household-old-phone-of-declan' });
   if (app === 'recorder') await old.sync(await recording(old, OLD));
   else if (app === 'files') await old.sync(filesSettings(declan, OLD));
@@ -205,7 +210,7 @@ writeFileSync(join(OUT, 'household.md'), [
   `- Declan's old phone (removed from the server): one of each thing for every app, "${OLD} (…)". They must come back.`,
   `- Declan's work phone (still on the server): one of each, "${OTHER} (…)". They stay that phone's.`,
   '- Recordings (with their audio): one from the old phone, one from the work phone, and "Sam\'s voice memo" shared with Declan, view only.',
-  '- Recipes: a meal on the plan with each recipe. Files: Declan\'s settings with two clouds, from the old phone.',
+  '- Recipes: a meal on the plan with each recipe. Warranty: a warranty. Plants: a home with a plant in it. Files: Declan\'s settings with two clouds, from the old phone.',
   '- Talk: a contact, a call and a text from each phone (and the same for Contacts, Phone and Messages on their own).',
   '',
 ].join('\n'));
