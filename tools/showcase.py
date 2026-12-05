@@ -56,7 +56,7 @@ def tabs(root):
 
 def steps(mode, var):
     """A few scripted steps for an app that needs them before (or after) its pictures, from an environment variable:
-    tap:<text>, type:<text>, back, wait:<seconds>, shot:<caption>, separated by ;. For example Plenty Weather's
+    tap:<text>, type:<text>, back, hidekeys, wait:<seconds>, shot:<caption>, separated by ;. For example Plenty Weather's
     "tap:Use my location;wait:10", or Plenty Mail's setup guide (it has no bottom bar to walk through)."""
     for step in filter(None, (x.strip() for x in os.environ.get(var, "").split(";"))):
         kind, _, arg = step.partition(":")
@@ -77,6 +77,10 @@ def steps(mode, var):
             time.sleep(1)
         elif kind == "back":
             S.back()
+        elif kind == "hidekeys":
+            # Back only if the keyboard is up, so it doesn't leave the screen when it isn't
+            if "mInputShown=true" in (S.shell("dumpsys input_method | grep mInputShown") or ""):
+                S.back()
         elif kind == "wait":
             time.sleep(float(arg or 2))
         elif kind == "shot":
