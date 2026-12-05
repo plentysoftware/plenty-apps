@@ -40,6 +40,8 @@
         <package android:name="org.plentysoftware.warranty.debug" />
         <package android:name="org.plentysoftware.gallery" />
         <package android:name="org.plentysoftware.gallery.debug" />
+        <package android:name="org.plentysoftware.plants" />
+        <package android:name="org.plentysoftware.plants.debug" />
     </queries>
 
     <uses-feature
