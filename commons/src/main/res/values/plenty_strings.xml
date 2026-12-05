@@ -295,5 +295,5 @@ Android only shows Allow restricted settings after it has said no once, which is
     <string name="plenty_feedback_details_body">App: %1$s %2$s\nPhone: %3$s\nAndroid: %4$s (API %5$d)</string>
     <string name="plenty_feedback_write">Write email</string>
     <string name="plenty_feedback_subject">%1$s feedback</string>
-    <string name="plenty_feedback_no_email">There\'s no email app on this phone. Write to %1$s from any email account.</string>
+    <string name="plenty_feedback_no_email">There\'s no email app on this phone. The address is copied: write to %1$s from any email account.</string>
 </resources>
