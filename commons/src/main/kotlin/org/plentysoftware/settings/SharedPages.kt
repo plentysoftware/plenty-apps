@@ -567,7 +567,7 @@ object SharedPages {
     var issuesUrl: String = "https://github.com/plentysoftware/plenty-fdroid/issues"
 
     /** Where Send feedback's email goes. */
-    const val SUPPORT_EMAIL = "support@plentysoftware.org"
+    const val SUPPORT_EMAIL = PlentyFeedback.SUPPORT_EMAIL
 
     /**
      * Send feedback: email Plenty Software (no account needed) or report it on GitHub. Not everyone has GitHub, so
@@ -594,16 +594,20 @@ object SharedPages {
         "Plenty app"
     }
 
-    /** The details an email can carry, if ticked: the app and its version, the phone's model, the Android version. */
+    private fun versionOf(context: Context): Pair<String?, Long?> = try {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        @Suppress("DEPRECATION")
+        val code = if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        info.versionName to code
+    } catch (_: Exception) {
+        null to null
+    }
+
+    /** The details an email can carry, if ticked: the app and its version, the Android version, the phone's model. */
     fun feedbackDetails(context: Context): String {
-        val version = try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        } catch (_: Exception) {
-            null
-        }
-        val model = listOf(android.os.Build.MANUFACTURER, android.os.Build.MODEL).filter { it.isNotBlank() }
-            .let { if (it.size == 2 && it[1].startsWith(it[0], ignoreCase = true)) listOf(it[1]) else it }.joinToString(" ")
-        return s(context, R.string.plenty_feedback_details_body, appName(context), version ?: "?", model, android.os.Build.VERSION.RELEASE, android.os.Build.VERSION.SDK_INT)
+        val (version, code) = versionOf(context)
+        return PlentyFeedback.details(appName(context), version, code, android.os.Build.VERSION.RELEASE ?: "?", android.os.Build.VERSION.SDK_INT,
+            android.os.Build.MANUFACTURER ?: "", android.os.Build.MODEL ?: "")
     }
 
     private fun feedbackEmail(activity: Activity, app: String) {
@@ -616,13 +620,15 @@ object SharedPages {
             setTextColor(text)
             isChecked = false
             minHeight = dp(48)
+            buttonTintList = android.content.res.ColorStateList.valueOf(PlentyTheme.readableAccent(activity.getProperPrimaryColor(), org.plentysoftware.ui.PlentyUi.cardColor(activity), true))
         }
+        // exactly what the tick adds, shown before anything is sent
         val preview = android.widget.TextView(activity).apply {
             this.text = details
             textSize = 13f
-            alpha = 0.75f
-            setTextColor(text)
+            setTextColor(PlentyTheme.mix(text, org.plentysoftware.ui.PlentyUi.cardColor(activity), 0.25f))
             setPadding(dp(32), 0, 0, dp(8))
+            contentDescription = s(activity, R.string.plenty_feedback_details_preview, details)
         }
         val box = android.widget.LinearLayout(activity).apply {
             orientation = android.widget.LinearLayout.VERTICAL
@@ -640,16 +646,23 @@ object SharedPages {
             .setTitle(s(activity, R.string.plenty_feedback_email))
             .setView(android.widget.ScrollView(activity).apply { addView(box) })
             .setPositiveButton(s(activity, R.string.plenty_feedback_write)) { _, _ ->
-                val body = if (tick.isChecked) "\n\n\n--\n$details" else ""
-                val mail = android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:"))
+                val subject = PlentyFeedback.subject(app, versionOf(activity).first)
+                val body = PlentyFeedback.body(if (tick.isChecked) details else null)
+                // the address in the mailto: link itself (some email apps ignore the extras), and in the extras too
+                val mail = android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse(PlentyFeedback.mailto(SUPPORT_EMAIL, subject, body)))
                     .putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf(SUPPORT_EMAIL))
-                    .putExtra(android.content.Intent.EXTRA_SUBJECT, s(activity, R.string.plenty_feedback_subject, app))
+                    .putExtra(android.content.Intent.EXTRA_SUBJECT, subject)
                     .putExtra(android.content.Intent.EXTRA_TEXT, body)
                 try {
                     activity.startActivity(mail)
                 } catch (_: Exception) {
-                    // no email app: say where to write instead
-                    org.plentysoftware.ui.PlentyDialogs.show(activity, s(activity, R.string.plenty_feedback_email), s(activity, R.string.plenty_feedback_no_email, SUPPORT_EMAIL), s(activity, R.string.plenty_got_it), {})
+                    // no email app: the address is copied, so it can go in any email
+                    try {
+                        val clip = activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clip.setPrimaryClip(android.content.ClipData.newPlainText(SUPPORT_EMAIL, SUPPORT_EMAIL))
+                    } catch (_: Exception) {
+                    }
+                    android.widget.Toast.makeText(activity, s(activity, R.string.plenty_feedback_no_email, SUPPORT_EMAIL), android.widget.Toast.LENGTH_LONG).show()
                 }
             }
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)

@@ -22,22 +22,10 @@ object PlentySettingsFile {
     /** Settings files that hold settings (not data, not secrets). */
     private val FILES = setOf("Prefs")
 
-    /** Never written to the file, and never read from one, whatever it says. */
-    private val SECRET = Regex("(?i)(password|passcode|pin|hash|pattern|token|secret|key|cookie|session|protection|server|address|url|lock_timestamp|retry|countdown)")
+    fun isSecret(name: String) = PlentySettingsRules.isSecret(name)
 
-    fun isSecret(name: String) = SECRET.containsMatchIn(name)
-
-    /**
-     * Settings about this phone, not about how you like the app: folders and storage on it (SAF tree URIs, SD and USB
-     * paths), root access, what happened last on it, and this app's Plenty Connect and first-time setup state. Never
-     * written to a settings file or sent to another phone (Move your data, sync), and never taken from one. Apps with
-     * more of their own (Files' columns) check those too.
-     */
-    private val THIS_PHONE_ONLY = Regex(
-        "(?i)(root|(^|_)uri($|_)|(^|_)tree($|_)|otg|^sd_|sd_card|volume|internal_storage|external_storage|_path$|^path_|^was_|^last_|temporarily|^plenty_connect|^plenty_welcome)"
-    )
-
-    fun isThisPhoneOnly(name: String) = THIS_PHONE_ONLY.containsMatchIn(name)
+    /** See [PlentySettingsRules.isThisPhoneOnly]. Apps with more of their own (Files' columns) check those too. */
+    fun isThisPhoneOnly(name: String) = PlentySettingsRules.isThisPhoneOnly(name)
 
     fun toJson(context: Context): JSONObject {
         val root = JSONObject().put("plenty_settings", VERSION).put("app", context.packageName)
@@ -51,53 +39,83 @@ object PlentySettingsFile {
         return root
     }
 
-    /** Applies a settings file. Returns how many settings were changed; unknown or secret ones are skipped. */
+    /**
+     * Applies a settings file. Returns how many settings were changed. Only settings this app already has, each as
+     * the same kind of value and a value it can use ([PlentySettingsRules]); secret and this-phone-only ones are
+     * never taken. Throws only if it isn't a settings file at all.
+     */
     fun fromJson(context: Context, json: JSONObject): Int {
         require(json.optInt("plenty_settings", 0) in 1..VERSION) { "not a Plenty settings file" }
         var count = 0
         FILES.forEach { file ->
             val values = json.optJSONObject(file) ?: return@forEach
-            val prefs = context.getSharedPreferences(file, Context.MODE_PRIVATE)
-            val current = prefs.all
-            val edit = prefs.edit()
-            values.keys().forEach { k ->
-                if (isSecret(k) || isThisPhoneOnly(k)) return@forEach
-                val now = current[k]
-                // Only settings this app already knows, and only as the same kind of value.
-                when (now) {
-                    is Boolean -> values.optBoolean(k).let { edit.putBoolean(k, it); count++ }
-                    is Int -> (values.opt(k) as? Number)?.let { edit.putInt(k, clamp(k, it.toInt())); count++ }
-                    is Long -> (values.opt(k) as? Number)?.let { edit.putLong(k, it.toLong()); count++ }
-                    is Float -> (values.opt(k) as? Number)?.let { edit.putFloat(k, it.toFloat()); count++ }
-                    // Text settings can break the app if they're wrong (a date format, say), so only known good values.
-                    is String -> (values.opt(k) as? String)?.takeIf { okText(k, it) }?.let { edit.putString(k, it); count++ }
-                    null -> if (k.startsWith("plenty_")) {
-                        when (val v = values.opt(k)) {
-                            is Boolean -> { edit.putBoolean(k, v); count++ }
-                            is Int -> { edit.putInt(k, clamp(k, v)); count++ }
-                        }
-                    }
-                }
-            }
-            edit.apply()
+            val incoming = LinkedHashMap<String, PlentySettingsRules.Value>()
+            values.keys().forEach { k -> plainValue(values.opt(k))?.let { incoming[k] = it } }
+            count += applyTo(context.getSharedPreferences(file, Context.MODE_PRIVATE), incoming)
         }
         return count
     }
 
-    /** Choices kept in range, whatever a file says. */
-    private val RANGES = mapOf(
-        "font_size" to 0..3, "plenty_theme_mode" to 0..3, "plenty_style" to 0..1, "plenty_roundness" to 0..3,
-        "plenty_density" to 0..2, "plenty_tab_labels" to 0..1,
-    )
-
-    fun clamp(key: String, v: Int) = RANGES[key]?.let { v.coerceIn(it) } ?: v
-
-    private val DATE_FORMATS = setOf("dd.MM.yyyy", "dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd", "d MMMM yyyy", "MMMM d yyyy", "MM-dd-yyyy", "dd-MM-yyyy", "yyyyMMdd")
-
-    fun okText(key: String, v: String) = when (key) {
-        "date_format" -> v in DATE_FORMATS
-        else -> false
+    /** Writes what [PlentySettingsRules.accept] lets in. Returns how many. Never throws for a bad value. */
+    fun applyTo(prefs: android.content.SharedPreferences, incoming: Map<String, PlentySettingsRules.Value>, anyKeys: Boolean = false): Int {
+        val accepted = PlentySettingsRules.accept(prefs.all, incoming, anyKeys)
+        if (accepted.isEmpty()) return 0
+        val edit = prefs.edit()
+        accepted.forEach { (k, v) ->
+            when (v) {
+                is Boolean -> edit.putBoolean(k, v)
+                is Int -> edit.putInt(k, v)
+                is Long -> edit.putLong(k, v)
+                is Float -> edit.putFloat(k, v)
+                is String -> edit.putString(k, v)
+                is Set<*> -> edit.putStringSet(k, v.map { it.toString() }.toSet())
+            }
+        }
+        edit.apply()
+        return accepted.size
     }
+
+    /** A value from a plain settings file (JSON as it is). */
+    fun plainValue(o: Any?): PlentySettingsRules.Value? = when (o) {
+        is Boolean -> PlentySettingsRules.Value.Bool(o)
+        is Int -> PlentySettingsRules.Value.Whole(o.toLong())
+        is Long -> PlentySettingsRules.Value.Whole(o)
+        is Float -> PlentySettingsRules.Value.Decimal(o.toDouble())
+        is Double -> PlentySettingsRules.Value.Decimal(o)
+        is String -> PlentySettingsRules.Value.Text(o)
+        is org.json.JSONArray -> texts(o)
+        else -> null
+    }
+
+    /** A value from Export everything's settings part ({"t": kind, "v": value}). */
+    fun typedValue(o: JSONObject?): PlentySettingsRules.Value? {
+        if (o == null) return null
+        val v = o.opt("v")
+        return when (o.optString("t")) {
+            "b" -> (v as? Boolean)?.let { PlentySettingsRules.Value.Bool(it) }
+            "i", "l" -> when (v) {
+                is Int -> PlentySettingsRules.Value.Whole(v.toLong())
+                is Long -> PlentySettingsRules.Value.Whole(v)
+                is Double -> PlentySettingsRules.Value.Decimal(v)
+                else -> null
+            }
+            "f" -> (v as? Number)?.let { PlentySettingsRules.Value.Decimal(it.toDouble()) }
+            "s" -> (v as? String)?.let { PlentySettingsRules.Value.Text(it) }
+            "set" -> (v as? org.json.JSONArray)?.let { texts(it) }
+            else -> null
+        }
+    }
+
+    private fun texts(a: org.json.JSONArray): PlentySettingsRules.Value? {
+        if (a.length() > PlentySettingsRules.MAX_SET) return null
+        val out = LinkedHashSet<String>()
+        for (i in 0 until a.length()) out.add(a.opt(i) as? String ?: return null)
+        return PlentySettingsRules.Value.Texts(out)
+    }
+
+    fun clamp(key: String, v: Int) = PlentySettingsRules.clamp(key, v)
+
+    fun okText(key: String, v: String) = PlentySettingsRules.textOk(key, v)
 
     fun export(activity: Activity) = activity.startActivity(Intent(activity, PlentySettingsFileActivity::class.java).putExtra("mode", "export"))
     fun import(activity: Activity) = activity.startActivity(Intent(activity, PlentySettingsFileActivity::class.java).putExtra("mode", "import"))

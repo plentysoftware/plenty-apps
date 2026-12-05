@@ -90,7 +90,11 @@ class PlentyTransferActivity : BaseSimpleActivity() {
         val app = source?.appName ?: ""
         return SettingsPage(
             "move", s(R.string.plenty_move_data), R.drawable.plenty_ic_data, getString(R.string.plenty_move_desc, app), listOf(
-                SettingsSection(null, listOf(SettingsRow.Note(getString(R.string.plenty_move_warning, app)))),
+                SettingsSection(null, listOf(
+                    SettingsRow.Note(getString(R.string.plenty_move_warning, app)),
+                    // a phone on an older version hands the file to the app's own import, which can't read it
+                    SettingsRow.Note(s(R.string.plenty_move_same_version)),
+                )),
                 SettingsSection(
                     s(R.string.plenty_move_out), listOf(
                         SettingsRow.Action(s(R.string.plenty_move_save), s(R.string.plenty_move_save_info)) { withExport { e ->
