@@ -66,4 +66,21 @@ object ConnectProtocol {
 
     fun authorization(deviceId: String, t: Long, nonce: String, signature: ByteArray): String =
         "PlentyConnect1 d=$deviceId, t=$t, n=$nonce, s=${b64u(signature)}"
+
+    /** Signing version 2 (Plenty Connect 0.20.0): the encrypted link's header is signed too (security review F-01). */
+    const val VERSION_2 = "plenty-connect-v2"
+
+    /**
+     * The text a phone signs with version 2: version 1's six lines (with "v2"), then the X-Plenty-Box header exactly as
+     * sent, or "-" when the request has no box. Signing it means nobody on the way can swap in their own key and read
+     * the answer. [bodyHash]: for a streamed upload, the X-Content-SHA256 value instead of the body's hash.
+     */
+    fun signingStringV2(method: String, pathWithQuery: String, t: Long, nonce: String, body: ByteArray?, boxHeader: String?, bodyHash: String? = null): String =
+        "$VERSION_2\n${method.uppercase()}\n$pathWithQuery\n$t\n$nonce\n${bodyHash ?: b64u(sha256(body ?: ByteArray(0)))}\n${boxHeader?.trim()?.ifEmpty { null } ?: "-"}"
+
+    fun authorizationV2(deviceId: String, t: Long, nonce: String, signature: ByteArray): String =
+        "PlentyConnect1 d=$deviceId, t=$t, n=$nonce, s=${b64u(signature)}, v=2"
+
+    /** Whether a server's "signing" list (from /api/v1/box, or hello's signing.versions) includes version 2. */
+    fun signsV2(versions: List<Int>?): Boolean = versions?.contains(2) == true
 }
