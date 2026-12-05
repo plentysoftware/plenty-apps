@@ -24,7 +24,6 @@ import org.plentysoftware.theme.PlentyTheme
 import org.fossify.commons.R
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.databinding.PlentyActivitySettingsBinding
-import org.fossify.commons.dialogs.RadioGroupDialog
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getBottomNavigationBackgroundColor
 import org.fossify.commons.extensions.getProperBackgroundColor
@@ -33,7 +32,6 @@ import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.getTextSize
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.helpers.NavigationIcon
-import org.fossify.commons.models.RadioItem
 import org.fossify.commons.views.MyMaterialSwitch
 
 /**
@@ -518,17 +516,19 @@ class PlentySettingsScreen(
         return row.options().firstOrNull { it.first == current }?.second
     }
 
+    /** A choice opens the shared picker: Settings-style rows with a tick on the one that's set now, and Cancel. */
     @Suppress("UNCHECKED_CAST")
     private fun pickChoice(row: SettingsRow.Choice<*>) {
         val choice = row as SettingsRow.Choice<Any?>
         val options = choice.options()
-        val items = ArrayList(options.mapIndexed { index, option -> RadioItem(index, option.second) })
         val checked = options.indexOfFirst { it.first == choice.get() }
-        RadioGroupDialog(activity, items, checked) { picked ->
-            choice.set(options[picked as Int].first)
-            onChanged(row)
-            draw()
-        }
+        org.plentysoftware.ui.PlentyDialogs.choose(activity, row.title, null, options.map { option ->
+            org.plentysoftware.ui.PlentyChoice(option.second) {
+                choice.set(option.first)
+                onChanged(row)
+                draw()
+            }
+        }, picked = checked)
     }
 
     private fun showInfo(title: String, info: String) {

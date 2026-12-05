@@ -277,6 +277,24 @@ object PlentyTheme {
         return color
     }
 
+    /**
+     * Softer words (hints in search boxes and text fields, the line under a list row) in [text]'s colour, faded
+     * toward [behind] as far as they can go while still reading at [needed]:1 against it (WCAG 2.2 AA: 4.5:1). Fades
+     * at most [softest] of the way. [behind] is the actual colour the words sit on (the card, the search box), opaque.
+     * If even the full [text] colour doesn't reach [needed], black or white, whichever reads better.
+     */
+    fun readableHint(text: Int, behind: Int, needed: Double = 4.5, softest: Float = 0.5f): Int {
+        val back = behind or 0xFF000000.toInt()
+        val ink = text or 0xFF000000.toInt()
+        var amount = softest
+        while (amount > 0f) {
+            val c = mix(ink, back, amount)
+            if (contrastRatio(c, back) >= needed) return c
+            amount -= 0.05f
+        }
+        return if (contrastRatio(ink, back) >= needed) ink else onColor(back)
+    }
+
     fun contrastRatio(a: Int, b: Int): Double {
         val la = luminance(a) + 0.05
         val lb = luminance(b) + 0.05
