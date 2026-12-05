@@ -1,35 +1,36 @@
 # build-p1-shared-base: failure
 
-- commit: fc6bbc470239867947757947c562c26c3e8202b8
+- commit: 111b410391502f2b48d6b0cbb6299eee41f11bc3
 - ref: p1-shared-base
-- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47582511009
-- time: 2026-12-05T23:29:03Z
+- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47582714431
+- time: 2026-12-05T23:31:06Z
 
 ## Errors
 ```
-e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/SharedPages.kt:769:121 Return type mismatch: expected 'Unit', actual 'AlertDialog?'.
-
-> Task :commons:compileReleaseKotlin FAILED
-w: The argument '-Xcontext-parameters' is redundant for the current language version 2.4.
-e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/SharedPages.kt:769:121 Return type mismatch: expected 'Unit', actual 'AlertDialog?'.
+e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/SharedPages.kt:782:121 Return type mismatch: expected 'Unit', actual 'AlertDialog?'.
 
 > Task :commons:compileDebugKotlin FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796513272588.json
 
+> Task :commons:compileReleaseKotlin FAILED
 --
+e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/SharedPages.kt:782:121 Return type mismatch: expected 'Unit', actual 'AlertDialog?'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796513413003.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
+
 FAILURE: Build completed with 2 failures.
 
 1: Task failed with an exception.
 -----------
 * What went wrong:
-Execution failed for task ':commons:compileReleaseKotlin' (registered by plugin 'com.android.internal.library').
+Execution failed for task ':commons:compileDebugKotlin' (registered by plugin 'com.android.internal.library').
 > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
    > Kotlin compiler: RETURN_TYPE_MISMATCH
        Kotlin compiler error
          Return type mismatch: expected 'Unit', actual 'AlertDialog?'.
 --
 * What went wrong:
-Execution failed for task ':commons:compileDebugKotlin' (registered by plugin 'com.android.internal.library').
+Execution failed for task ':commons:compileReleaseKotlin' (registered by plugin 'com.android.internal.library').
 > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
    > Kotlin compiler: RETURN_TYPE_MISMATCH
        Kotlin compiler error
@@ -61,9 +62,9 @@ Add android.sync.suppressAgpWarnings=UNSUPPORTED_PROJECT_OPTION_USE to the gradl
 > Task :commons:processReleaseNavigationResources
 > Task :commons:generateReleaseAssets UP-TO-DATE
 > Task :commons:mergeReleaseAssets
-> Task :commons:javaPreCompileRelease
 > Task :commons:prepareLintJarForPublish
 > Task :commons:prepareReleaseArtProfile
+> Task :commons:javaPreCompileRelease
 > Task :commons:writeReleaseAarMetadata
 > Task :commons:mapReleaseSourceSetPaths
 
@@ -95,17 +96,17 @@ Add android.sync.suppressAgpWarnings=UNSUPPORTED_PROJECT_OPTION_USE to the gradl
 > Task :commons:kspDebugKotlin
 > Task :commons:kspReleaseKotlin
 > Task :commons:extractReleaseAnnotations
-> Task :commons:compileReleaseKotlin
+
 > Task :commons:compileDebugKotlin
 w: The argument '-Xcontext-parameters' is redundant for the current language version 2.4.
-e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/SharedPages.kt:769:121 Return type mismatch: expected 'Unit', actual 'AlertDialog?'.
+e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/SharedPages.kt:782:121 Return type mismatch: expected 'Unit', actual 'AlertDialog?'.
+
+> Task :commons:compileDebugKotlin FAILED
 
 > Task :commons:compileReleaseKotlin FAILED
 w: The argument '-Xcontext-parameters' is redundant for the current language version 2.4.
-e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/SharedPages.kt:769:121 Return type mismatch: expected 'Unit', actual 'AlertDialog?'.
-
-> Task :commons:compileDebugKotlin FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796513272588.json
+e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/SharedPages.kt:782:121 Return type mismatch: expected 'Unit', actual 'AlertDialog?'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796513413003.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
 
@@ -114,12 +115,12 @@ FAILURE: Build completed with 2 failures.
 1: Task failed with an exception.
 -----------
 * What went wrong:
-Execution failed for task ':commons:compileReleaseKotlin' (registered by plugin 'com.android.internal.library').
+Execution failed for task ':commons:compileDebugKotlin' (registered by plugin 'com.android.internal.library').
 > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
    > Kotlin compiler: RETURN_TYPE_MISMATCH
        Kotlin compiler error
          Return type mismatch: expected 'Unit', actual 'AlertDialog?'.
-         Location: /home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/SharedPages.kt:769
+         Location: /home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/SharedPages.kt:782
 
 * Try:
 > Run with --stacktrace option to get the stack trace.
@@ -131,12 +132,12 @@ Execution failed for task ':commons:compileReleaseKotlin' (registered by plugin 
 2: Task failed with an exception.
 -----------
 * What went wrong:
-Execution failed for task ':commons:compileDebugKotlin' (registered by plugin 'com.android.internal.library').
+Execution failed for task ':commons:compileReleaseKotlin' (registered by plugin 'com.android.internal.library').
 > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
    > Kotlin compiler: RETURN_TYPE_MISMATCH
        Kotlin compiler error
          Return type mismatch: expected 'Unit', actual 'AlertDialog?'.
-         Location: /home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/SharedPages.kt:769
+         Location: /home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/SharedPages.kt:782
 
 * Try:
 > Run with --stacktrace option to get the stack trace.
@@ -151,6 +152,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD FAILED in 1m 15s
+BUILD FAILED in 56s
 35 actionable tasks: 35 executed
 ```
