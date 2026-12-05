@@ -39,8 +39,9 @@ object PlentyEverything {
     const val CONNECT = "connect"
 
     /**
-     * Settings files never put in the file: the Plenty Connect key and device, what's in step with the server (it
-     * points at this phone's own records, so a new phone fetches it again), Android's own, crash reports.
+     * Settings files never written from a file, whatever it says: the Plenty Connect key and device, what's in step
+     * with the server, Android's own, crash reports. (Only the shared settings file and the app's own added ones are
+     * used at all, see [PlentySettingsFile.sources]; this is a second guard.)
      */
     private val SKIP_FILES = Regex("(?i)^(plenty_connect.*|plenty_calendar_household|plenty_family_contacts|.*_sync|androidx.*|WorkManager.*|com\\.google.*|_has_set_default.*|.*crash.*)$")
 
@@ -71,17 +72,23 @@ object PlentyEverything {
     /** Does a tick list ask for any of the app's data? */
     private fun wantsData(parts: Set<String>) = DATA in parts || parts.any { it.startsWith(PART) }
 
-    private fun prefsDir(context: Context) = File(context.applicationInfo.dataDir, "shared_prefs")
-
-    /** Every setting, typed, so a new phone gets exactly the same. Secrets are left out. */
+    /**
+     * Every setting, typed, so a new phone gets exactly the same: the shared settings file and the app's own added
+     * ones ([PlentySettingsFile.sources]), never anything secret or about this phone only (folders, storage paths,
+     * what happened last on it).
+     */
     fun settingsJson(context: Context): JSONObject {
         val root = JSONObject()
-        prefsDir(context).listFiles()?.filter { it.name.endsWith(".xml") }?.forEach { f ->
-            val name = f.name.removeSuffix(".xml")
-            if (SKIP_FILES.containsMatchIn(name)) return@forEach
+        PlentySettingsFile.sources().forEach { src ->
+            if (SKIP_FILES.containsMatchIn(src.name)) return@forEach
             val out = JSONObject()
-            context.getSharedPreferences(name, Context.MODE_PRIVATE).all.toSortedMap().forEach { (k, v) ->
-                if (v == null || PlentySettingsFile.isSecret(k)) return@forEach
+            val all = try {
+                src.open(context).all
+            } catch (_: Exception) {
+                return@forEach
+            }
+            all.toSortedMap().forEach { (k, v) ->
+                if (v == null || PlentySettingsFile.isSecret(k) || PlentySettingsFile.isThisPhoneOnly(k)) return@forEach
                 val typed = when (v) {
                     is Boolean -> JSONObject().put("t", "b").put("v", v)
                     is Int -> JSONObject().put("t", "i").put("v", v)
@@ -93,7 +100,7 @@ object PlentyEverything {
                 }
                 if (typed != null) out.put(k, typed)
             }
-            if (out.length() > 0) root.put(name, out)
+            if (out.length() > 0) root.put(src.name, out)
         }
         return root
     }
@@ -106,13 +113,14 @@ object PlentyEverything {
      */
     fun applySettings(context: Context, json: JSONObject): Int {
         var n = 0
-        json.keys().forEach { file ->
-            if (SKIP_FILES.containsMatchIn(file) || file.contains('/') || file.contains("..") || file.length > 120) return@forEach
-            val values = json.optJSONObject(file) ?: return@forEach
+        // only the settings files this app has said are settings: anything else in the file is ignored
+        PlentySettingsFile.sources().forEach { src ->
+            if (SKIP_FILES.containsMatchIn(src.name)) return@forEach
+            val values = json.optJSONObject(src.name) ?: return@forEach
             val incoming = LinkedHashMap<String, org.plentysoftware.settings.PlentySettingsRules.Value>()
             values.keys().forEach { k -> PlentySettingsFile.typedValue(values.optJSONObject(k))?.let { incoming[k] = it } }
             n += try {
-                PlentySettingsFile.applyTo(context.getSharedPreferences(file, Context.MODE_PRIVATE), incoming)
+                PlentySettingsFile.applyTo(src.open(context), incoming, src.anyKeys)
             } catch (_: Exception) {
                 0
             }

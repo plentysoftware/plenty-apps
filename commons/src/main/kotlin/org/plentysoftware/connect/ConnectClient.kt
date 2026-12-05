@@ -67,15 +67,18 @@ class ConnectClient(context: Context, private val app: String, private val appVe
 
     /**
      * Fetches the server's key for the encrypted link and checks it: against the fingerprint from the QR code
-     * when there is one, and that it's the same server. Null for an older server that has no key.
+     * when there is one, and that it's the same server. Null for an older server that has no key. The second value:
+     * whether the key can be trusted as the server's (its fingerprint matched the QR code, or it came over https).
      */
-    private fun fetchBoxKey(addresses: List<String>, serverId: String?, fingerprint: String?): String? {
+    private fun fetchBoxKey(addresses: List<String>, serverId: String?, fingerprint: String?): Pair<String, Boolean>? {
         val raw = try {
             sendRaw("GET", "/api/v1/box", null, addresses, signed = false, box = null)
         } catch (e: ConnectException) {
             if (e.status == 404 && fingerprint == null) return null
             throw e
         }
+        // sendRaw notes the address that answered
+        val viaHttps = prefs.getString(LAST, null)?.startsWith("https://", ignoreCase = true) == true
         val o = json.parseToJsonElement(String(raw)).jsonObject
         val key = o["key"]?.jsonPrimitive?.contentOrNull ?: return null
         val id = o["serverId"]?.jsonPrimitive?.contentOrNull
@@ -83,22 +86,54 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         if (fingerprint != null && ConnectBox.fingerprint(key) != fingerprint) {
             throw ConnectException("box", "The server's key doesn't match the QR code, so this phone didn't send anything. Show a new QR code and try again.")
         }
-        return key
+        return key to (fingerprint != null || viaHttps)
     }
 
-    /** A box for the next request, learning the server's key first if this phone joined before 0.2.0. */
+    /**
+     * Whether this phone must join the server again: it joined before encryption (Plenty Connect 0.2.0), and the
+     * server's key couldn't be checked (it came over plain http, so anyone on the way could have put in their own).
+     * Encryption is required from 0.20.0, so such a phone can't sync until it scans a new QR code.
+     */
+    val needsRejoin: Boolean
+        get() = isJoined && (prefs.getBoolean(REJOIN, false) || learnedUnchecked())
+
+    /** A key this phone learned on first use, before 0.20.0 (no record that it was checked). */
+    private fun learnedUnchecked() = prefs.getString(BOX, null) != null && !prefs.contains(BOX_CHECKED) && prefs.getLong(BOX_TRIED, 0) > 0
+
+    private fun rejoin() = ConnectException(
+        "rejoin",
+        "This phone joined ${serverName ?: "your Plenty Connect server"} before its link was encrypted. To keep syncing, join again: " +
+            "on the server's web page, make a QR code for this phone, then scan it in Settings, Plenty Connect.",
+    )
+
+    /**
+     * A box for the next request. The server's key comes from joining (checked against the QR code). A phone that
+     * joined before 0.2.0 has none: it's learned here only over https (the certificate vouches for it); over http it
+     * can't be checked, so the phone is asked to join again ([needsRejoin]). Null only for a server too old to have a
+     * key at all (then plain requests go to your own network or https only, see [once]).
+     */
     private fun boxFor(addresses: List<String>): ConnectBox? {
-        var key = boxKey
-        if (key == null && System.currentTimeMillis() - prefs.getLong(BOX_TRIED, 0) > BOX_RETRY) {
-            prefs.edit().putLong(BOX_TRIED, System.currentTimeMillis()).apply()
-            key = try {
-                fetchBoxKey(addresses, prefs.getString(SERVER, null), null)
-            } catch (e: IOException) {
-                null
-            }
-            if (key != null) prefs.edit().putString(BOX, key).apply()
+        if (needsRejoin) {
+            if (!prefs.getBoolean(REJOIN, false)) prefs.edit().putBoolean(REJOIN, true).apply()
+            throw rejoin()
         }
-        return key?.let { ConnectBox.forServer(it) }
+        boxKey?.let { return ConnectBox.forServer(it) }
+        val now = System.currentTimeMillis()
+        if (prefs.getBoolean(NO_BOX, false) && now - prefs.getLong(BOX_TRIED, 0) < BOX_RETRY) return null
+        prefs.edit().putLong(BOX_TRIED, now).apply()
+        val found = fetchBoxKey(addresses, prefs.getString(SERVER, null), null)
+        if (found == null) {
+            // a server older than 0.2.0: no key to learn (asked again in a day, in case it's been updated)
+            prefs.edit().putBoolean(NO_BOX, true).apply()
+            return null
+        }
+        val (key, checked) = found
+        if (!checked) {
+            prefs.edit().putBoolean(REJOIN, true).apply()
+            throw rejoin()
+        }
+        prefs.edit().putString(BOX, key).putBoolean(BOX_CHECKED, true).remove(NO_BOX).apply()
+        return ConnectBox.forServer(key)
     }
 
     /** Join with what a QR code held. `name` is used if the code wasn't made for a particular person. */
@@ -117,10 +152,13 @@ class ConnectClient(context: Context, private val app: String, private val appVe
             })
         }
         val order = ConnectProtocol.addressOrder(link.home, link.away, null)
-        val key = fetchBoxKey(order, link.serverId, link.keyFingerprint)
+        val found = fetchBoxKey(order, link.serverId, link.keyFingerprint)
+        val key = found?.first
         val out = send("POST", "/api/v1/join", json.encodeToString(JsonObject.serializer(), body).toByteArray(), order, signed = false, box = key?.let { ConnectBox.forServer(it) })
         val o = out.jsonObject
         val addresses = o["addresses"]?.jsonObject
+        // joining again (a phone that joined before encryption): start afresh
+        prefs.edit().clear().apply()
         prefs.edit()
             .putString(SERVER, o["serverId"]?.jsonPrimitive?.contentOrNull)
             .putString(DEVICE, o["deviceId"]?.jsonPrimitive?.contentOrNull)
@@ -130,6 +168,9 @@ class ConnectClient(context: Context, private val app: String, private val appVe
             .putString(HOME, addresses?.get("home")?.jsonPrimitive?.contentOrNull ?: link.home)
             .putString(AWAY, addresses?.get("away")?.jsonPrimitive?.contentOrNull ?: link.away)
             .putString(BOX, key)
+            // the key came at joining: checked against the QR code (or https), or the code had none (an old server)
+            .putBoolean(BOX_CHECKED, found?.second ?: false)
+            .putBoolean(NO_BOX, key == null)
             .putString(DEVICE_NAME, o["deviceName"]?.jsonPrimitive?.contentOrNull ?: deviceName)
             .putString(RESTORE, (o["restore"] as? kotlinx.serialization.json.JsonArray)?.toString())
             .putLong(HEARD, System.currentTimeMillis())
@@ -167,7 +208,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
      */
     fun preview(link: ConnectProtocol.JoinLink): Preview? {
         val order = ConnectProtocol.addressOrder(link.home, link.away, null)
-        val key = fetchBoxKey(order, link.serverId, link.keyFingerprint)
+        val key = fetchBoxKey(order, link.serverId, link.keyFingerprint)?.first
         val body = buildJsonObject { put("code", link.code) }
         val o = try {
             send("POST", "/api/v1/join/preview", json.encodeToString(JsonObject.serializer(), body).toByteArray(), order, signed = false, box = key?.let { ConnectBox.forServer(it) }).jsonObject
@@ -271,7 +312,7 @@ class ConnectClient(context: Context, private val app: String, private val appVe
      */
     fun uploadStream(path: String, size: Long, sha256: String, type: String = "application/octet-stream", open: () -> java.io.InputStream): JsonElement {
         if (!isJoined) throw ConnectException("not-joined", "This phone isn't connected to a Plenty Connect server.")
-        val order = ConnectProtocol.addressOrder(home, away, lastWorked).filter { org.plentysoftware.PlentyNet.safeToUse(it.trimEnd('/') + path) }
+        val order = ConnectProtocol.addressOrder(home, away, lastWorked).filter { org.plentysoftware.PlentyNet.safeToConnect(it.trimEnd('/') + path) }
         if (order.isEmpty()) throw ConnectException("insecure", "Big files are only sent at home or over https. Try again at home.")
         var lastError: IOException? = null
         for (base in order) {
@@ -398,6 +439,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
      * [hash] before it becomes [dest]. Call from a background thread.
      */
     fun downloadFile(hash: String, dest: java.io.File, onProgress: ((got: Long, size: Long) -> Unit)? = null) {
+        // the hash comes from a record (which others in the household can write): it goes in the address, so only a hash
+        checkHash(hash)
         val part = java.io.File(dest.path + ".part")
         val info = try {
             call("GET", "/api/v1/files/$hash/info").jsonObject
@@ -436,6 +479,10 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         }
     }
 
+    private fun checkHash(hash: String) {
+        if (!HASH.matches(hash)) throw ConnectException("hash", "That file's details are damaged, so it wasn't fetched.")
+    }
+
     private fun sha256Of(file: java.io.File): String {
         val md = java.security.MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
@@ -457,6 +504,12 @@ class ConnectClient(context: Context, private val app: String, private val appVe
 
     /** Whether this phone's requests are encrypted (the server's key is known). */
     val isEncrypted: Boolean get() = boxKey != null
+
+    /**
+     * Whether the server's key was checked: against the QR code's fingerprint, or over https. Keys from joining
+     * before this was noted count as checked unless they were learned on first use (see [needsRejoin]).
+     */
+    val isKeyChecked: Boolean get() = boxKey != null && prefs.getBoolean(BOX_CHECKED, prefs.getLong(BOX_TRIED, 0) == 0L)
 
     private fun send(method: String, path: String, body: ByteArray?, addresses: List<String>, signed: Boolean, contentType: String = "application/json", box: ConnectBox? = null): JsonElement {
         val raw = sendRaw(method, path, body, addresses, signed, contentType, box)
@@ -489,7 +542,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         val url = base.trimEnd('/') + path
         // Plain http is only for your own network, unless the link itself is encrypted (the server's key is
         // known, so what's sent and what comes back can't be read or changed on the way).
-        if (box == null && !org.plentysoftware.PlentyNet.safeToUse(url)) {
+        // (a name is looked up: "nas.lan" must really be on your network, not just sound like it)
+        if (box == null && !org.plentysoftware.PlentyNet.safeToConnect(url)) {
             throw ConnectException("insecure", "This server's away-from-home address isn't encrypted (http). Use an https address, or update the server, so nothing is sent in the open.")
         }
         if (!url.startsWith("https://", true) && !url.startsWith("http://", true)) throw ConnectException("address", "That isn't a web address.")
@@ -540,7 +594,9 @@ class ConnectClient(context: Context, private val app: String, private val appVe
                 val code = err?.get("error")?.jsonPrimitive?.contentOrNull ?: "server"
                 val message = err?.get("message")?.jsonPrimitive?.contentOrNull ?: "The server answered $status."
                 // taken off the server, or a newer install of this app on this phone took over: not joined any more
-                if (code == "removed" || code == "replaced") prefs.edit().clear().apply()
+                // (only when the answer is surely the server's: encrypted, or over https. On plain http anything on the
+                // network could say "removed" and make the phone forget its join.)
+                if ((code == "removed" || code == "replaced") && (box != null || url.startsWith("https://", ignoreCase = true))) prefs.edit().clear().apply()
                 throw ConnectException(code, message, status)
             }
             return bytes
@@ -587,5 +643,12 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         /** Files up to this size go in one request; bigger ones in pieces ([uploadFile]). */
         const val SMALL_FILE = 8L * 1024 * 1024
         const val BOX_RETRY = 24 * 60 * 60 * 1000L
+        /** The server's key was checked (QR fingerprint or https). Missing on keys learned on first use before 0.20.0. */
+        const val BOX_CHECKED = "box_checked"
+        /** This phone must join again (its key couldn't be checked). */
+        const val REJOIN = "rejoin"
+        /** The server is older than 0.2.0 and has no key. */
+        const val NO_BOX = "no_box"
+        val HASH = Regex("^[A-Za-z0-9_-]{43}$")
     }
 }

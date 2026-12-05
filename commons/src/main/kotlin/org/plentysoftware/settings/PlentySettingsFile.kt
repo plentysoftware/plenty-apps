@@ -19,8 +19,40 @@ import java.io.File
 object PlentySettingsFile {
     const val VERSION = 1
 
-    /** Settings files that hold settings (not data, not secrets). */
-    private val FILES = setOf("Prefs")
+    /**
+     * A file of settings the app keeps: its name (the key in settings files and Move files) and how to open it.
+     * [anyKeys]: it holds the app's own entries rather than fixed settings (Talk's call notes), so entries this phone
+     * doesn't have yet are taken from a Move file too; such files go in Move and Export everything, not in a plain
+     * settings file, and Reset all settings leaves them alone.
+     */
+    class Source(val name: String, val anyKeys: Boolean = false, val open: (Context) -> android.content.SharedPreferences)
+
+    /** The shared settings file every app has (Fossify's and Plenty's settings). */
+    const val MAIN_FILE = "Prefs"
+
+    /**
+     * Settings the app keeps in other files, added by the app when it starts (Application.onCreate), with [addFile].
+     * Only these and [MAIN_FILE] go in settings files, Move and Export everything, and only these come back: any
+     * other file in an incoming file is ignored.
+     */
+    @Volatile
+    var extraFiles: List<Source> = emptyList()
+
+    /**
+     * Adds a settings file of the app's own. [open] defaults to the app's normal settings storage; Clock passes its
+     * device-protected one (`{ it.createDeviceProtectedStorageContext().getSharedPreferences("plenty_clock", 0) }`).
+     */
+    fun addFile(name: String, anyKeys: Boolean = false, open: ((Context) -> android.content.SharedPreferences)? = null) {
+        require(name.isNotEmpty() && name != MAIN_FILE && !name.contains('/')) { "not a settings file name" }
+        val source = Source(name, anyKeys, open ?: { c -> c.getSharedPreferences(name, Context.MODE_PRIVATE) })
+        extraFiles = extraFiles.filter { it.name != name } + source
+    }
+
+    /** Every settings file that may go out and come back, the shared one first. */
+    fun sources(): List<Source> = listOf(Source(MAIN_FILE) { c -> c.getSharedPreferences(MAIN_FILE, Context.MODE_PRIVATE) }) + extraFiles
+
+    /** Only the settings files (not the entries files), for the plain settings file and Reset. */
+    private fun settingsSources() = sources().filter { !it.anyKeys }
 
     fun isSecret(name: String) = PlentySettingsRules.isSecret(name)
 
@@ -29,12 +61,17 @@ object PlentySettingsFile {
 
     fun toJson(context: Context): JSONObject {
         val root = JSONObject().put("plenty_settings", VERSION).put("app", context.packageName)
-        FILES.forEach { file ->
+        settingsSources().forEach { src ->
             val out = JSONObject()
-            context.getSharedPreferences(file, Context.MODE_PRIVATE).all.toSortedMap().forEach { (k, v) ->
+            val all = try {
+                src.open(context).all
+            } catch (_: Exception) {
+                emptyMap<String, Any?>()
+            }
+            all.toSortedMap().forEach { (k, v) ->
                 if (!isSecret(k) && !isThisPhoneOnly(k) && v != null && v !is Set<*>) out.put(k, v)
             }
-            root.put(file, out)
+            root.put(src.name, out)
         }
         return root
     }
@@ -47,11 +84,15 @@ object PlentySettingsFile {
     fun fromJson(context: Context, json: JSONObject): Int {
         require(json.optInt("plenty_settings", 0) in 1..VERSION) { "not a Plenty settings file" }
         var count = 0
-        FILES.forEach { file ->
-            val values = json.optJSONObject(file) ?: return@forEach
+        settingsSources().forEach { src ->
+            val values = json.optJSONObject(src.name) ?: return@forEach
             val incoming = LinkedHashMap<String, PlentySettingsRules.Value>()
             values.keys().forEach { k -> plainValue(values.opt(k))?.let { incoming[k] = it } }
-            count += applyTo(context.getSharedPreferences(file, Context.MODE_PRIVATE), incoming)
+            count += try {
+                applyTo(src.open(context), incoming)
+            } catch (_: Exception) {
+                0
+            }
         }
         return count
     }
@@ -138,10 +179,15 @@ object PlentySettingsFile {
     fun reset(activity: Activity) {
         PlentyDialogs.show(activity, activity.getString(R.string.plenty_reset_settings), activity.getString(R.string.plenty_reset_settings_sure),
             activity.getString(R.string.plenty_reset), {
-                val prefs = activity.getSharedPreferences("Prefs", Context.MODE_PRIVATE)
-                val edit = prefs.edit()
-                prefs.all.keys.filter { !isSecret(it) }.forEach { edit.remove(it) }
-                edit.apply()
+                settingsSources().forEach { src ->
+                    try {
+                        val prefs = src.open(activity)
+                        val edit = prefs.edit()
+                        prefs.all.keys.filter { !isSecret(it) }.forEach { edit.remove(it) }
+                        edit.apply()
+                    } catch (_: Exception) {
+                    }
+                }
                 PlentyTheme.apply(activity)
                 activity.recreate()
             }, activity.getString(R.string.cancel))
