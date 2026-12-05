@@ -60,6 +60,8 @@ class PlentySettingsScreen(
     private lateinit var search: EditText
 
     fun onCreate() {
+        // before anything reads the intent: an outside app's page or extras are dropped (see [isFromInside])
+        if (!isFromInside(activity)) dropOutsideExtras(activity)
         binding = PlentyActivitySettingsBinding.inflate(activity.layoutInflater)
         activity.setContentView(binding.root)
         // The search bar stays put while the rows under it are redrawn, so typing never loses its place.
@@ -74,6 +76,9 @@ class PlentySettingsScreen(
     }
 
     fun onResume() {
+        // Only the app itself may open a page other than the main one: Android's "app settings" link and every other
+        // app land on the main page, whatever they asked for (see [isFromInside]).
+        if (!isFromInside(activity)) dropOutsideExtras(activity)
         pageId = activity.intent.getStringExtra(EXTRA_PAGE) ?: MAIN
         page = pages(pageId) ?: pages(MAIN) ?: return
         // every app's main page has the same sections in the same order (SharedPages.main): a debug build that drifted
@@ -89,10 +94,13 @@ class PlentySettingsScreen(
         draw()
     }
 
-    /** Whether this is the app's settings screen: the one that answers Android's "app settings" (APPLICATION_PREFERENCES). */
+    /**
+     * Whether this is the app's settings screen: the one that answers Android's "app settings" (APPLICATION_PREFERENCES),
+     * itself or through an activity-alias (then the alias's [android.content.pm.ActivityInfo.targetActivity] is it).
+     */
     private fun isAppSettings(): Boolean = try {
         val i = Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(activity.packageName)
-        activity.packageManager.queryIntentActivities(i, 0).any { it.activityInfo.name == activity.javaClass.name }
+        activity.packageManager.queryIntentActivities(i, 0).any { (it.activityInfo.targetActivity ?: it.activityInfo.name) == activity.javaClass.name }
     } catch (_: Exception) {
         false
     }
@@ -521,12 +529,83 @@ class PlentySettingsScreen(
             .apply { activity.setupDialogStuff(view, this, titleText = title) }
     }
 
+    /**
+     * Opening settings from outside the app.
+     *
+     * Each app's settings activity answers Android's "app settings" link (APPLICATION_PREFERENCES), so it has to be
+     * reachable from other apps. Deep pages (Plenty Connect's leave and rejoin, Reset all settings, Your data's
+     * import) must not be: another app could open them over itself to trick someone into a tap. So:
+     *
+     *  - This screen only follows [EXTRA_PAGE] (and keeps the intent's other extras) when the intent came from inside
+     *    the app: it names this activity's own class (an alias's name or an action means outside), there's no
+     *    APPLICATION_PREFERENCES action, and either the activity isn't exported or the intent carries this run's
+     *    private token (which [open] adds). Anything else opens the main page with the extras dropped.
+     *  - Each app's manifest makes the settings activity private and gives Android an exported alias instead
+     *    (Phase 2, every app):
+     *
+     * ```xml
+     * <activity
+     *     android:name=".activities.SettingsActivity"
+     *     android:exported="false" />                       <!-- was true, with the intent-filter below -->
+     * <activity-alias
+     *     android:name=".activities.SettingsEntry"
+     *     android:exported="true"
+     *     android:label="@string/settings"
+     *     android:targetActivity=".activities.SettingsActivity">
+     *     <intent-filter>
+     *         <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+     *         <category android:name="android.intent.category.DEFAULT" />
+     *     </intent-filter>
+     * </activity-alias>
+     * ```
+     *
+     *    (the alias must come after its target in the manifest). Inside the app nothing changes: [open] targets
+     *    the class itself. The debug-build shape check still finds the screen through the alias's targetActivity.
+     *  - Until an app's manifest has the alias, its activity is still exported and the token does the job (after
+     *    Android restarts the app, a page reopened from history lands on the main page, which is harmless).
+     */
     companion object {
         const val EXTRA_PAGE = "plenty_settings_page"
         const val MAIN = "main"
+        private const val EXTRA_TOKEN = "plenty_settings_token"
+
+        /** A secret for this run of the app: other apps can't know it, so an intent carrying it came from inside. */
+        private val token: String by lazy {
+            ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        }
 
         fun open(activity: Activity, screen: Class<out Activity>, pageId: String) {
-            activity.startActivity(Intent(activity, screen).putExtra(EXTRA_PAGE, pageId))
+            activity.startActivity(Intent(activity, screen).putExtra(EXTRA_PAGE, pageId).putExtra(EXTRA_TOKEN, token))
+        }
+
+        /** Whether [activity]'s intent came from inside the app (see the notes above). Apps can check this too. */
+        fun isFromInside(activity: Activity): Boolean {
+            val intent = activity.intent ?: return false
+            if (intent.action == Intent.ACTION_APPLICATION_PREFERENCES) return false
+            val component = intent.component ?: return false
+            if (component.packageName != activity.packageName || component.className != activity.javaClass.name) return false
+            val tokenOk = try {
+                intent.getStringExtra(EXTRA_TOKEN) == token
+            } catch (_: Exception) {
+                false // a bundle that can't be read (another app's class in it)
+            }
+            if (tokenOk) return true
+            // not exported (the alias pattern): only the app itself can start it by its class
+            return try {
+                !activity.packageManager.getActivityInfo(component, 0).exported
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        /** Forgets what an outside intent asked for: the main page, and no extras for anything else to read. */
+        fun dropOutsideExtras(activity: Activity) {
+            val intent = activity.intent ?: return
+            try {
+                intent.replaceExtras(null as android.os.Bundle?)
+            } catch (_: Exception) {
+                activity.intent = Intent(intent).apply { replaceExtras(android.os.Bundle()) }
+            }
         }
     }
 }
