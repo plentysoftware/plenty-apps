@@ -567,15 +567,9 @@ class PlentySettingsScreen(
     companion object {
         const val EXTRA_PAGE = "plenty_settings_page"
         const val MAIN = "main"
-        private const val EXTRA_TOKEN = "plenty_settings_token"
-
-        /** A secret for this run of the app: other apps can't know it, so an intent carrying it came from inside. */
-        private val token: String by lazy {
-            ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-        }
 
         fun open(activity: Activity, screen: Class<out Activity>, pageId: String) {
-            activity.startActivity(Intent(activity, screen).putExtra(EXTRA_PAGE, pageId).putExtra(EXTRA_TOKEN, token))
+            activity.startActivity(org.plentysoftware.security.PlentyInside.mark(Intent(activity, screen).putExtra(EXTRA_PAGE, pageId)))
         }
 
         /** Whether [activity]'s intent came from inside the app (see the notes above). Apps can check this too. */
@@ -584,12 +578,7 @@ class PlentySettingsScreen(
             if (intent.action == Intent.ACTION_APPLICATION_PREFERENCES) return false
             val component = intent.component ?: return false
             if (component.packageName != activity.packageName || component.className != activity.javaClass.name) return false
-            val tokenOk = try {
-                intent.getStringExtra(EXTRA_TOKEN) == token
-            } catch (_: Exception) {
-                false // a bundle that can't be read (another app's class in it)
-            }
-            if (tokenOk) return true
+            if (org.plentysoftware.security.PlentyInside.isMarked(intent)) return true
             // not exported (the alias pattern): only the app itself can start it by its class
             return try {
                 !activity.packageManager.getActivityInfo(component, 0).exported

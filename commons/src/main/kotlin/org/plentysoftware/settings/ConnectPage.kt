@@ -79,6 +79,13 @@ object ConnectPage {
             )
         } else {
             sections.add(SettingsSection(null, listOf(SettingsRow.Custom(s(R.string.plenty_connect_status)) { statusCard(it, client) })))
+            // joined before encryption, and the server's key couldn't be checked: it must join again to sync
+            if (client.needsRejoin) sections.add(SettingsSection(null, listOf(
+                SettingsRow.Note(activity.getString(R.string.plenty_connect_rejoin_note, client.serverName ?: s(R.string.plenty_connect))),
+                SettingsRow.Action(s(R.string.plenty_connect_scan), s(R.string.plenty_connect_scan_info)) {
+                    org.plentysoftware.share.PlentyScanActivity.start(activity, org.plentysoftware.share.PlentyScanActivity.JOIN)
+                },
+            )))
             sections.add(SettingsSection(null, listOf(
                 SettingsRow.Action(s(R.string.plenty_connect_sync_now)) { syncNow() },
                 SettingsRow.Choice(
@@ -91,7 +98,12 @@ object ConnectPage {
             )))
             sections.add(SettingsSection(null, listOf(
                 SettingsRow.Action(s(R.string.plenty_connect_encrypted), s(R.string.plenty_connect_encrypted_info), value = {
-                    s(if (client.isEncrypted) R.string.plenty_connect_encrypted_yes else R.string.plenty_connect_encrypted_no)
+                    s(when {
+                        client.needsRejoin -> R.string.plenty_connect_encrypted_rejoin
+                        client.isKeyChecked -> R.string.plenty_connect_encrypted_yes
+                        client.isEncrypted -> R.string.plenty_connect_encrypted_unchecked
+                        else -> R.string.plenty_connect_encrypted_no
+                    })
                 }) {},
                 // each address on its own lines, label above and the whole address below it (long ones wrap)
                 SettingsRow.Custom(s(R.string.plenty_connect_local)) { a -> addressRow(a, a.getString(R.string.plenty_connect_local), client.home?.takeIf { it.isNotBlank() } ?: a.getString(R.string.plenty_connect_none)) },
@@ -274,7 +286,7 @@ object ConnectPage {
         }
         activity.getAlertDialogBuilder()
             .setPositiveButton(R.string.ok) { _, _ ->
-                activity.startActivity(Intent(activity, ConnectJoinActivity::class.java).putExtra(ConnectJoinActivity.EXTRA_LINK, field.text.toString().trim()))
+                activity.startActivity(org.plentysoftware.security.PlentyInside.mark(Intent(activity, ConnectJoinActivity::class.java).putExtra(ConnectJoinActivity.EXTRA_LINK, field.text.toString().trim())))
             }
             .setNegativeButton(R.string.cancel, null)
             .apply { activity.setupDialogStuff(box, this, titleText = activity.getString(R.string.plenty_connect_paste)) }

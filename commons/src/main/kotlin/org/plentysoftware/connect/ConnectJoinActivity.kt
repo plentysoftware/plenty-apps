@@ -80,7 +80,8 @@ class ConnectJoinActivity : BaseSimpleActivity() {
 
         when {
             link == null -> card.addView(line(getString(R.string.plenty_connect_bad_link)))
-            client.isJoined -> {
+            // joined, unless it joined before encryption and must join again (then the form shows)
+            client.isJoined && !client.needsRejoin -> {
                 card.addView(line(getString(R.string.plenty_connect_already, client.serverName ?: ""), 1.1f, true))
                 card.addView(line(getString(R.string.plenty_connect_already_text)))
             }
@@ -144,16 +145,21 @@ class ConnectJoinActivity : BaseSimpleActivity() {
         card.addView(status)
 
         var locked: String? = null
-        ensureBackgroundThread {
-            val preview = try {
+        // A link opened from a web page or another app: nothing is sent to its server until you ask (checking would
+        // already tell that server this phone's address). Scanned in the app or pasted here: checked at once.
+        val inside = org.plentysoftware.security.PlentyInside.isMarked(intent) && intent.data == null
+        var appsShown = false
+        // [ask]: ask the server who the code is for (sends nothing but the code); the other apps here are asked always
+        fun check(ask: Boolean) = ensureBackgroundThread {
+            val preview = if (!ask) null else try {
                 client.preview(link)
             } catch (e: Exception) {
                 null // the join itself says what's wrong
             }
-            val apps = ConnectFamily.others(this).map { it to ConnectFamily.status(this, it) }
+            val apps = if (appsShown) emptyList() else ConnectFamily.others(this).map { it to ConnectFamily.status(this, it) }
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
-                house.text = preview?.house?.takeIf { it.isNotEmpty() }?.let { getString(R.string.plenty_connect_join_house, it) } ?: getString(R.string.plenty_connect)
+                if (ask) house.text = preview?.house?.takeIf { it.isNotEmpty() }?.let { getString(R.string.plenty_connect_join_house, it) } ?: getString(R.string.plenty_connect)
                 if (preview != null) addressRows(preview.home, preview.away)
                 preview?.person?.let { who ->
                     locked = who
@@ -163,7 +169,8 @@ class ConnectJoinActivity : BaseSimpleActivity() {
                     name.contentDescription = getString(R.string.plenty_connect_join_as, who)
                     nameNote.text = getString(R.string.plenty_connect_name_locked, who)
                 }
-                if (apps.isNotEmpty()) {
+                if (apps.isNotEmpty() && !appsShown) {
+                    appsShown = true
                     others.addView(line(getString(R.string.plenty_connect_others_title), 1.05f, bold = true).apply { setPadding(0, dp(18), 0, dp(2)) })
                     others.addView(line(getString(R.string.plenty_connect_others_text), 0.85f, faint = true))
                     for ((pkg, st) in apps) {
@@ -189,6 +196,29 @@ class ConnectJoinActivity : BaseSimpleActivity() {
                     }
                 }
             }
+        }
+
+        if (inside) {
+            check(true)
+        } else {
+            check(false)
+            house.text = getString(R.string.plenty_connect_join_not_checked)
+            card.addView(line(getString(R.string.plenty_connect_join_from_outside), 0.85f, faint = true), card.indexOfChild(house) + 1)
+            val ask = MaterialButton(this).apply {
+                text = getString(R.string.plenty_connect_join_check)
+                minHeight = dp(48)
+                setTextColor(PlentyTheme.readableAccent(getProperPrimaryColor(), PlentyUi.cardColor(this@ConnectJoinActivity), true))
+                backgroundTintList = ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
+                strokeColor = ColorStateList.valueOf(PlentyTheme.readableAccent(getProperPrimaryColor(), PlentyUi.cardColor(this@ConnectJoinActivity), true))
+                strokeWidth = dp(1)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
+            }
+            ask.setOnClickListener {
+                ask.beGone()
+                house.text = getString(R.string.plenty_connect_checking)
+                check(true)
+            }
+            card.addView(ask, card.indexOfChild(where) + 1)
         }
 
         button.setOnClickListener {

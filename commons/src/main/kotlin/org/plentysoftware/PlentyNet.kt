@@ -26,6 +26,29 @@ object PlentyNet {
         }
     }
 
+    /**
+     * Like [safeToUse], but for a plain http address with a name ("nas.lan", "server"), the name is looked up and every
+     * address it has must be on your own network: a name only sounds local, and a search domain or a bad DNS answer
+     * can point it at the internet. Numbers ("192.168.1.10") need no lookup. Does a lookup: call off the main thread.
+     */
+    fun safeToConnect(url: String, lookup: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() }): Boolean {
+        if (!safeToUse(url)) return false
+        val uri = try {
+            URI(url.trim())
+        } catch (_: Exception) {
+            return false
+        }
+        if (uri.scheme.equals("https", ignoreCase = true)) return true
+        val h = (uri.host ?: return false).trim('[', ']')
+        if (Regex("^[0-9.]+$").matches(h) || h.contains(':')) return true // a number, already checked by safeToUse
+        val found = try {
+            lookup(h)
+        } catch (_: Exception) {
+            return false
+        }
+        return found.isNotEmpty() && found.all { isLocal(it) }
+    }
+
     /** An address on your own network: private, link-local, loopback, Tailscale, or a local name. */
     fun isLocal(host: String): Boolean {
         val h = host.trim().trim('[', ']').lowercase().trimEnd('.')

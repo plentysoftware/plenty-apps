@@ -75,7 +75,7 @@ object PlentyCrashNote {
         val maker = Build.MANUFACTURER ?: ""
         val model = Build.MODEL ?: ""
         val phone = if (model.startsWith(maker, ignoreCase = true)) model else "$maker $model".trim()
-        val trace = error.stackTraceToString()
+        val trace = trace(error)
         return buildString {
             append("$name ${version} (${context.packageName})\n")
             append("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), $phone\n")
@@ -83,6 +83,24 @@ object PlentyCrashNote {
             append("Thread: $threadName\n\n")
             append(if (trace.length > MAX) trace.take(MAX) + "\n…" else trace)
         }
+    }
+
+    /**
+     * The stack trace with only the first error's message: the messages of errors that caused it can hold file names,
+     * numbers or addresses, and the frames are what's needed to find the bug.
+     */
+    fun trace(error: Throwable): String {
+        val lines = error.stackTraceToString().lines()
+        return lines.mapIndexed { i, line ->
+            val t = line.trimStart()
+            if (i > 0 && (t.startsWith("Caused by: ") || t.startsWith("Suppressed: "))) {
+                // "Caused by: java.io.IOException: /storage/…/Secret.pdf" -> "Caused by: java.io.IOException"
+                val head = if (t.startsWith("Caused by: ")) "Caused by: " else "Suppressed: "
+                line.substring(0, line.length - t.length) + head + t.removePrefix(head).substringBefore(':')
+            } else {
+                line
+            }
+        }.joinToString("\n")
     }
 
     private fun write(context: Context, thread: Thread, error: Throwable) {
@@ -120,7 +138,12 @@ object PlentyCrashNote {
             activity.getString(R.string.plenty_crash_copy), {
                 try {
                     val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText(activity.getString(R.string.plenty_crash_title, name), text))
+                    val clip = ClipData.newPlainText(activity.getString(R.string.plenty_crash_title, name), text)
+                    // kept out of the clipboard's preview and history (Android 13 and later)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        clip.description.extras = android.os.PersistableBundle().apply { putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true) }
+                    }
+                    cm.setPrimaryClip(clip)
                     // Android 13 and later show their own "Copied" note
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) android.widget.Toast.makeText(activity, R.string.plenty_crash_copied, android.widget.Toast.LENGTH_SHORT).show()
                 } catch (_: Exception) {
