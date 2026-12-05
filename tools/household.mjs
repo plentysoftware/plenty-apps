@@ -283,6 +283,21 @@ async function showcase() {
     ]),
     maps: (p) => [['South Bank Parklands', -27.4778, 153.0228], ['Mt Coot-tha lookout', -27.4848, 152.9573], ['Noosa Main Beach', -26.3867, 153.0912]]
       .map(([name, lat, lon], i) => ({ c: 'places', id: `${p}p${i}`, base: 0, data: { name, lat, lon, note: '' } })),
+    warranty: (p) => [
+      ['Dishwasher', 'Bosch', 'Series 6', 'Kitchen', 'The Good Guys', -420, 1299, 2, 0, false],
+      ['Laptop', 'Lenovo', 'ThinkPad T14', 'Computers', 'JB Hi-Fi', -340, 1849, 1, 0, false],
+      ['Cordless drill', 'Makita', 'DHP485', 'Tools', 'Bunnings', -700, 249, 0, 0, true],
+      ['Television', 'Sony', 'Bravia 55"', 'Home theatre', 'Harvey Norman', -1080, 1595, 3, 0, false],
+      ['Air fryer', 'Philips', 'Essential XL', 'Kitchen', 'Big W', -900, 179, 2, 0, false],
+      ['Washing machine', 'LG', 'WV9-1412W', 'Laundry', 'The Good Guys', -60, 1099, 5, 0, false],
+    ].map(([name, brand, model, category, vendor, bought, price, years, months, lifetime], i) => ({
+      c: 'warranties', id: `${p}wr${i}`, base: 0, data: {
+        kind: 'warranty', name, brand, model, serials: [], category, tags: [], vendor, type: '', purchaseDate: ymd(bought), price,
+        currency: 'AUD', lifetime, years, months, days: 0, expiresOn: '', url: '', notes: '', archived: false, cover: '', files: [],
+        claims: i === 3 ? [{ id: `${p}cl1`, date: ymd(-20), status: 'in_progress', number: 'HN-448120', description: 'Picture flickers after warming up.', resolution: '', resolvedDate: '', updated: now - 2 * 24 * hour, files: [] }] : [],
+        created: now - i * hour, updated: now - i * hour,
+      },
+    })),
     talk: (p) => P([...contacts, ...calls, ...texts], p),
     contacts: (p) => P(contacts, p),
     phone: (p) => P([...calls, ...contacts], p),

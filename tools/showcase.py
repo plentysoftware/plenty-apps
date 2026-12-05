@@ -54,6 +54,35 @@ def tabs(root):
     return [name for _, name in sorted(out)]
 
 
+def steps(mode, var):
+    """A few scripted steps for an app that needs them before (or after) its pictures, from an environment variable:
+    tap:<text>, type:<text>, back, wait:<seconds>, shot:<caption>, separated by ;. For example Plenty Weather's
+    "tap:Use my location;wait:10", or Plenty Mail's setup guide (it has no bottom bar to walk through)."""
+    for step in filter(None, (x.strip() for x in os.environ.get(var, "").split(";"))):
+        kind, _, arg = step.partition(":")
+        if kind == "tap":
+            n = None
+            for _ in range(5):
+                n = S.find(arg)
+                if n is not None:
+                    break
+                time.sleep(1.5)
+            if n is None:
+                S.note(f"showcase step: no '{arg}' to tap")
+                continue
+            S.tap(n)
+            time.sleep(1.5)
+        elif kind == "type":
+            S.shell("input text " + arg.replace(" ", "%s"))
+            time.sleep(1)
+        elif kind == "back":
+            S.back()
+        elif kind == "wait":
+            time.sleep(float(arg or 2))
+        elif kind == "shot":
+            take(mode, arg)
+
+
 def pass_through(mode):
     S.launch()
     time.sleep(3)
@@ -97,12 +126,14 @@ def main():
     S.first_open("showcase")
     # what came back from the server: a moment to settle
     time.sleep(8)
+    steps("light", "PLENTY_SHOWCASE_BEFORE")
     pass_through("light")
     S.shell("cmd uimode night yes")
     S.shell(f"am force-stop {S.PKG}")
     time.sleep(1)
     pass_through("dark")
     S.shell("cmd uimode night no")
+    steps("light", "PLENTY_SHOWCASE_AFTER")
     demo_bar(False)
     with open(os.path.join(S.OUT, "shots.json"), "w") as f:
         json.dump({"package": S.PKG, "shots": shots, "problems": S.problems}, f, indent=1)
