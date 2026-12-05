@@ -1,9 +1,9 @@
 # build-p1-shared-base: success
 
-- commit: bd0df54b855902ecdadc157fac665605d366d797
+- commit: 254deb75fb33e989c86f2b236abb9bb8d7a458b3
 - ref: p1-shared-base
-- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47584273566
-- time: 2026-12-05T23:50:00Z
+- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47584462959
+- time: 2026-12-05T23:52:23Z
 
 ## Errors
 ```
@@ -95,19 +95,19 @@ w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/
 w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/welcome/PlentyWelcome.kt:366:32 'fun announceForAccessibility(p0: CharSequence!): Unit' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/welcome/PlentyWelcome.kt:426:32 'fun announceForAccessibility(p0: CharSequence!): Unit' is deprecated. Deprecated in Java.
 
-> Task :commons:compileDebugJavaWithJavac
 > Task :commons:compileReleaseJavaWithJavac
 > Task :commons:mergeReleaseGeneratedProguardFiles
 > Task :commons:mergeReleaseConsumerProguardFiles
 > Task :commons:compressReleaseJavaRes
 > Task :commons:mergeReleaseJavaResource
-> Task :commons:bundleLibCompileToJarDebug
-> Task :commons:bundleLibRuntimeToJarDebug
+> Task :commons:compileDebugJavaWithJavac
 > Task :commons:syncReleaseLibJars
 > Task :commons:bundleReleaseAar
 > Task :commons:assembleRelease
-> Task :commons:kspDebugUnitTestKotlin
 > Task :commons:compressDebugJavaRes
+> Task :commons:bundleLibCompileToJarDebug
+> Task :commons:bundleLibRuntimeToJarDebug
+> Task :commons:kspDebugUnitTestKotlin
 
 > Task :commons:compileDebugUnitTestKotlin
 w: Opt-in requirement marker 'androidx.compose.material.ExperimentalMaterialApi' is unresolved. Make sure it's present in the module dependencies.
@@ -117,7 +117,7 @@ w: The argument '-Xcontext-parameters' is redundant for the current language ver
 > Task :commons:compressDebugUnitTestJavaRes
 > Task :commons:extractDebugUnitTestJavaRes
 > Task :commons:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796514469005.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796514608090.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
 
@@ -127,7 +127,7 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 2m 16s
+BUILD SUCCESSFUL in 2m 19s
 51 actionable tasks: 51 executed
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.8.2/userguide/configuration_cache_enabling.html
 ```
