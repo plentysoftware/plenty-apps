@@ -98,28 +98,24 @@ object PlentyEverything {
         return root
     }
 
-    /** Puts settings back. Returns how many. Secrets and the Plenty Connect files are never written. */
+    /**
+     * Puts settings back. Returns how many. Each setting goes through the same rules as a settings file
+     * ([PlentySettingsRules]): only settings the app already has (or shared ones it knows), as the same kind of value,
+     * with values it can use; secrets, this phone's own settings and the Plenty Connect files are never written. A bad
+     * value is skipped, never a crash.
+     */
     fun applySettings(context: Context, json: JSONObject): Int {
         var n = 0
         json.keys().forEach { file ->
-            if (SKIP_FILES.containsMatchIn(file) || file.contains('/') || file.contains("..")) return@forEach
+            if (SKIP_FILES.containsMatchIn(file) || file.contains('/') || file.contains("..") || file.length > 120) return@forEach
             val values = json.optJSONObject(file) ?: return@forEach
-            val edit = context.getSharedPreferences(file, Context.MODE_PRIVATE).edit()
-            values.keys().forEach { k ->
-                if (PlentySettingsFile.isSecret(k)) return@forEach
-                val o = values.optJSONObject(k) ?: return@forEach
-                when (o.optString("t")) {
-                    "b" -> edit.putBoolean(k, o.optBoolean("v"))
-                    "i" -> edit.putInt(k, PlentySettingsFile.clamp(k, o.optInt("v")))
-                    "l" -> edit.putLong(k, o.optLong("v"))
-                    "f" -> edit.putFloat(k, o.optDouble("v").toFloat())
-                    "s" -> edit.putString(k, o.optString("v"))
-                    "set" -> edit.putStringSet(k, o.optJSONArray("v")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet())
-                    else -> return@forEach
-                }
-                n++
+            val incoming = LinkedHashMap<String, org.plentysoftware.settings.PlentySettingsRules.Value>()
+            values.keys().forEach { k -> PlentySettingsFile.typedValue(values.optJSONObject(k))?.let { incoming[k] = it } }
+            n += try {
+                PlentySettingsFile.applyTo(context.getSharedPreferences(file, Context.MODE_PRIVATE), incoming)
+            } catch (_: Exception) {
+                0
             }
-            edit.apply()
         }
         return n
     }
@@ -278,6 +274,11 @@ object PlentyEverything {
             files["manifest.json"]?.let { JSONObject(String(it)) }
         } catch (_: Exception) {
             null
+        }
+        if (m != null && m.optInt("plenty_everything", 0) > VERSION) {
+            // made by a newer version of the app: say so, rather than "not a file this app can open"
+            data?.second?.delete()
+            throw java.io.IOException(context.getString(R.string.plenty_everything_newer))
         }
         if (m == null || m.optInt("plenty_everything", 0) !in 1..VERSION) {
             data?.second?.delete()
