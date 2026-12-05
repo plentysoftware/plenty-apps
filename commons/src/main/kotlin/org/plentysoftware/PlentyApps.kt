@@ -28,9 +28,10 @@ object PlentyApps {
     const val MAPS = "org.plentysoftware.maps"
     const val WARRANTY = "org.plentysoftware.warranty"
     const val GALLERY = "org.plentysoftware.gallery"
+    const val PLANTS = "org.plentysoftware.plants"
 
     /** Every Plenty app that syncs with Plenty Connect, in the order the Connect app lists them. */
-    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, MAPS, CLOCK, RECORDER, WALLET, MUSIC, RECIPES, FILES, WARRANTY, GALLERY)
+    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, MAPS, CLOCK, RECORDER, WALLET, MUSIC, RECIPES, FILES, WARRANTY, GALLERY, PLANTS)
 
     fun id(packageName: String) = packageName.removeSuffix(".debug")
 
