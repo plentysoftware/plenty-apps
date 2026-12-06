@@ -117,11 +117,12 @@ object SyncCrypto {
     fun pairId(root: ByteArray): String = b64u(hkdf(root, ByteArray(0), "$PAIR_INFO id")).take(16)
 
     /**
-     * The name the listening phone gives itself on the Wi-Fi for one pair (NSD): changes every day, so it can't be
-     * used to follow the phone around, and only the paired phone can work it out.
+     * The name [phone] gives itself on the Wi-Fi for one pair while it listens (NSD): changes every day, so it can't
+     * be used to follow the phone around, and only the paired phone can work it out. Each phone of the pair has its
+     * own (two services with one name would clash).
      */
-    fun discoveryName(appKey: ByteArray, day: Long): String =
-        "p" + hmac(appKey, "nsd".toByteArray(), day.toString().toByteArray()).take(6).joinToString("") { "%02x".format(it) }
+    fun discoveryName(appKey: ByteArray, day: Long, phone: String): String =
+        "p" + hmac(appKey, "nsd".toByteArray(), day.toString().toByteArray(), phone.toByteArray()).take(6).joinToString("") { "%02x".format(it) }
 
     /** Which pair a round is for, without saying it to anyone else: an HMAC over the round's fresh nonce. */
     fun hint(appKey: ByteArray, nonce: ByteArray): ByteArray = hmac(appKey, "hint".toByteArray(), nonce).copyOf(16)
