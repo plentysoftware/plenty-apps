@@ -407,15 +407,18 @@ class PlentySettingsScreen(
             is SettingsRow.Page -> row.summary()
             is SettingsRow.Choice<*> -> choiceText(row)
             // only a short value (On, 3 lists...): longer words are what the ⓘ is for
-            is SettingsRow.Action -> row.value()?.takeIf { it.length <= 32 }
+            is SettingsRow.Action -> row.value()?.takeIf { it.length <= 32 || !row.tappable }
             else -> null
         }?.takeIf { (row !is SettingsRow.Page || it.length <= 32) && (!plain || row is SettingsRow.Choice<*>) }
         // Values, ⓘ and controls line up down the card: every row has the same columns on the right (value, then
         // the ⓘ column, empty when the row has none, then the control column: switch, chevron or colour), and every
         // value is in one colour (the accent, darkened or lightened until it reads at 4.5:1 on the card).
+        var valueView: TextView? = null
         if (!summary.isNullOrEmpty()) {
             line.addView(text(summary, textSize * 0.85f, valueColor).apply {
-                maxLines = 1
+                valueView = this
+                // a plain value row may have a few more words (Waiting: update your server to 0.2.0)
+                maxLines = if (row is SettingsRow.Action && !row.tappable) 2 else 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 maxWidth = (activity.resources.displayMetrics.widthPixels * 0.4).toInt()
                 gravity = Gravity.END
@@ -511,9 +514,17 @@ class PlentySettingsScreen(
 
             is SettingsRow.Action -> {
                 clickable.contentDescription = describe(row.title, summary)
-                clickable.setOnClickListener {
-                    row.onClick(activity)
-                    onChanged(row)
+                if (row.tappable) {
+                    clickable.setOnClickListener {
+                        row.onClick(activity)
+                        onChanged(row)
+                        row.confirm?.let { confirmOnRow(clickable, valueView, summary, it) }
+                    }
+                } else {
+                    // just a value: no ripple, no tap, but a screen reader still reads it
+                    clickable.foreground = null
+                    clickable.isClickable = false
+                    clickable.isFocusable = true
                 }
             }
 
@@ -522,6 +533,23 @@ class PlentySettingsScreen(
 
         clickable.addView(line)
         return clickable
+    }
+
+    /**
+     * A short word on the row itself after a tap ("Copied" in place of the value for a moment), said by a screen
+     * reader too, so every Android version shows something (Android 13 and later also show their own clipboard popup).
+     */
+    private fun confirmOnRow(row: View, valueView: TextView?, value: String?, words: String) {
+        row.announceForAccessibility(words)
+        if (valueView == null) {
+            android.widget.Toast.makeText(activity, words, android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        valueView.text = words
+        valueView.removeCallbacks(valueView.tag as? Runnable)
+        val back = Runnable { valueView.text = value }
+        valueView.tag = back
+        valueView.postDelayed(back, 2_000)
     }
 
     private fun describe(title: String, summary: String?): String {

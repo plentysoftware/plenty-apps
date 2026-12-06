@@ -25,7 +25,13 @@ object PlentySettingsFile {
      * doesn't have yet are taken from a Move file too; such files go in Move and Export everything, not in a plain
      * settings file, and Reset all settings leaves them alone.
      */
-    class Source(val name: String, val anyKeys: Boolean = false, val open: (Context) -> android.content.SharedPreferences)
+    class Source(val name: String, val anyKeys: Boolean = false, val open: (Context) -> android.content.SharedPreferences) {
+        /** Each setting's default (its kind), so a phone that hasn't set one yet still takes it. See [addDefaults]. */
+        val defaults: Map<String, Any> get() = kinds[name].orEmpty()
+
+        /** Settings a file may never turn off (key to its safe value). See [protect]. */
+        val guarded: Map<String, Any?> get() = guards[name].orEmpty()
+    }
 
     /** The shared settings file every app has (Fossify's and Plenty's settings). */
     const val MAIN_FILE = "Prefs"
@@ -38,6 +44,14 @@ object PlentySettingsFile {
     @Volatile
     var extraFiles: List<Source> = emptyList()
 
+    /** Each file's settings with their defaults; [MAIN_FILE] starts with the shared ones. */
+    @Volatile
+    private var kinds: Map<String, Map<String, Any>> = mapOf(MAIN_FILE to PlentySettingsRules.SHARED_KINDS)
+
+    /** Each file's protected settings (key to the only value a file may set, or null for never). */
+    @Volatile
+    private var guards: Map<String, Map<String, Any?>> = emptyMap()
+
     /**
      * Adds a settings file of the app's own. [open] defaults to the app's normal settings storage; Clock passes its
      * device-protected one (`{ it.createDeviceProtectedStorageContext().getSharedPreferences("plenty_clock", 0) }`).
@@ -46,6 +60,48 @@ object PlentySettingsFile {
         require(name.isNotEmpty() && name != MAIN_FILE && !name.contains('/')) { "not a settings file name" }
         val source = Source(name, anyKeys, open ?: { c -> c.getSharedPreferences(name, Context.MODE_PRIVATE) })
         extraFiles = extraFiles.filter { it.name != name } + source
+    }
+
+    /**
+     * Adds a settings file of the app's own, with every setting in it and its default:
+     * `addFile("plenty_todo", defaults = mapOf("look" to "sticky", "grid" to true, "day_reminder_at" to 540))`.
+     * The default says the setting's kind (Boolean, Int, Long, Float, String, or a Set of Strings; write 540L for a
+     * Long), so Move your data, a settings file or phone sync gives a new phone every setting, not only the ones it
+     * already has. Text still goes through the app's [PlentySettingsRules.appTextRules]. Clock:
+     * `addFile("plenty_clock", defaults = ...) { Locked.prefs(it, "plenty_clock") }`.
+     */
+    fun addFile(
+        name: String,
+        defaults: Map<String, Any>,
+        anyKeys: Boolean = false,
+        open: ((Context) -> android.content.SharedPreferences)? = null,
+    ) {
+        addFile(name, anyKeys, open)
+        addDefaults(name, defaults)
+    }
+
+    /**
+     * Adds settings with their defaults to a file: one added with [addFile], or [MAIN_FILE] for an app whose own
+     * settings live in the shared "Prefs" file (Fossify's Config). Adds to what's there. Defaults that can't be a
+     * setting are left out.
+     */
+    fun addDefaults(name: String, defaults: Map<String, Any>) {
+        val clean = defaults.mapNotNull { (k, v) -> PlentySettingsRules.kindOf(v)?.let { k to it } }.toMap()
+        val all = kinds.toMutableMap()
+        all[name] = all[name].orEmpty() + clean
+        kinds = all
+    }
+
+    /**
+     * Protects a setting that keeps you safe (Wallet's "Lock ID cards") from being changed by a file (settings file,
+     * Move your data, phone sync). With [safeValue], a file may still set it to that value (turn protection on), never
+     * to anything else; without one, a file never changes it. Wallet:
+     * `PlentySettingsFile.protect(WalletPrefs.FILE, "lock_id_cards", safeValue = true)`.
+     */
+    fun protect(name: String, key: String, safeValue: Any? = null) {
+        val all = guards.toMutableMap()
+        all[name] = all[name].orEmpty() + (key to PlentySettingsRules.kindOf(safeValue))
+        guards = all
     }
 
     /** Every settings file that may go out and come back, the shared one first. */
@@ -69,7 +125,9 @@ object PlentySettingsFile {
                 emptyMap<String, Any?>()
             }
             all.toSortedMap().forEach { (k, v) ->
-                if (!isSecret(k) && !isThisPhoneOnly(k) && v != null && v !is Set<*>) out.put(k, v)
+                if (isSecret(k) || isThisPhoneOnly(k) || v == null) return@forEach
+                // a set of texts as a list, so it comes back too (phone sync uses this file)
+                out.put(k, if (v is Set<*>) org.json.JSONArray(v.map { it.toString() }.sorted()) else v)
             }
             root.put(src.name, out)
         }
@@ -89,17 +147,43 @@ object PlentySettingsFile {
             val incoming = LinkedHashMap<String, PlentySettingsRules.Value>()
             values.keys().forEach { k -> plainValue(values.opt(k))?.let { incoming[k] = it } }
             count += try {
-                applyTo(src.open(context), incoming)
+                applyTo(src.open(context), incoming, src)
             } catch (_: Exception) {
                 0
             }
         }
+        if (count > 0) afterImport(context)
         return count
     }
 
+    /**
+     * After settings came in (a settings file, Move your data, phone sync): the colours, region and format that came
+     * with them are put to use, and the app icon follows the colour. Never throws.
+     */
+    fun afterImport(context: Context) {
+        try {
+            PlentyTheme.apply(context)
+        } catch (_: Exception) {
+        }
+        try {
+            org.plentysoftware.theme.PlentyIcons.apply(context)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Writes what [PlentySettingsRules.accept] lets in, with [src]'s defaults and protected settings. */
+    fun applyTo(prefs: android.content.SharedPreferences, incoming: Map<String, PlentySettingsRules.Value>, src: Source): Int =
+        applyTo(prefs, incoming, src.anyKeys, src.defaults, src.guarded)
+
     /** Writes what [PlentySettingsRules.accept] lets in. Returns how many. Never throws for a bad value. */
-    fun applyTo(prefs: android.content.SharedPreferences, incoming: Map<String, PlentySettingsRules.Value>, anyKeys: Boolean = false): Int {
-        val accepted = PlentySettingsRules.accept(prefs.all, incoming, anyKeys)
+    fun applyTo(
+        prefs: android.content.SharedPreferences,
+        incoming: Map<String, PlentySettingsRules.Value>,
+        anyKeys: Boolean = false,
+        defaults: Map<String, Any> = emptyMap(),
+        guarded: Map<String, Any?> = emptyMap(),
+    ): Int {
+        val accepted = PlentySettingsRules.accept(prefs.all, incoming, anyKeys, defaults, guarded)
         if (accepted.isEmpty()) return 0
         val edit = prefs.edit()
         accepted.forEach { (k, v) ->

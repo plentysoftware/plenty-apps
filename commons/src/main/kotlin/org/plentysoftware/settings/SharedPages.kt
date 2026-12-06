@@ -1064,11 +1064,13 @@ object SharedPages {
             id, s(context, R.string.plenty_about), R.drawable.plenty_ic_about, s(context, R.string.plenty_about_desc, appName(context)),
             listOfNotNull(
                 SettingsSection(null, info.extra + listOf(
-                    SettingsRow.Action(s(context, R.string.plenty_about_version), s(context, R.string.plenty_about_version_info), value = { shown }) { a ->
+                    // tap to copy: "Copied" shows on the row for a moment on every Android version (13 and later
+                    // also show their own clipboard popup, so no toast there)
+                    SettingsRow.Action(s(context, R.string.plenty_about_version), s(context, R.string.plenty_about_version_info), value = { shown },
+                        confirm = s(context, R.string.plenty_about_version_copied)) { a ->
                         try {
                             val clip = a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                             clip.setPrimaryClip(android.content.ClipData.newPlainText(appName(a), "${appName(a)} $shown"))
-                            if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(a, R.string.plenty_about_version_copied, android.widget.Toast.LENGTH_SHORT).show()
                         } catch (_: Exception) {
                         }
                     },

@@ -114,4 +114,7 @@
     <string name="plenty_connect_left_keep">You\'ve left the server. Your data is kept there.</string>
     <string name="plenty_connect_left_delete">You\'ve left the server. Your data there will be deleted in 30 days.</string>
     <string name="plenty_connect_leave_one_confirm">Only this app will stop syncing with %1$s. The other Plenty apps on this phone stay connected, and your data on the server stays.</string>
+    <string name="plenty_connect_problem_offline">Couldn\'t reach your Plenty Connect server. Check this phone is online and the server is running, then try again.</string>
+    <string name="plenty_connect_problem_slow">The server took too long to answer. Try again in a minute.</string>
+    <string name="plenty_connect_problem_secure">The server\'s secure connection couldn\'t be checked. If its address or certificate changed, scan its QR code again.</string>
 </resources>

@@ -22,10 +22,25 @@ object PlentySettingsRules {
         data class Texts(val v: Set<String>) : Value()
     }
 
-    /** Never written to a file, and never read from one, whatever it says. */
-    private val SECRET = Regex("(?i)(password|passcode|pin|hash|pattern|token|secret|key|cookie|session|protection|server|address|url|lock_timestamp|retry|countdown)")
+    /** Never written to a file, and never read from one, whatever it says: anywhere in the name... */
+    private val SECRET = Regex(
+        "(?i)(password|passcode|passphrase|pincode|pattern|token|secret|cookie|session|protection|protected_folder|server|address|lock_timestamp|retry|countdown|keystore|passkey|apikey)"
+    )
 
-    fun isSecret(name: String) = SECRET.containsMatchIn(name)
+    /**
+     * ...or as a word of the name ("app_pin", "boxKey", "ha_url") or its ending ("lockpin", "folderkeys", "baseurl").
+     * Short words are only matched as words, so "shopping_tab", "prevent_phone_from_sleeping" and "notify_hourly"
+     * are ordinary settings (they used to be taken for secrets and never went to a new phone).
+     */
+    private val SECRET_WORDS = setOf("pin", "pins", "key", "keys", "hash", "hashes", "url", "urls")
+    private val WORD_BREAK = Regex("[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])")
+
+    fun isSecret(name: String): Boolean {
+        if (SECRET.containsMatchIn(name)) return true
+        if (name.split(WORD_BREAK).any { it.lowercase() in SECRET_WORDS }) return true
+        val lower = name.lowercase()
+        return SECRET_WORDS.any { lower.endsWith(it) }
+    }
 
     /**
      * Settings about this phone, not about how you like the app: folders and storage on it (SAF tree URIs, SD and USB
@@ -33,7 +48,7 @@ object PlentySettingsRules {
      * written to a settings file or sent to another phone (Move your data, sync), and never taken from one.
      */
     private val THIS_PHONE_ONLY = Regex(
-        "(?i)(root|(^|_)uri($|_)|(^|_)tree($|_)|otg|^sd_|sd_card|volume|internal_storage|external_storage|_path$|^path_|^was_|^last_|temporarily|^plenty_connect|^plenty_welcome|^plenty_sync_peer|^plenty_folder_sync)"
+        "(?i)(root|(^|_)uri($|_)|(^|_)tree($|_)|otg|^sd_|sd_card|storage_volume|volume_(id|uuid|name|path)|internal_storage|external_storage|_path$|_path_|^path_|^was_|^last_|temporarily|^plenty_connect|^plenty_welcome|^plenty_sync_peer|^plenty_folder_sync)"
     )
 
     fun isThisPhoneOnly(name: String) = THIS_PHONE_ONLY.containsMatchIn(name)
@@ -47,7 +62,7 @@ object PlentySettingsRules {
     /** Choices kept in range, whatever a file says. */
     private val RANGES = mapOf(
         "font_size" to 0..3, "plenty_theme_mode" to 0..3, "plenty_style" to 0..1, "plenty_roundness" to 0..3,
-        "plenty_density" to 0..2, "plenty_tab_labels" to 0..1,
+        "plenty_density" to 0..2, "plenty_tab_labels" to 0..1, "first_day_of_week" to 1..7,
     )
 
     fun clamp(key: String, v: Int) = RANGES[key]?.let { v.coerceIn(it) } ?: v
@@ -92,22 +107,95 @@ object PlentySettingsRules {
     private fun okKey(key: String) = key.isNotEmpty() && key.length <= 200 && key.none { it.code < 0x20 }
 
     /**
-     * What to write: the [incoming] settings this phone takes, each as the kind [current] already has (an Int stays
-     * an Int). [current] is what the settings file on this phone holds now. [anyKeys]: a file of the app's own that
-     * holds entries rather than settings (Talk's call notes): keys this phone doesn't have yet are taken too.
+     * The kind of every setting in the shared settings file ("Prefs") that people can change in the shared Settings
+     * pages (or the Fossify settings the apps show), as its default. A phone that hasn't set one yet (a new phone,
+     * after Move your data) still takes it, as this kind. The app's own settings in "Prefs" are added with
+     * [PlentySettingsFile.addDefaults].
      */
-    fun accept(current: Map<String, Any?>, incoming: Map<String, Value>, anyKeys: Boolean = false): Map<String, Any> {
+    val SHARED_KINDS: Map<String, Any> = mapOf(
+        // Make it yours
+        "plenty_theme_mode" to 0, "plenty_style" to 0, "plenty_true_black" to true, "plenty_band" to true,
+        "plenty_ha_colour" to 0, "plenty_family_colours" to false, "plenty_accent_color" to 0, "plenty_bar_color" to 0,
+        "plenty_icon" to 0, "plenty_roundness" to 2, "plenty_density" to 1, "plenty_tab_labels" to 0,
+        // Accessibility
+        "font_size" to 1, "plenty_bold" to false, "plenty_high_contrast" to false, "plenty_spacing" to false,
+        "show_checkmarks_on_switches" to false, "plenty_big_touch" to false, "plenty_no_swiping" to false,
+        "plenty_reduce_motion" to false, "plenty_long_messages" to false,
+        // Language and region, Format (text ones are checked by TEXT_RULES)
+        "plenty_region_country" to "", "plenty_region_units" to "", "plenty_format_temperature" to "",
+        "plenty_format_currency" to "", "plenty_format_cooking" to "", "plenty_region_date" to "", "plenty_region_hours" to "",
+        "plenty_region_week" to "", "date_format" to "dd/MM/yyyy", "use_24_hour_format" to false, "sunday_first" to false,
+        "first_day_of_week" to 1,
+        // Privacy and security (the lock itself and its code never move)
+        "plenty_secure_screen" to false, "unlock_timeout_duration_ms" to 30_000L,
+        // Fossify's own settings some apps show on their pages
+        "keep_last_modified" to true, "use_english" to false, "sort_order" to 0, "skip_delete_confirmation" to false,
+        "enable_pull_to_refresh" to true, "scroll_horizontally" to false, "prevent_phone_from_sleeping" to true,
+        "use_same_snooze" to true, "snooze_delay" to 10, "vibrate_on_button_press" to false, "block_unknown_numbers" to false,
+        "block_hidden_numbers" to false, "default_tab" to 0, "start_name_with_surname" to false,
+        "show_call_confirmation" to false, "show_contact_thumbnails" to true, "show_phone_numbers" to false,
+        "format_phone_numbers" to true, "show_only_contacts_with_numbers" to false, "on_contact_click" to 0,
+        "show_dialpad_button" to true, "show_private_contacts" to true, "merge_duplicate_contacts" to true, "view_type" to 0,
+        "contacts_grid_column_count" to 4, "show_info_bubble" to true, "use_binary_storage_units" to false,
+    )
+
+    /**
+     * A default as a kind [accept] understands (Boolean, Int, Long, Float, String or a set of texts), or null if it
+     * can't be a setting. A Double becomes a Float (settings files have no Double).
+     */
+    fun kindOf(default: Any?): Any? = when (default) {
+        is Boolean, is Int, is Long, is Float, is String -> default
+        is Double -> default.toFloat()
+        is Short -> default.toInt()
+        is Byte -> default.toInt()
+        is Set<*> -> if (default.all { it is String }) default else null
+        else -> null
+    }
+
+    /**
+     * What to write: the [incoming] settings this phone takes, each as the kind [current] already has (an Int stays
+     * an Int). [current] is what the settings file on this phone holds now.
+     *
+     * [defaults]: the app's settings in this file, each with its default (its kind), from
+     * [PlentySettingsFile.addFile]/[PlentySettingsFile.addDefaults]. A setting this phone hasn't set yet is taken as
+     * its default's kind, with the same checks (text rules, ranges), so a new phone gets every setting.
+     *
+     * [anyKeys]: a file of the app's own that holds entries rather than settings (Talk's call notes): keys this phone
+     * doesn't have yet are taken too.
+     *
+     * [guarded]: settings that keep you safe (Wallet's "Lock ID cards"). A file never changes them, except to the
+     * safe value given for one ([PlentySettingsFile.protect]): it can turn protection on, never off.
+     */
+    fun accept(
+        current: Map<String, Any?>,
+        incoming: Map<String, Value>,
+        anyKeys: Boolean = false,
+        defaults: Map<String, Any> = emptyMap(),
+        guarded: Map<String, Any?> = emptyMap(),
+    ): Map<String, Any> {
         val out = LinkedHashMap<String, Any>()
         for ((k, v) in incoming) {
             if (!okKey(k) || isSecret(k) || isThisPhoneOnly(k)) continue
             val taken = try {
-                take(k, current[k], v, anyKeys)
+                val now = current[k] ?: kindOf(defaults[k])
+                take(k, now, v, anyKeys)
             } catch (_: Exception) {
                 null
             }
-            if (taken != null) out[k] = taken
+            if (taken == null) continue
+            if (k in guarded) {
+                val safe = guarded[k]
+                // only ever to the safe value, and only when it's a change
+                if (safe == null || !same(taken, safe) || current[k]?.let { same(it, safe) } == true) continue
+            }
+            out[k] = taken
         }
         return out
+    }
+
+    private fun same(a: Any, b: Any): Boolean = when {
+        a is Number && b is Number -> if (a is Float || a is Double || b is Float || b is Double) a.toDouble() == b.toDouble() else a.toLong() == b.toLong()
+        else -> a == b
     }
 
     private fun take(k: String, now: Any?, v: Value, anyKeys: Boolean): Any? = when (now) {

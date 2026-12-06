@@ -76,8 +76,34 @@ object PlentyMenu {
         // the card's corners clip the rows' ripples
         scroll.clipToOutline = true
         scroll.background = PlentyUi.rounded(activity, PlentyUi.cardColor(activity), 16, stroke = edge)
-        window.showAsDropDown(anchor, 0, -anchor.height / 2, Gravity.END)
+        window.showAsDropDown(anchor, 0, belowBar(anchor) + dp(4), Gravity.END)
         return window
+    }
+
+    /**
+     * How far below [anchor] the card starts so it sits under the top bar the button is on (a [PlentyTopBar], a
+     * Toolbar or an app bar), never over the bar's title: the bar's bottom less the button's. 0 for a button that
+     * isn't on a bar (the card opens just under it).
+     */
+    private fun belowBar(anchor: View): Int {
+        var bar: View? = null
+        var p = anchor.parent
+        while (p is View) {
+            if (isBar(p)) bar = p
+            p = p.parent
+        }
+        bar ?: return 0
+        val a = IntArray(2)
+        val b = IntArray(2)
+        anchor.getLocationInWindow(a)
+        bar.getLocationInWindow(b)
+        return ((b[1] + bar.height) - (a[1] + anchor.height)).coerceAtLeast(0)
+    }
+
+    private fun isBar(v: View): Boolean {
+        if (v is PlentyTopBar) return true
+        val name = v.javaClass.name
+        return name.endsWith("Toolbar") || name.endsWith("AppBarLayout")
     }
 
     private fun activityOf(context: Context?): Activity? {
