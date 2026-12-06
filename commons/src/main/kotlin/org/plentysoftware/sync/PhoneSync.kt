@@ -120,7 +120,7 @@ internal object PhoneSync {
                 }
                 try {
                     n.registerService(NsdServiceInfo().apply {
-                        serviceName = SyncCrypto.discoveryName(l.appKey, day)
+                        serviceName = SyncCrypto.discoveryName(l.appKey, day, run.ledger.me)
                         serviceType = TYPE
                         port = server.localPort
                     }, NsdManager.PROTOCOL_DNS_SD, listener)
@@ -237,9 +237,8 @@ internal object PhoneSync {
         if (nsd == null) return emptyMap()
         val names = HashMap<String, String>()
         links.forEach { l ->
-            names[SyncCrypto.discoveryName(l.appKey, day)] = l.id
-            names[SyncCrypto.discoveryName(l.appKey, day - 1)] = l.id
-            names[SyncCrypto.discoveryName(l.appKey, day + 1)] = l.id
+            // the other phone's name for this pair (its clock may be just either side of midnight)
+            for (d in day - 1..day + 1) names[SyncCrypto.discoveryName(l.appKey, d, l.peer)] = l.id
         }
         val seen = Collections.synchronizedList(ArrayList<NsdServiceInfo>())
         val all = CountDownLatch(1)
