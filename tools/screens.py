@@ -818,7 +818,18 @@ def scenarios():
             link = sh("node", "--disable-warning=ExperimentalWarning", os.path.join(HERE, "household_check.mjs"), HOUSEHOLD_DIR, "code", timeout=60).strip()
             shell(f"am start -a android.intent.action.VIEW -d '{link}' -p {PKG}")
             time.sleep(4)
-            j = find("Join")
+            # The real Join button can be below the fold (the "other Plenty apps" list pushes it down), and find()
+            # would return a clickable container labelled "Join your Plenty Connect server" whose centre is
+            # "Check this server". Scroll to the button whose own label is exactly "Join".
+            j = None
+            for _ in range(8):
+                root_ = dump()
+                j = next((c for c in nodes(root_) if c.get("package") == PKG and c.get("clickable") == "true"
+                          and label(c).strip().lower() == "join"), None)
+                if j is not None:
+                    break
+                scroll_down(root_)
+            shot("join screen")
             if j is not None:
                 tap(j)
                 time.sleep(6)
