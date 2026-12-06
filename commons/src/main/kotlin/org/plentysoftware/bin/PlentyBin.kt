@@ -238,6 +238,8 @@ class PlentyBinActivity : BaseSimpleActivity() {
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+        // the last items clear of the navigation bar and a tablet's taskbar
+        PlentyUi.padForBottomBar(scroll)
     }
 
     override fun onResume() {

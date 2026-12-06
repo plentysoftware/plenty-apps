@@ -142,6 +142,7 @@ object PlentyProtect {
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         isSingleLine = true
         setTextColor(activity.getProperTextColor())
+        PlentyUi.readableHint(this)
         minHeight = PlentyUi.dp(activity, 52)
     }
 

@@ -185,6 +185,35 @@ object PlentyUi {
         bottomBar?.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom -> if (bottom - top != oldBottom - oldTop) apply() }
     }
 
+    /**
+     * Hint words in [field] that read at 4.5:1 (WCAG 2.2 AA) on [behind], the colour actually behind the field
+     * (a card by default). Call after setting the field's text colour.
+     */
+    fun readableHint(field: TextView, behind: Int = cardColor(field.context)) {
+        field.setHintTextColor(PlentyTheme.readableHint(field.currentTextColor, behind))
+    }
+
+    /**
+     * Keeps the end of a list clear of what sits over it, so the last rows (and anything focused with a keyboard or
+     * switch access, WCAG 2.4.11) are never hidden: with a [bar] (the bottom bar), its height; without one, Android's
+     * navigation bar or a tablet's taskbar. Plus [extraDp] to breathe. The list scrolls behind them (clipToPadding off).
+     * Call once, after the list has its own padding; it follows the bar's height and the insets as they change.
+     */
+    fun padForBottomBar(list: View, bar: View? = null, extraDp: Int = 16) {
+        val base = (list.getTag(R.id.plenty_pad_base) as? Int) ?: list.paddingBottom.also { list.setTag(R.id.plenty_pad_base, it) }
+        (list as? ViewGroup)?.clipToPadding = false
+        val update = Runnable {
+            val system = ViewCompat.getRootWindowInsets(list)
+                ?.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.tappableElement())?.bottom ?: 0
+            val under = if (bar != null && bar.visibility == View.VISIBLE && bar.height > 0) maxOf(bar.height, system) else system
+            val want = base + under + dp(list.context, extraDp)
+            if (list.paddingBottom != want) list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, want)
+        }
+        list.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> list.post(update) }
+        bar?.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom -> if (bottom - top != oldBottom - oldTop) list.post(update) }
+        list.post(update)
+    }
+
     fun hideKeyboard(view: View) {
         (view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(view.windowToken, 0)
     }
@@ -243,11 +272,15 @@ class PlentyTopBar(context: Context) : LinearLayout(context) {
         subtitle.setTextColor(on)
         for (i in 0 until actions.childCount) (actions.getChildAt(i) as? ImageButton)?.imageTintList = ColorStateList.valueOf(on)
         backButton?.imageTintList = ColorStateList.valueOf(on)
-        searchBox?.background = PlentyUi.rounded(context, PlentyTheme.mix(bar, if (PlentyTheme.luminance(bar) > 0.4) Color.BLACK else Color.WHITE, 0.14f), 24)
-        searchField?.setTextColor(on)
-        searchField?.setHintTextColor((on and 0x00FFFFFF) or 0xB3000000.toInt())
-        (searchBox?.getChildAt(0) as? ImageView)?.imageTintList = ColorStateList.valueOf(on)
-        (searchBox?.getChildAt(2) as? ImageButton)?.imageTintList = ColorStateList.valueOf(on)
+        val box = PlentyTheme.mix(bar, if (PlentyTheme.luminance(bar) > 0.4) Color.BLACK else Color.WHITE, 0.14f)
+        // the words on the box in whichever of black or white reads better on the box itself (not the bar), and the
+        // hint as soft as it can be while still reading at 4.5:1 on it (WCAG 2.2 AA), on every bar colour
+        val onBox = PlentyTheme.onColor(box)
+        searchBox?.background = PlentyUi.rounded(context, box, 24)
+        searchField?.setTextColor(onBox)
+        searchField?.setHintTextColor(PlentyTheme.readableHint(onBox, box))
+        (searchBox?.getChildAt(0) as? ImageView)?.imageTintList = ColorStateList.valueOf(onBox)
+        (searchBox?.getChildAt(2) as? ImageButton)?.imageTintList = ColorStateList.valueOf(onBox)
     }
 
     fun setTitle(text: CharSequence) {
@@ -343,7 +376,8 @@ class PlentyTopBar(context: Context) : LinearLayout(context) {
             val isOn = id == selected
             val chip = PlentyUi.text(context, label, 0.9f, color = if (isOn) PlentyTheme.onColor(context.getProperPrimaryColor()) else on, bold = isOn).apply {
                 gravity = Gravity.CENTER
-                minHeight = PlentyUi.dp(context, if (PlentyTheme.bigTouch(context)) 48 else 40)
+                // 48dp to tap (56 with Bigger buttons), WCAG 2.5.8 and Android's guideline
+                minHeight = PlentyUi.dp(context, if (PlentyTheme.bigTouch(context)) 56 else 48)
                 setPadding(PlentyUi.dp(context, 16), 0, PlentyUi.dp(context, 16), 0)
                 background = PlentyUi.rounded(context, if (isOn) context.getProperPrimaryColor() else PlentyTheme.mix(bar, if (PlentyTheme.luminance(bar) > 0.4) Color.BLACK else Color.WHITE, 0.14f), 20)
                 isSelected = isOn
@@ -440,8 +474,11 @@ class PlentyBottomBar(context: Context) : LinearLayout(context) {
             pill.addView(badge, FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, PlentyUi.dp(context, 18), Gravity.TOP or Gravity.END).apply { topMargin = -PlentyUi.dp(context, 2); rightMargin = PlentyUi.dp(context, 4) })
             val label = PlentyUi.text(context, tab.label, 0.72f).apply {
                 gravity = Gravity.CENTER
-                maxLines = 1
+                // at the largest text sizes a long name takes a second line rather than being cut short
+                maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
+                breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
+                includeFontPadding = false
                 setPadding(0, PlentyUi.dp(context, 4), 0, 0)
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 if (PlentyUi.isShort(context)) visibility = GONE
@@ -485,8 +522,9 @@ class PlentyBottomBar(context: Context) : LinearLayout(context) {
             val label = holder.getChildAt(1) as TextView
             pill.background = if (isOn) PlentyUi.rounded(context, accent, 16) else null
             icon.imageTintList = ColorStateList.valueOf(if (isOn) PlentyTheme.onColor(accent) else on)
-            label.setTextColor(on)
-            label.alpha = if (isOn) 1f else 0.8f
+            // the other tabs' names a little softer, but still 4.5:1 on the bar (a fade with alpha could drop below)
+            label.setTextColor(if (isOn) on else PlentyTheme.readableHint(on, bar, softest = 0.2f))
+            label.alpha = 1f
             label.setTypeface(Typeface.create(label.typeface, if (isOn || PlentyTheme.bold(context)) Typeface.BOLD else Typeface.NORMAL))
             label.visibility = if (labels == PlentyTheme.LABELS_SELECTED && !isOn) GONE else VISIBLE
             badges[id]?.background = PlentyUi.rounded(context, 0xFFE5484D.toInt(), 9)

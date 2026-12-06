@@ -285,6 +285,7 @@ object ConnectPage {
             hint = "plentyconnect://join?…"
             contentDescription = activity.getString(R.string.plenty_connect_paste)
             setTextColor(activity.getProperTextColor())
+            PlentyUi.readableHint(this)
         }
         val box = LinearLayout(activity).apply {
             val pad = (20 * activity.resources.displayMetrics.density).toInt()

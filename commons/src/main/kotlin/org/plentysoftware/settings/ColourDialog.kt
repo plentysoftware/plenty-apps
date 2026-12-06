@@ -142,6 +142,7 @@ class ColourDialog(
             hint = "#2FBF71"
             contentDescription = activity.getString(R.string.plenty_hex_colour)
             setTextColor(textColor)
+            org.plentysoftware.ui.PlentyUi.readableHint(this)
             filters = arrayOf(InputFilter.LengthFilter(7))
             isSingleLine = true
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)

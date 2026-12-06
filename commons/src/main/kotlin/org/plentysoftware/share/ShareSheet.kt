@@ -78,7 +78,7 @@ object ShareSheet {
                     setTextColor(if (on) PlentyTheme.onColor(accent) else PlentyTheme.readableAccent(accent, soft, true))
                     background = PlentyUi.rounded(a, if (on) accent else soft, 14)
                     gravity = Gravity.CENTER
-                    minHeight = dp(40)
+                    minHeight = dp(48)
                     minWidth = dp(52)
                     setPadding(dp(10), 0, dp(10), 0)
                     contentDescription = "$label: $t"
