@@ -280,6 +280,7 @@ class PlentySettingsScreen(
         hint = activity.getString(R.string.plenty_search_settings)
         setSingleLine()
         imeOptions = EditorInfo.IME_ACTION_SEARCH
+        org.plentysoftware.ui.PlentyUi.wrapField(this)
         contentDescription = activity.getString(R.string.plenty_search_settings)
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
         addTextChangedListener(object : TextWatcher {

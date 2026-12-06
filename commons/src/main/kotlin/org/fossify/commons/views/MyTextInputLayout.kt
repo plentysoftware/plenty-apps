@@ -4,11 +4,9 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.util.AttributeSet
 import com.google.android.material.textfield.TextInputLayout
-import org.fossify.commons.extensions.adjustAlpha
+import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.value
 import org.fossify.commons.helpers.FontHelper
-import org.fossify.commons.helpers.HIGHER_ALPHA
-import org.fossify.commons.helpers.MEDIUM_ALPHA
 
 open class MyTextInputLayout : TextInputLayout {
     constructor(context: Context) : super(context) {
@@ -35,7 +33,12 @@ open class MyTextInputLayout : TextInputLayout {
             editText!!.setTextColor(textColor)
             editText!!.backgroundTintList = ColorStateList.valueOf(accentColor)
 
-            val hintColor = if (editText!!.value.isEmpty()) textColor.adjustAlpha(HIGHER_ALPHA) else textColor
+            // hint words that read at 4.5:1 (WCAG 2.2 AA) on the page and on a card, not a faded copy of the text
+            val readable = org.plentysoftware.ui.PlentyUi.readableHintColour(
+                textColor, backgroundColor, context.getProperBackgroundColor(), org.plentysoftware.ui.PlentyUi.cardColor(context)
+            )
+            editText!!.setHintTextColor(readable)
+            val hintColor = if (editText!!.value.isEmpty()) readable else textColor
             val defaultTextColor = TextInputLayout::class.java.getDeclaredField("defaultHintTextColor")
             defaultTextColor.isAccessible = true
             defaultTextColor.set(this, ColorStateList(arrayOf(intArrayOf(0)), intArrayOf(hintColor)))
@@ -44,7 +47,7 @@ open class MyTextInputLayout : TextInputLayout {
             focusedTextColor.isAccessible = true
             focusedTextColor.set(this, ColorStateList(arrayOf(intArrayOf(0)), intArrayOf(accentColor)))
 
-            val defaultHintTextColor = textColor.adjustAlpha(MEDIUM_ALPHA)
+            val defaultHintTextColor = readable
             val boxColorState = ColorStateList(
                 arrayOf(
                     intArrayOf(android.R.attr.state_active),
