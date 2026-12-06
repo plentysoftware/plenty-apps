@@ -231,13 +231,29 @@ object PlentyUi {
         val base = (list.getTag(R.id.plenty_pad_base) as? Int) ?: list.paddingBottom.also { list.setTag(R.id.plenty_pad_base, it) }
         (list as? ViewGroup)?.clipToPadding = false
         val update = Runnable {
-            val system = ViewCompat.getRootWindowInsets(list)
-                ?.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.tappableElement())?.bottom ?: 0
+            val insets = ViewCompat.getRootWindowInsets(list)
+            val bars = WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.tappableElement()
+            // a tablet's taskbar counts even while it's tucked away (it comes back over the last row when touched),
+            // and so do the system's own gesture areas at the bottom
+            val system = maxOf(
+                insets?.getInsets(bars)?.bottom ?: 0,
+                insets?.getInsetsIgnoringVisibility(bars)?.bottom ?: 0,
+                insets?.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures())?.bottom ?: 0,
+            )
             val under = if (bar != null && bar.visibility == View.VISIBLE && bar.height > 0) maxOf(bar.height, system) else system
             val want = base + under + dp(list.context, extraDp)
             if (list.paddingBottom != want) list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, want)
         }
         list.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> list.post(update) }
+        // insets arrive (or change, a taskbar shown or stashed) after the first layout: look again once attached
+        list.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                list.post(update)
+                list.postDelayed(update, 500)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {}
+        })
         bar?.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom -> if (bottom - top != oldBottom - oldTop) list.post(update) }
         list.post(update)
     }
