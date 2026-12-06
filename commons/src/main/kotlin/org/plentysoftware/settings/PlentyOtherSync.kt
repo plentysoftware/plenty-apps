@@ -34,6 +34,26 @@ object PlentyOtherSync {
         ways = ways.filter { it.id != id }
     }
 
+    @Volatile
+    private var pages: Map<String, (Context, () -> Unit) -> SettingsPage> = emptyMap()
+
+    /**
+     * A page a way opens (its own settings page, drawn like any other: open it with
+     * `PlentySettingsScreen.open(activity, activity.javaClass, id)` from [Way.open]). [SharedPages.shared] finds it.
+     */
+    fun registerPage(id: String, build: (Context, () -> Unit) -> SettingsPage) {
+        pages = pages + (id to build)
+    }
+
+    /** A page registered with [registerPage], or null. */
+    fun pageFor(context: Context, id: String, redraw: () -> Unit): SettingsPage? = pages[id]?.let {
+        try {
+            it(context, redraw)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** The ways that can be used on this phone. */
     fun available(context: Context): List<Way> = ways.filter {
         try {

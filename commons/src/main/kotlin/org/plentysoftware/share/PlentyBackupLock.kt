@@ -50,7 +50,8 @@ object PlentyBackupLock {
         prefs(c).edit().putString(PREF, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
     }
 
-    private fun password(c: Context): CharArray? {
+    /** The backup password (the caller clears it when done), or null. Also locks Other ways to sync's folder files. */
+    internal fun password(c: Context): CharArray? {
         val sealed = prefs(c).getString(PREF, null)?.let { Base64.decode(it, Base64.NO_WRAP) } ?: return null
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, 12)) }
