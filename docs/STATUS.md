@@ -19,7 +19,7 @@
 
 ## Known issues
 
-- Screens, sideways: on some runs the emulator doesn't take 2400x1080, so the run checks the normal screen (Clock's 0.20.1 report says so). Look at `set_variant` in `tools/screens.py`.
+- None known. (Fixed on main: sideways said "the screen size didn't take" in every app, a false alarm: 420 is the Pixel 6's own density, so there's no override line to read. Each screens variant now has 150 minutes.)
 
 ## Next
 

@@ -982,7 +982,9 @@ def current_screen():
     """What the emulator's screen is set to now: (size override or None, density override or None, font scale, turned)."""
     size = shell("wm size")
     m = re.search(r"Override size: (\d+)x(\d+)", size)
-    dens = re.search(r"Override density: (\d+)", shell("wm density"))
+    # no override line when the density asked for is the screen's own (420 on the Pixel 6 profile): that one, then
+    d = shell("wm density")
+    dens = re.search(r"Override density: (\d+)", d) or re.search(r"Physical density: (\d+)", d)
     try:
         scale = float(shell("settings get system font_scale").strip() or "1")
     except ValueError:
