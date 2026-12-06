@@ -3,10 +3,16 @@ package org.plentysoftware.ui
 import android.app.Activity
 import android.app.Dialog
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.PorterDuff
 import android.graphics.Typeface
 import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
 import android.widget.Button
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.ViewCompat
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.plentysoftware.theme.PlentyTheme
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
@@ -14,8 +20,9 @@ import org.fossify.commons.extensions.getProperTextColor
 
 /**
  * The Plenty look for dialogs: a rounded card in the page's colours (no grey box), the main button filled with
- * the accent colour, the others in the accent colour as text. Every button's text is checked to read clearly
- * on what's behind it. Call [style] once the dialog is showing.
+ * the accent colour, Cancel and the other button outlined in the accent colour. Every button's text is checked to
+ * read clearly on what's behind it. Call [style] once the dialog is showing, or build with [PlentyAlertBuilder] /
+ * [showPlenty], which do it. Fossify's own dialogs (setupDialogStuff) come through here too.
  */
 object PlentyDialogs {
     fun style(activity: Activity, dialog: Dialog) {
@@ -43,28 +50,52 @@ object PlentyDialogs {
                 override fun onChildViewRemoved(parent: android.view.View?, child: android.view.View?) {}
             })
         }
-        val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        positive?.let { filled(activity, it, PlentyTheme.buttonColor(activity)) }
+        // One style for dialog buttons in every app: the main one filled with the accent, Cancel and the other one
+        // outlined (accent edge and words, see-through). Never a solid black pill: that came from taking a
+        // MaterialButton's background tint away (it falls back to the theme's dark fill).
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { filled(activity, it, PlentyTheme.buttonColor(activity)) }
         listOfNotNull(dialog.getButton(AlertDialog.BUTTON_NEGATIVE), dialog.getButton(AlertDialog.BUTTON_NEUTRAL)).forEach {
-            it.setTextColor(accent)
-            // a clear button with a ripple (with no background of its own, MaterialButton's theme fill showed through:
-            // a black pill with dark green words in light mode)
-            val ripple = (accent and 0x00FFFFFF) or 0x33000000
-            it.background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(ripple), null, PlentyUi.rounded(activity, android.graphics.Color.WHITE, 20))
-            it.backgroundTintList = null
-            it.isAllCaps = false
-            it.setTypeface(it.typeface, Typeface.BOLD)
+            outlined(activity, it, accent)
         }
     }
 
     private fun filled(activity: Activity, button: Button, accent: Int) {
+        val ink = PlentyTheme.onColor(accent)
+        val ripple = ColorStateList.valueOf((ink and 0x00FFFFFF) or 0x33000000)
+        paint(button, RippleDrawable(ripple, PlentyUi.rounded(activity, accent, 20), null))
+        button.setTextColor(ink)
+        shape(activity, button)
+    }
+
+    private fun outlined(activity: Activity, button: Button, accent: Int) {
+        val ripple = ColorStateList.valueOf((accent and 0x00FFFFFF) or 0x33000000)
+        val edge = PlentyUi.rounded(activity, Color.TRANSPARENT, 20).apply { setStroke(PlentyUi.dp(activity, 1).coerceAtLeast(2), accent) }
+        paint(button, RippleDrawable(ripple, edge, PlentyUi.rounded(activity, Color.WHITE, 20)))
+        button.setTextColor(accent)
+        shape(activity, button)
+    }
+
+    /**
+     * Gives [button] our own background, drawn exactly as made. MaterialButton (and AppCompat's tint helper) tint a
+     * background from the theme: taking the tint away (null) let the theme's dark fill through. A tint that keeps
+     * what's underneath (DST) leaves ours alone whatever the theme or button kind.
+     */
+    private fun paint(button: Button, background: android.graphics.drawable.Drawable) {
+        button.background = background
+        ViewCompat.setBackgroundTintList(button, ColorStateList.valueOf(Color.WHITE))
+        ViewCompat.setBackgroundTintMode(button, PorterDuff.Mode.DST)
+        if (button is MaterialButton) button.elevation = 0f
+        button.stateListAnimator = null
+    }
+
+    /** What both kinds share: words as written, bold, room inside, at least 48dp tall, a gap between buttons. */
+    private fun shape(activity: Activity, button: Button) {
         val pad = PlentyUi.dp(activity, 18)
-        button.background = PlentyUi.rounded(activity, accent, 20)
-        button.backgroundTintList = ColorStateList.valueOf(accent)
-        button.setTextColor(PlentyTheme.onColor(accent))
         button.isAllCaps = false
         button.setTypeface(button.typeface, Typeface.BOLD)
         button.setPadding(pad, button.paddingTop, pad, button.paddingBottom)
+        button.minHeight = PlentyUi.dp(activity, if (PlentyTheme.bigTouch(activity)) 56 else 48)
+        button.minimumHeight = button.minHeight
         (button.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let {
             it.marginStart = PlentyUi.dp(activity, 8)
             button.layoutParams = it
@@ -307,4 +338,20 @@ fun AlertDialog.Builder.showPlenty(activity: Activity): AlertDialog {
     }
     dialog.show()
     return dialog
+}
+
+/**
+ * A MaterialAlertDialogBuilder that gives every dialog it makes the Plenty look ([PlentyDialogs.style]) when it
+ * appears, however it's shown (`show()`, `create().show()`, Fossify's setupDialogStuff). Use it instead of
+ * AlertDialog.Builder / MaterialAlertDialogBuilder in app code, so old-style popups match the rest.
+ * (A dialog's own setOnShowListener replaces this one: call [PlentyDialogs.style] in it yourself.)
+ */
+open class PlentyAlertBuilder(private val activity: Activity) : MaterialAlertDialogBuilder(activity) {
+    override fun create(): AlertDialog {
+        val dialog = super.create()
+        dialog.setOnShowListener {
+            PlentyDialogs.style(activity, dialog)
+        }
+        return dialog
+    }
 }
