@@ -1,22 +1,23 @@
 # build-p1-shared-look: failure
 
-- commit: a586080cb51df26b487ae0f572c30f9ca8b01dd8
+- commit: 61d06689198ed9b72c099f49ae6c481b87d0023d
 - ref: p1-shared-look
-- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47585221919
-- time: 2026-12-06T00:00:32Z
+- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47585368029
+- time: 2026-12-06T00:01:51Z
 
 ## Errors
 ```
 e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/PlentySettingsScreen.kt:525:45 Unresolved reference 'choose'.
 
 > Task :commons:compileDebugKotlin FAILED
-w: The argument '-Xcontext-parameters' is redundant for the current language version 2.4.
-e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/PlentySettingsScreen.kt:525:45 Unresolved reference 'choose'.
 
 > Task :commons:compileReleaseKotlin FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515138458.json
-
 --
+e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/PlentySettingsScreen.kt:525:45 Unresolved reference 'choose'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515241653.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
+
 FAILURE: Build completed with 2 failures.
 
 1: Task failed with an exception.
@@ -61,17 +62,17 @@ Add android.sync.suppressAgpWarnings=UNSUPPORTED_PROJECT_OPTION_USE to the gradl
 > Task :commons:mergeReleaseJniLibFolders
 > Task :commons:mergeReleaseNativeLibs NO-SOURCE
 > Task :commons:stripReleaseDebugSymbols NO-SOURCE
-> Task :commons:copyReleaseJniLibsProjectAndLocalJars
 > Task :commons:extractDeepLinksForAarRelease
+> Task :commons:copyReleaseJniLibsProjectAndLocalJars
 > Task :commons:dataBindingMergeDependencyArtifactsRelease
 > Task :commons:generateReleaseResources
 > Task :commons:packageReleaseResources
 > Task :commons:processReleaseNavigationResources
 > Task :commons:generateReleaseAssets UP-TO-DATE
 > Task :commons:mergeReleaseAssets
+> Task :commons:javaPreCompileRelease
 > Task :commons:prepareLintJarForPublish
 > Task :commons:prepareReleaseArtProfile
-> Task :commons:javaPreCompileRelease
 > Task :commons:writeReleaseAarMetadata
 > Task :commons:mapReleaseSourceSetPaths
 
@@ -88,8 +89,8 @@ Add android.sync.suppressAgpWarnings=UNSUPPORTED_PROJECT_OPTION_USE to the gradl
 > Task :commons:dataBindingGenBaseClassesRelease
 > Task :commons:generateReleaseRFile
 > Task :commons:preDebugBuild UP-TO-DATE
-> Task :commons:dataBindingMergeDependencyArtifactsDebug
 > Task :commons:generateDebugResources
+> Task :commons:dataBindingMergeDependencyArtifactsDebug
 > Task :commons:packageDebugResources
 > Task :commons:processDebugNavigationResources
 > Task :commons:javaPreCompileDebug
@@ -100,20 +101,20 @@ Add android.sync.suppressAgpWarnings=UNSUPPORTED_PROJECT_OPTION_USE to the gradl
 > Task :commons:generateDebugRFile
 > Task :commons:generateDebugUnitTestStubRFile
 > Task :commons:verifyReleaseResources
-> Task :commons:kspDebugKotlin
 > Task :commons:kspReleaseKotlin
+> Task :commons:kspDebugKotlin
 > Task :commons:extractReleaseAnnotations
-> Task :commons:compileDebugKotlin
 > Task :commons:compileReleaseKotlin
+> Task :commons:compileDebugKotlin
 w: The argument '-Xcontext-parameters' is redundant for the current language version 2.4.
 e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/PlentySettingsScreen.kt:525:45 Unresolved reference 'choose'.
 
 > Task :commons:compileDebugKotlin FAILED
-w: The argument '-Xcontext-parameters' is redundant for the current language version 2.4.
-e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/PlentySettingsScreen.kt:525:45 Unresolved reference 'choose'.
 
 > Task :commons:compileReleaseKotlin FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515138458.json
+w: The argument '-Xcontext-parameters' is redundant for the current language version 2.4.
+e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/PlentySettingsScreen.kt:525:45 Unresolved reference 'choose'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515241653.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
 
@@ -159,6 +160,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD FAILED in 1m 40s
+BUILD FAILED in 1m 13s
 35 actionable tasks: 35 executed
 ```
