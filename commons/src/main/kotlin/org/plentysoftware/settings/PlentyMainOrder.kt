@@ -27,13 +27,17 @@ object PlentyMainOrder {
     /** The full order. */
     val ORDER: List<Part> = Part.values().toList()
 
-    /** The parts a main page shows, in order: [ORDER] without the ones the app has nothing for. */
-    fun parts(connect: Boolean, data: Boolean, app: Boolean, notifications: Boolean, advanced: Boolean): List<Part> = ORDER.filter {
+    /**
+     * The parts a main page shows, in order: [ORDER] without the ones the app has nothing for. [permissions] false:
+     * an app that asks for nothing (Calculator) and chose to leave Permissions out.
+     */
+    fun parts(connect: Boolean, data: Boolean, app: Boolean, notifications: Boolean, advanced: Boolean, permissions: Boolean = true): List<Part> = ORDER.filter {
         when (it) {
             Part.CONNECT -> connect
             Part.YOUR_DATA -> data
             Part.APP -> app
             Part.NOTIFICATIONS -> notifications
+            Part.PERMISSIONS -> permissions
             Part.ADVANCED -> advanced
             else -> true
         }

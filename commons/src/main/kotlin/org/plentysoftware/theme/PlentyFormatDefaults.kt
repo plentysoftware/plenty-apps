@@ -84,6 +84,20 @@ object PlentyFormatDefaults {
         )
     }
 
+    /** How a region writes numbers: the decimal mark ("1.5" or "1,5") and the thousands separator ("1,000", "1.000", "1 000"). */
+    data class Separators(val decimal: Char, val thousands: Char)
+
+    /** [Separators] for [country] (in the language people there mostly write in, see [localeFor]). */
+    fun separatorsFor(country: String): Separators {
+        val cc = country.uppercase(Locale.ROOT).takeIf { Regex("^[A-Z]{2}$").matches(it) } ?: "AU"
+        return try {
+            val sym = java.text.DecimalFormatSymbols.getInstance(localeFor(cc))
+            Separators(sym.decimalSeparator, sym.groupingSeparator)
+        } catch (_: Exception) {
+            Separators('.', ',')
+        }
+    }
+
     /** One of the app's date formats with the same order and separator as a region's short date pattern. */
     fun dateFormatFor(pattern: String?): String {
         val p = pattern?.trim().orEmpty()

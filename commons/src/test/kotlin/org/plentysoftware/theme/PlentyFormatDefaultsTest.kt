@@ -64,4 +64,15 @@ class PlentyFormatDefaultsTest {
         assertEquals("dd-MM-yyyy", PlentyFormatDefaults.dateFormatFor("dd-MM-y"))
         assertEquals("dd/MM/yyyy", PlentyFormatDefaults.dateFormatFor(null))
     }
+
+    @Test
+    fun numberSeparatorsFollowTheRegion() {
+        assertEquals(PlentyFormatDefaults.Separators('.', ','), PlentyFormatDefaults.separatorsFor("AU"))
+        assertEquals(PlentyFormatDefaults.Separators('.', ','), PlentyFormatDefaults.separatorsFor("us"))
+        assertEquals(PlentyFormatDefaults.Separators(',', '.'), PlentyFormatDefaults.separatorsFor("DE"))
+        assertEquals(',', PlentyFormatDefaults.separatorsFor("FR").decimal)
+        assertTrue(PlentyFormatDefaults.separatorsFor("FR").thousands.isWhitespace() || PlentyFormatDefaults.separatorsFor("FR").thousands == '\u202F')
+        // nonsense: Australia's
+        assertEquals(PlentyFormatDefaults.Separators('.', ','), PlentyFormatDefaults.separatorsFor("??"))
+    }
 }

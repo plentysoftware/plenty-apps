@@ -2,8 +2,6 @@ package org.fossify.commons.dialogs
 
 import android.app.Activity
 import android.view.View
-import android.view.ViewGroup
-import android.widget.RadioButton
 import android.widget.RadioGroup
 import androidx.appcompat.app.AlertDialog
 import androidx.compose.foundation.layout.Box
@@ -34,68 +32,34 @@ import org.fossify.commons.compose.extensions.BooleanPreviewParameterProvider
 import org.fossify.commons.compose.extensions.MyDevices
 import org.fossify.commons.compose.theme.AppThemeSurface
 import org.fossify.commons.compose.theme.SimpleTheme
-import org.fossify.commons.databinding.DialogRadioGroupBinding
-import org.fossify.commons.extensions.getAlertDialogBuilder
-import org.fossify.commons.extensions.onGlobalLayout
-import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.models.RadioItem
 
+/**
+ * Fossify's list of choices (Take photo / Choose photo, a sort order, a reminder time), drawn with the shared Plenty
+ * picker ([org.plentysoftware.ui.PlentyDialogs.choose]): Settings-style rows, a tick on the current one, Cancel at the
+ * bottom. Picking a row closes the dialog and runs [callback] with the row's value (as before). [showOKButton] is no
+ * longer needed: a tap picks. [cancelCallback] runs when the dialog is closed without a pick.
+ */
 class RadioGroupDialog(
     val activity: Activity, val items: ArrayList<RadioItem>, val checkedItemId: Int = -1, val titleId: Int = 0,
     showOKButton: Boolean = false, val cancelCallback: (() -> Unit)? = null, val callback: (newValue: Any) -> Unit
 ) {
     private var dialog: AlertDialog? = null
-    private var wasInit = false
-    private var selectedItemId = -1
 
     init {
-        val view = DialogRadioGroupBinding.inflate(activity.layoutInflater, null, false)
-        view.dialogRadioGroup.apply {
-            for (i in 0 until items.size) {
-                val radioButton = (activity.layoutInflater.inflate(R.layout.radio_button, null) as RadioButton).apply {
-                    text = items[i].title
-                    isChecked = items[i].id == checkedItemId
-                    id = i
-                    setOnClickListener { itemSelected(i) }
-                }
-
-                if (items[i].id == checkedItemId) {
-                    selectedItemId = i
-                }
-
-                addView(radioButton, RadioGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        var picked = false
+        val choices = items.map { item ->
+            org.plentysoftware.ui.PlentyChoice(item.title) {
+                picked = true
+                callback(item.value)
             }
         }
-
-        val builder = activity.getAlertDialogBuilder()
-            .setOnCancelListener { cancelCallback?.invoke() }
-
-        if (selectedItemId != -1 && showOKButton) {
-            builder.setPositiveButton(R.string.ok) { dialog, which -> itemSelected(selectedItemId) }
-        }
-
-        builder.apply {
-            activity.setupDialogStuff(view.root, this, titleId) { alertDialog ->
-                dialog = alertDialog
-            }
-        }
-
-        if (selectedItemId != -1) {
-            view.dialogRadioHolder.apply {
-                onGlobalLayout {
-                    scrollY = view.dialogRadioGroup.findViewById<View>(selectedItemId).bottom - height
-                }
-            }
-        }
-
-        wasInit = true
-    }
-
-    private fun itemSelected(checkedId: Int) {
-        if (wasInit) {
-            callback(items[checkedId].value)
-            dialog?.dismiss()
-        }
+        val checked = items.indexOfFirst { it.id == checkedItemId }
+        val title = if (titleId != 0) activity.getString(titleId) else null
+        dialog = org.plentysoftware.ui.PlentyDialogs.list(
+            activity, title, null, org.plentysoftware.ui.PlentyListRows.fromChoices(choices, checked)
+        )
+        dialog?.setOnDismissListener { if (!picked) cancelCallback?.invoke() }
     }
 }
 

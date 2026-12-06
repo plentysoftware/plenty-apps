@@ -25,7 +25,15 @@ class ConnectPush(context: Context, private val client: ConnectClient?) {
     private val dir = File(context.applicationContext.filesDir, "plenty_connect").apply { mkdirs() }
     private val json = Json { ignoreUnknownKeys = true }
 
-    class Result(val sent: Int, val deleted: Int, val failed: Int)
+    /**
+     * What a push did. [failed] records the server didn't keep, and [problems] why, one each, with the server's
+     * reason ([ConnectProblem.code]: "private-only", "too-big", "full", "taken"...) and words to show
+     * ([ConnectProblem.words]). A whole batch the server didn't answer counts as failed with no problem listed.
+     */
+    class Result(val sent: Int, val deleted: Int, val failed: Int, val problems: List<ConnectProblem> = emptyList()) {
+        /** How many of each reason ("too-big" to 2). */
+        val reasons: Map<String, Int> get() = ConnectProblem.counts(problems)
+    }
 
     enum class Deletes { SEND, HOLD }
 
@@ -127,16 +135,17 @@ class ConnectPush(context: Context, private val client: ConnectClient?) {
         var sent = 0
         var deleted = 0
         var failed = 0
+        val problems = ArrayList<ConnectProblem>()
         changes.chunked(BATCH).forEach { batch ->
             val retry = ArrayList<JsonObject>()
-            send(batch, state, retry).let { sent += it.first; deleted += it.second; failed += it.third }
+            send(batch, state, retry, prefix, problems).let { sent += it.first; deleted += it.second; failed += it.third }
             if (retry.isNotEmpty()) {
                 // the server had a newer copy: the phone's wins, sent again on top of it
-                send(retry, state, ArrayList()).let { sent += it.first; deleted += it.second; failed += it.third }
+                send(retry, state, ArrayList(), prefix, problems).let { sent += it.first; deleted += it.second; failed += it.third }
             }
             save(stateFile, state)
         }
-        return Result(sent, deleted, failed)
+        return Result(sent, deleted, failed, problems)
     }
 
     /** Forget what was sent (after leaving a server), so joining another sends everything again. */
@@ -144,7 +153,13 @@ class ConnectPush(context: Context, private val client: ConnectClient?) {
         dir.listFiles()?.forEach { it.delete() }
     }
 
-    private fun send(batch: List<JsonObject>, state: MutableMap<String, Known>, retry: MutableList<JsonObject>): Triple<Int, Int, Int> {
+    private fun send(
+        batch: List<JsonObject>,
+        state: MutableMap<String, Known>,
+        retry: MutableList<JsonObject>,
+        prefix: String,
+        problems: MutableList<ConnectProblem>,
+    ): Triple<Int, Int, Int> {
         val body = buildJsonObject {
             put("lastWins", true) // 0.6 servers: the phone's copy wins straight away (older ones answer with a conflict)
             put("changes", JsonArray(batch.map { it.withoutLocal() }))
@@ -181,7 +196,10 @@ class ConnectPush(context: Context, private val client: ConnectClient?) {
                     }
                 }
 
-                else -> failed++
+                else -> {
+                    failed++
+                    ConnectProblem.of(result, id, change["c"]?.jsonPrimitive?.contentOrNull ?: "", prefix)?.let { problems.add(it) }
+                }
             }
         }
         return Triple(sent, deleted, failed)
