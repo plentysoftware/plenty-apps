@@ -144,6 +144,15 @@ object PlentyRegion {
         java.util.Currency.getInstance("AUD")
     }
 
+    /** How numbers are written in the region (Language and region, or the phone's): see [decimalSeparator]. */
+    fun separators(c: Context): PlentyFormatDefaults.Separators = PlentyFormatDefaults.separatorsFor(country(c))
+
+    /** The region's decimal mark: '.' (Australia, "1.5") or ',' (Germany, "1,5"). */
+    fun decimalSeparator(c: Context): Char = separators(c).decimal
+
+    /** The region's thousands separator: ',' (Australia, "1,000"), '.' (Germany), a narrow space (France). */
+    fun thousandsSeparator(c: Context): Char = separators(c).thousands
+
     /** Puts the choices (or the region's) into the app's own settings. Call at start and after a change. */
     fun apply(c: Context) {
         try {
