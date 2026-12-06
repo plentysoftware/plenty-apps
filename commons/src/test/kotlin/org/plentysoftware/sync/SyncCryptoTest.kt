@@ -8,20 +8,65 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.io.PipedInputStream
-import java.io.PipedOutputStream
 import kotlin.concurrent.thread
 
 /** Pairing (key agreement and the short code), each round's keys, and frames that can't be replayed. */
 class SyncCryptoTest {
-    /** Two ends of a connection, in memory. */
+    /**
+     * Two ends of a connection, in memory. (Java's piped streams refuse to read once the thread that last wrote has
+     * ended, which a conversation between two threads that come and go runs into.)
+     */
     class Wire {
-        private val aOut = PipedOutputStream()
-        private val bIn = PipedInputStream(aOut, 1 shl 20)
-        private val bOut = PipedOutputStream()
-        private val aIn = PipedInputStream(bOut, 1 shl 20)
-        val a = aIn to aOut
-        val b = bIn to bOut
+        class Pipe {
+            private val queue = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
+            private var current = ByteArray(0)
+            private var pos = 0
+            @Volatile private var closed = false
+            private val end = ByteArray(0)
+
+            val input = object : java.io.InputStream() {
+                override fun read(): Int {
+                    val b = ByteArray(1)
+                    return if (read(b, 0, 1) < 0) -1 else b[0].toInt() and 0xFF
+                }
+
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    if (len == 0) return 0
+                    while (pos >= current.size) {
+                        val next = queue.poll(10, java.util.concurrent.TimeUnit.SECONDS) ?: throw java.io.IOException("nothing came")
+                        if (next === end) {
+                            queue.put(end)
+                            return -1
+                        }
+                        current = next
+                        pos = 0
+                    }
+                    val n = minOf(len, current.size - pos)
+                    System.arraycopy(current, pos, b, off, n)
+                    pos += n
+                    return n
+                }
+            }
+            val output = object : java.io.OutputStream() {
+                override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+                override fun write(b: ByteArray, off: Int, len: Int) {
+                    if (closed) throw java.io.IOException("closed")
+                    if (len > 0) queue.put(b.copyOfRange(off, off + len))
+                }
+
+                override fun close() {
+                    if (!closed) {
+                        closed = true
+                        queue.put(end)
+                    }
+                }
+            }
+        }
+
+        private val ab = Pipe()
+        private val ba = Pipe()
+        val a: Pair<java.io.InputStream, java.io.OutputStream> = ba.input to ab.output
+        val b: Pair<java.io.InputStream, java.io.OutputStream> = ab.input to ba.output
     }
 
     private fun offer(secret: ByteArray = SyncCrypto.random(16)): Pair<SyncWire.PairOffer, java.security.KeyPair> {
