@@ -44,6 +44,32 @@ object ConnectPage {
     @Volatile
     private var lookedUp = 0L
 
+    /** "Sync now" on this page: what it's doing, shown on the page itself (the status card and the row). */
+    private const val IDLE = 0
+    private const val SYNCING = 1
+    private const val SYNCED = 2
+    private const val FAILED = 3
+
+    @Volatile
+    private var syncState = IDLE
+    @Volatile
+    private var syncProblem: String? = null
+    @Volatile
+    private var syncAt = 0L
+
+    /** How long "Synced" or the problem stays on the page after a Sync now. */
+    private const val SHOW_RESULT_MS = 2 * 60_000L
+
+    /** What Sync now is doing now: a finished one shows for a little while, a stuck one is let go. */
+    private fun syncNowState(): Int {
+        val age = System.currentTimeMillis() - syncAt
+        return when (syncState) {
+            SYNCING -> if (age < 10 * 60_000L) SYNCING else IDLE
+            SYNCED, FAILED -> if (age < SHOW_RESULT_MS) syncState else IDLE
+            else -> IDLE
+        }
+    }
+
     /**
      * The page. [description]: the app's own words under the title, and [note]: a first note in both states (apps
      * that sync only their settings say so: Weather, Mail, Files, Gallery).
@@ -94,7 +120,14 @@ object ConnectPage {
                 },
             )))
             sections.add(SettingsSection(null, listOf(
-                SettingsRow.Action(s(R.string.plenty_connect_sync_now)) { syncNow() },
+                SettingsRow.Action(s(R.string.plenty_connect_sync_now), value = {
+                    when (syncNowState()) {
+                        SYNCING -> s(R.string.plenty_connect_syncing)
+                        SYNCED -> s(R.string.plenty_connect_sync_done)
+                        FAILED -> s(R.string.plenty_connect_card_problem)
+                        else -> null
+                    }
+                }) { startSync(activity, syncNow, redraw) },
                 SettingsRow.Choice(
                     title = s(R.string.plenty_connect_every),
                     info = s(R.string.plenty_connect_every_info),
@@ -104,6 +137,7 @@ object ConnectPage {
                 ),
             )))
             sections.add(SettingsSection(null, listOf(
+                // just a value: the ⓘ says what it means, a tap does nothing
                 SettingsRow.Action(s(R.string.plenty_connect_encrypted), s(R.string.plenty_connect_encrypted_info), value = {
                     s(when {
                         client.needsRejoin -> R.string.plenty_connect_encrypted_rejoin
@@ -111,7 +145,7 @@ object ConnectPage {
                         client.isEncrypted -> R.string.plenty_connect_encrypted_unchecked
                         else -> R.string.plenty_connect_encrypted_no
                     })
-                }) {},
+                }, tappable = false) {},
                 // each address on its own lines, label above and the whole address below it (long ones wrap)
                 SettingsRow.Custom(s(R.string.plenty_connect_local)) { a -> addressRow(a, a.getString(R.string.plenty_connect_local), client.home?.takeIf { it.isNotBlank() } ?: a.getString(R.string.plenty_connect_none)) },
                 SettingsRow.Custom(s(R.string.plenty_connect_public)) { a -> addressRow(a, a.getString(R.string.plenty_connect_public), client.away?.takeIf { it.isNotBlank() } ?: a.getString(R.string.plenty_connect_public_none)) },
@@ -142,6 +176,52 @@ object ConnectPage {
         }
 
         return SettingsPage(ID, s(R.string.plenty_connect), R.drawable.plenty_ic_sync, description ?: s(R.string.plenty_connect_desc), sections)
+    }
+
+    /**
+     * Sync now: runs the app's sync ([ConnectSync.syncNow]) and shows how it's going on the page: the status card
+     * says "Syncing…", then "Synced" or the problem in plain words (and a screen reader says so too). An app that
+     * hasn't registered a sync (the Plenty Connect app, which checks the server) gets its own [appSync] as before.
+     */
+    private fun startSync(activity: Activity, appSync: () -> Unit, redraw: () -> Unit) {
+        if (syncNowState() == SYNCING) return
+        if (!ConnectSync.canSyncNow) return appSync()
+        syncState = SYNCING
+        syncProblem = null
+        syncAt = System.currentTimeMillis()
+        redraw()
+        announce(activity, activity.getString(R.string.plenty_connect_syncing))
+        val started = ConnectSync.syncNow(activity) { problem ->
+            syncProblem = problem?.let { plainProblem(activity, it) }
+            syncState = if (problem == null) SYNCED else FAILED
+            syncAt = System.currentTimeMillis()
+            activity.runOnUiThread {
+                if (activity.isDestroyed || activity.isFinishing) return@runOnUiThread
+                redraw()
+                announce(activity, syncProblem ?: activity.getString(R.string.plenty_connect_sync_done))
+            }
+        }
+        if (!started) {
+            syncState = IDLE
+            appSync()
+        }
+    }
+
+    private fun announce(activity: Activity, words: String) = try {
+        activity.window?.decorView?.announceForAccessibility(words)
+    } catch (_: Exception) {
+    }
+
+    /** A sync's problem in plain words: the usual network troubles said simply, anything else as it came. */
+    fun plainProblem(context: android.content.Context, problem: String): String {
+        val p = problem.lowercase()
+        return when {
+            listOf("unknownhost", "unable to resolve host", "connectexception", "econnrefused", "failed to connect", "network is unreachable",
+                "no route to host", "connection refused", "enetunreach").any { it in p } -> context.getString(R.string.plenty_connect_problem_offline)
+            listOf("sockettimeout", "timed out", "timeout").any { it in p } -> context.getString(R.string.plenty_connect_problem_slow)
+            listOf("sslhandshake", "sslexception", "certpath", "certificate").any { it in p } -> context.getString(R.string.plenty_connect_problem_secure)
+            else -> problem.take(300)
+        }
     }
 
     /**
@@ -244,25 +324,39 @@ object ConnectPage {
 
     /** The big card at the top: all right or the problem, the server, who you are, this phone, the last sync. */
     private fun statusCard(a: Activity, client: ConnectClient): View {
-        val problem = Connect.lastProblem(a)
+        val now = syncNowState()
+        val syncing = now == SYNCING
+        // while syncing, the last problem isn't shown (it may be about to go); after a Sync now, its own words
+        val problem = when {
+            syncing -> null
+            now == FAILED -> syncProblem ?: Connect.lastProblem(a)?.let { plainProblem(a, it) }
+            now == SYNCED -> null
+            else -> Connect.lastProblem(a)?.let { plainProblem(a, it) }
+        }
         val last = Connect.lastSync(a)
         val ok = problem == null && last > 0
         val accent = when {
             problem != null -> PlentyTheme.readableAccent(a.getColor(R.color.md_red_700), a.getProperBackgroundColor(), true)
-            ok -> PlentyTheme.textAccent(a)
+            syncing || ok -> PlentyTheme.textAccent(a)
             else -> a.getProperTextColor()
         }
+        val headline = a.getString(
+            when {
+                syncing -> R.string.plenty_connect_syncing
+                problem != null -> R.string.plenty_connect_card_problem
+                now == SYNCED -> R.string.plenty_connect_sync_done
+                ok -> R.string.plenty_connect_card_ok
+                else -> R.string.plenty_connect_card_waiting
+            }
+        )
         val pad = PlentyUi.dp(a, 18)
         return LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            addView(PlentyUi.text(a, a.getString(
-                when {
-                    problem != null -> R.string.plenty_connect_card_problem
-                    ok -> R.string.plenty_connect_card_ok
-                    else -> R.string.plenty_connect_card_waiting
-                }
-            ), 1.45f, accent, bold = true))
+            addView(PlentyUi.text(a, headline, 1.45f, accent, bold = true).apply {
+                // read out when it changes (Syncing…, Synced, Problem)
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            })
             addView(PlentyUi.text(a, a.getString(R.string.plenty_connect_card_server, client.serverName ?: "Plenty Connect", client.personName ?: ""), 1.05f, bold = true).apply {
                 setPadding(0, PlentyUi.dp(a, 6), 0, 0)
             })
@@ -273,10 +367,7 @@ object ConnectPage {
             else DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
             addView(PlentyUi.text(a, a.getString(R.string.plenty_connect_card_last, when_), 0.95f).apply { alpha = 0.85f })
             if (problem != null) addView(PlentyUi.text(a, problem, 0.95f, accent).apply { setPadding(0, PlentyUi.dp(a, 8), 0, 0) })
-            contentDescription = listOfNotNull(
-                a.getString(if (problem != null) R.string.plenty_connect_card_problem else if (ok) R.string.plenty_connect_card_ok else R.string.plenty_connect_card_waiting),
-                client.serverName, client.personName, client.deviceName, when_, problem,
-            ).joinToString(". ")
+            contentDescription = listOfNotNull(headline, client.serverName, client.personName, client.deviceName, when_, problem).joinToString(". ")
         }
     }
 

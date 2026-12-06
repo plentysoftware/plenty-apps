@@ -17,6 +17,12 @@ class PlentySettingsRulesTest {
     private fun accept(current: Map<String, Any?>, vararg incoming: Pair<String, Value>, anyKeys: Boolean = false) =
         PlentySettingsRules.accept(current, mapOf(*incoming), anyKeys)
 
+    /** To Do's own settings file, as To Do registers it. */
+    private val todo = mapOf<String, Any>(
+        "look" to "sticky", "list_sort" to "custom", "grid" to true, "new_at_top" to true, "ticked_to_bottom" to true,
+        "day_reminder_at" to 540, "notify_changes" to true, "notify_new_lists" to true, "shopping_tab" to false, "share_today" to true,
+    )
+
     @Test
     fun takesKnownSettingsAsTheSameKind() {
         val out = accept(
@@ -102,5 +108,124 @@ class PlentySettingsRulesTest {
         assertTrue(accept(emptyMap(), "plenty_my_mode" to Value.Text("c")).isEmpty())
         assertFalse(PlentySettingsRules.textOk("plenty_broken", "x"))
         assertTrue(accept(mapOf("" to 1), "" to Value.Whole(2)).isEmpty())
+    }
+
+    @Test
+    fun aFreshPhoneTakesTheAppsSettingsAsTheirKinds() {
+        val incoming = mapOf(
+            "look" to Value.Text("classic"), "list_sort" to Value.Text("name"), "grid" to Value.Bool(false),
+            "new_at_top" to Value.Bool(false), "ticked_to_bottom" to Value.Bool(false), "day_reminder_at" to Value.Whole(480),
+            "notify_changes" to Value.Bool(false), "notify_new_lists" to Value.Bool(false), "shopping_tab" to Value.Bool(true),
+            "share_today" to Value.Bool(false),
+        )
+        val out = PlentySettingsRules.accept(emptyMap(), incoming, defaults = todo)
+        assertEquals(
+            mapOf<String, Any>(
+                "look" to "classic", "list_sort" to "name", "grid" to false, "new_at_top" to false, "ticked_to_bottom" to false,
+                "day_reminder_at" to 480, "notify_changes" to false, "notify_new_lists" to false, "shopping_tab" to true, "share_today" to false,
+            ),
+            out,
+        )
+        assertTrue(out["day_reminder_at"] is Int)
+        // without the defaults, the old way: none of them came across
+        assertTrue(PlentySettingsRules.accept(emptyMap(), incoming).isEmpty())
+    }
+
+    @Test
+    fun aFreshPhoneRefusesTheWrongKind() {
+        val out = PlentySettingsRules.accept(
+            emptyMap(),
+            mapOf("grid" to Value.Text("yes"), "day_reminder_at" to Value.Text("9am"), "look" to Value.Bool(true), "list_sort" to Value.Whole(2),
+                "day_reminder_at_2" to Value.Whole(1), "not_ours" to Value.Bool(true)),
+            defaults = todo,
+        )
+        assertTrue(out.toString(), out.isEmpty())
+        // a whole number for an Int setting must fit; Long and Float defaults take their kinds
+        assertTrue(PlentySettingsRules.accept(emptyMap(), mapOf("day_reminder_at" to Value.Whole(Long.MAX_VALUE)), defaults = todo).isEmpty())
+        val kinds = mapOf<String, Any>("since" to 0L, "zoom" to 1f, "tabs" to setOf("a"))
+        val more = PlentySettingsRules.accept(emptyMap(), mapOf("since" to Value.Whole(7), "zoom" to Value.Whole(2), "tabs" to Value.Texts(setOf("b"))), defaults = kinds)
+        assertEquals(mapOf<String, Any>("since" to 7L, "zoom" to 2f, "tabs" to setOf("b")), more)
+        // what the phone has wins over the default's kind
+        assertTrue(PlentySettingsRules.accept(mapOf("grid" to "x"), mapOf("grid" to Value.Bool(true)), defaults = todo).isEmpty())
+    }
+
+    @Test
+    fun aFreshPhoneStillRefusesSecretsThisPhoneOnlyAndBadText() {
+        PlentySettingsRules.appTextRules = mapOf("look" to { v -> v in setOf("sticky", "classic") })
+        val defaults = todo + mapOf("app_pin" to "", "box_key" to "", "tree_uri" to "", "last_list" to "", "plenty_connect_server" to "", "folder_path" to "")
+        val out = PlentySettingsRules.accept(
+            emptyMap(),
+            mapOf("app_pin" to Value.Text("1234"), "box_key" to Value.Text("k"), "tree_uri" to Value.Text("content://x"), "last_list" to Value.Text("a"),
+                "plenty_connect_server" to Value.Text("s"), "folder_path" to Value.Text("/x"), "look" to Value.Text("neon"),
+                "list_sort" to Value.Text("bad\u0000")),
+            defaults = defaults,
+        )
+        assertTrue(out.toString(), out.isEmpty())
+        assertEquals("classic", PlentySettingsRules.accept(emptyMap(), mapOf("look" to Value.Text("classic")), defaults = todo)["look"])
+        // ranges still hold for a setting the phone hasn't set
+        assertEquals(3, PlentySettingsRules.accept(emptyMap(), mapOf("font_size" to Value.Whole(99)), defaults = PlentySettingsRules.SHARED_KINDS)["font_size"])
+    }
+
+    @Test
+    fun everySharedSettingComesToAFreshPhone() {
+        val shared = PlentySettingsRules.SHARED_KINDS
+        for ((k, v) in shared) {
+            assertFalse("$k counts as secret", PlentySettingsRules.isSecret(k))
+            assertFalse("$k counts as this phone only", PlentySettingsRules.isThisPhoneOnly(k))
+            val incoming = when (v) {
+                is Boolean -> Value.Bool(!v)
+                is Int -> Value.Whole(if (k == "first_day_of_week") 2 else 1)
+                is Long -> Value.Whole(60_000)
+                else -> Value.Text(if (k == "date_format") "yyyy-MM-dd" else "")
+            }
+            assertEquals(k, 1, PlentySettingsRules.accept(emptyMap(), mapOf(k to incoming), defaults = shared).size)
+        }
+        assertEquals(60_000L, PlentySettingsRules.accept(emptyMap(), mapOf("unlock_timeout_duration_ms" to Value.Whole(60_000)), defaults = shared)["unlock_timeout_duration_ms"])
+        // Fossify's and Plenty's settings that people change in the shared pages
+        listOf("font_size", "show_checkmarks_on_switches", "unlock_timeout_duration_ms", "plenty_theme_mode", "plenty_accent_color",
+            "plenty_bar_color", "plenty_region_country", "plenty_format_currency", "plenty_secure_screen", "plenty_high_contrast")
+            .forEach { assertTrue(it, it in shared) }
+    }
+
+    @Test
+    fun ordinaryNamesAreNotSecrets() {
+        listOf("shopping_tab", "prevent_phone_from_sleeping", "notify_hourly", "pinned_lists", "keyboard_sound", "volume_buttons", "hashtags_on")
+            .forEach {
+                assertFalse(it, PlentySettingsRules.isSecret(it))
+                assertFalse(it, PlentySettingsRules.isThisPhoneOnly(it))
+            }
+        listOf("pin", "app_pin", "lockpin", "pin_hash", "app_password_hash", "box_key", "boxKey", "folderkeys", "plenty_sync_keys", "ai_key",
+            "ha_url", "baseUrl", "home_address", "warranty_server", "mail_passphrase", "protected_folder_type_/storage/x", "password_retry_count")
+            .forEach { assertTrue(it, PlentySettingsRules.isSecret(it)) }
+        listOf("storage_volume", "volume_uuid", "otg_real_path_2", "sd_card_path_2", "last_folder", "protected_folder_path_/x")
+            .forEach { assertTrue(it, PlentySettingsRules.isSecret(it) || PlentySettingsRules.isThisPhoneOnly(it)) }
+    }
+
+    @Test
+    fun protectedSettingsOnlyEverTurnOn() {
+        val guard = mapOf<String, Any?>("lock_id_cards" to true)
+        val kinds = mapOf<String, Any>("lock_id_cards" to true)
+        // on stays on: a file can't turn it off
+        assertTrue(PlentySettingsRules.accept(mapOf("lock_id_cards" to true), mapOf("lock_id_cards" to Value.Bool(false)), guarded = guard).isEmpty())
+        // a fresh phone (locked by default) can't be unlocked by a file either
+        assertTrue(PlentySettingsRules.accept(emptyMap(), mapOf("lock_id_cards" to Value.Bool(false)), defaults = kinds, guarded = guard).isEmpty())
+        // off can be turned on
+        assertEquals(true, PlentySettingsRules.accept(mapOf("lock_id_cards" to false), mapOf("lock_id_cards" to Value.Bool(true)), guarded = guard)["lock_id_cards"])
+        // already on: nothing to do
+        assertTrue(PlentySettingsRules.accept(mapOf("lock_id_cards" to true), mapOf("lock_id_cards" to Value.Bool(true)), guarded = guard).isEmpty())
+        // no safe value: never changed at all
+        val never = mapOf<String, Any?>("lock_after" to null)
+        assertTrue(PlentySettingsRules.accept(mapOf("lock_after" to 5), mapOf("lock_after" to Value.Whole(60)), guarded = never).isEmpty())
+        // the rest of the file still comes in
+        val out = PlentySettingsRules.accept(mapOf("lock_id_cards" to true, "grid" to true), mapOf("lock_id_cards" to Value.Bool(false), "grid" to Value.Bool(false)), guarded = guard)
+        assertEquals(mapOf<String, Any>("grid" to false), out)
+    }
+
+    @Test
+    fun defaultsOfOddKindsAreLeftOut() {
+        assertEquals(null, PlentySettingsRules.kindOf(listOf("a")))
+        assertEquals(null, PlentySettingsRules.kindOf(setOf(1)))
+        assertEquals(1.5f, PlentySettingsRules.kindOf(1.5))
+        assertEquals(true, PlentySettingsRules.kindOf(true))
     }
 }

@@ -66,6 +66,10 @@ sealed class SettingsRow {
         override val visible: () -> Boolean = { true },
         /** An icon on an accent tile, like a page row (Help, Send feedback, Recycle bin). */
         val icon: Int? = null,
+        /** False: just a setting's value to read (Encrypted link: On), nothing happens on a tap and it doesn't look tappable. */
+        val tappable: Boolean = true,
+        /** Shown on the row for a moment after a tap, in place of its value ("Copied"). */
+        val confirm: String? = null,
         val onClick: (Activity) -> Unit,
     ) : SettingsRow()
 
