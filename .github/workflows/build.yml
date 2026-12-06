@@ -28,4 +28,7 @@ jobs:
         run: |
           kind=build
           if [ "${GITHUB_REF_NAME}" != "main" ]; then kind="build-$(echo "${GITHUB_REF_NAME}" | tr -c 'A-Za-z0-9._\n-' '-')"; fi
-          bash tools/publish_ci_result.sh "$kind" "${{ job.status }}" build.log
+          # the code Room makes for the shared contacts database, to compare with the copy kept in commons/src/room
+          rm -rf room-generated && mkdir -p room-generated
+          cp -r commons/build/generated/ksp/release/. room-generated/ 2>/dev/null || true
+          bash tools/publish_ci_result.sh "$kind" "${{ job.status }}" build.log room-generated
