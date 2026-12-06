@@ -182,10 +182,12 @@ class SyncCryptoTest {
         val notes = SyncCrypto.appKey(root, "notes")
         assertFalse(notes.contentEquals(SyncCrypto.appKey(root, "wallet")))
         assertArrayEquals(notes, SyncCrypto.appKey(root.copyOf(), "notes"))
-        val today = SyncCrypto.discoveryName(notes, 20_000)
-        assertEquals(today, SyncCrypto.discoveryName(notes, 20_000))
-        assertNotEquals(today, SyncCrypto.discoveryName(notes, 20_001))
-        assertNotEquals(today, SyncCrypto.discoveryName(SyncCrypto.appKey(root, "wallet"), 20_000))
+        val today = SyncCrypto.discoveryName(notes, 20_000, "phoneAAAA1")
+        assertEquals(today, SyncCrypto.discoveryName(notes, 20_000, "phoneAAAA1"))
+        assertNotEquals(today, SyncCrypto.discoveryName(notes, 20_001, "phoneAAAA1"))
+        // each phone of the pair has its own name, so the two never clash on the network
+        assertNotEquals(today, SyncCrypto.discoveryName(notes, 20_000, "phoneBBBB1"))
+        assertNotEquals(today, SyncCrypto.discoveryName(SyncCrypto.appKey(root, "wallet"), 20_000, "phoneAAAA1"))
         assertTrue(Regex("^p[0-9a-f]{12}$").matches(today))
     }
 
