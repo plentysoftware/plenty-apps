@@ -72,7 +72,9 @@ object ConnectPage {
 
     /**
      * The page. [description]: the app's own words under the title, and [note]: a first note in both states (apps
-     * that sync only their settings say so: Weather, Mail, Files, Gallery).
+     * that sync only their settings say so: Weather, Mail, Files, Gallery). [waitingFor]: when the app can't send
+     * anything yet, why, in a few words for the status card instead of "Synced" (Mail with no passphrase: "Set a
+     * passphrase to back up"); null when nothing is in the way.
      */
     fun page(
         activity: BaseSimpleActivity,
@@ -81,6 +83,7 @@ object ConnectPage {
         redraw: () -> Unit,
         description: String? = null,
         note: String? = null,
+        waitingFor: (() -> String?)? = null,
     ): SettingsPage {
         val client = Connect.client(activity)
         val joined = client.isJoined
@@ -111,7 +114,11 @@ object ConnectPage {
                 )
             )
         } else {
-            sections.add(SettingsSection(null, listOf(SettingsRow.Custom(s(R.string.plenty_connect_status)) { statusCard(it, client) })))
+            sections.add(SettingsSection(null, listOf(SettingsRow.Custom(s(R.string.plenty_connect_status)) { statusCard(it, client, try {
+                waitingFor?.invoke()
+            } catch (_: Exception) {
+                null
+            }) })))
             // joined before encryption, and the server's key couldn't be checked: it must join again to sync
             if (client.needsRejoin) sections.add(SettingsSection(null, listOf(
                 SettingsRow.Note(activity.getString(R.string.plenty_connect_rejoin_note, client.serverName ?: s(R.string.plenty_connect))),
@@ -323,7 +330,7 @@ object ConnectPage {
     }
 
     /** The big card at the top: all right or the problem, the server, who you are, this phone, the last sync. */
-    private fun statusCard(a: Activity, client: ConnectClient): View {
+    private fun statusCard(a: Activity, client: ConnectClient, waitingFor: String? = null): View {
         val now = syncNowState()
         val syncing = now == SYNCING
         // while syncing, the last problem isn't shown (it may be about to go); after a Sync now, its own words
@@ -334,7 +341,7 @@ object ConnectPage {
             else -> Connect.lastProblem(a)?.let { plainProblem(a, it) }
         }
         val last = Connect.lastSync(a)
-        val ok = problem == null && last > 0
+        val ok = problem == null && last > 0 && waitingFor == null
         val accent = when {
             problem != null -> PlentyTheme.readableAccent(a.getColor(R.color.md_red_700), a.getProperBackgroundColor(), true)
             syncing || ok -> PlentyTheme.textAccent(a)
@@ -344,7 +351,9 @@ object ConnectPage {
             when {
                 syncing -> R.string.plenty_connect_syncing
                 problem != null -> R.string.plenty_connect_card_problem
-                now == SYNCED -> R.string.plenty_connect_sync_done
+                // nothing could go yet (Mail without a passphrase), or nothing has ever synced: not "Synced"
+                waitingFor != null -> R.string.plenty_connect_card_waiting
+                now == SYNCED && last > 0 -> R.string.plenty_connect_sync_done
                 ok -> R.string.plenty_connect_card_ok
                 else -> R.string.plenty_connect_card_waiting
             }
@@ -367,7 +376,8 @@ object ConnectPage {
             else DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
             addView(PlentyUi.text(a, a.getString(R.string.plenty_connect_card_last, when_), 0.95f).apply { alpha = 0.85f })
             if (problem != null) addView(PlentyUi.text(a, problem, 0.95f, accent).apply { setPadding(0, PlentyUi.dp(a, 8), 0, 0) })
-            contentDescription = listOfNotNull(headline, client.serverName, client.personName, client.deviceName, when_, problem).joinToString(". ")
+            if (problem == null && waitingFor != null) addView(PlentyUi.text(a, waitingFor, 0.95f, bold = true).apply { setPadding(0, PlentyUi.dp(a, 8), 0, 0) })
+            contentDescription = listOfNotNull(headline, client.serverName, client.personName, client.deviceName, when_, problem, waitingFor.takeIf { problem == null }).joinToString(". ")
         }
     }
 
