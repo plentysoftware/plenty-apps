@@ -70,7 +70,9 @@ class PlentySettingsScreen(
         binding.plentySettingsHolder.addView(top)
         binding.plentySettingsHolder.addView(search)
         binding.plentySettingsHolder.addView(content)
-        activity.setupEdgeToEdge(padBottomSystem = listOf(binding.plentySettingsScroll))
+        // the last rows clear of the navigation bar and a tablet's taskbar (taps on them landed on the taskbar)
+        activity.setupEdgeToEdge()
+        org.plentysoftware.ui.PlentyUi.padForBottomBar(binding.plentySettingsScroll, null, extraDp = 8)
         activity.setupMaterialScrollListener(binding.plentySettingsScroll, binding.plentySettingsAppbar)
     }
 
@@ -297,11 +299,12 @@ class PlentySettingsScreen(
         background = org.plentysoftware.ui.PlentyUi.rounded(activity, cardColor, 24,
             stroke = PlentyTheme.mix(textColor, activity.getProperBackgroundColor(), 0.8f))
         setTextColor(textColor)
-        setHintTextColor(PlentyTheme.mix(textColor, activity.getProperBackgroundColor(), 0.45f))
+        // the hint as soft as it can be while still reading at 4.5:1 on the box (the card colour), WCAG 2.2 AA
+        setHintTextColor(PlentyTheme.readableHint(textColor, cardColor))
         setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
         minHeight = dp(if (PlentyTheme.bigTouch(activity)) 56 else 48)
         val icon = activity.getDrawable(R.drawable.ic_search_vector)?.mutate()?.apply {
-            setTint(PlentyTheme.mix(textColor, activity.getProperBackgroundColor(), 0.3f))
+            setTint(PlentyTheme.readableHint(textColor, cardColor, needed = 3.0))
             setBounds(0, 0, dp(20), dp(20))
         }
         setCompoundDrawablesRelative(icon, null, null, null)

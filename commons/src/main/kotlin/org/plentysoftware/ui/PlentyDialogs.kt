@@ -161,7 +161,7 @@ fun PlentyDialogs.steps(
         })
         list.addView(row)
     }
-    if (!note.isNullOrEmpty()) list.addView(words(note, 13f, text).apply { alpha = 0.75f; setPadding(0, dp(12), 0, 0) })
+    if (!note.isNullOrEmpty()) list.addView(words(note, 13f, PlentyTheme.readableHint(text, card)).apply { setPadding(0, dp(12), 0, 0) })
     val scroll = android.widget.ScrollView(activity).apply { addView(list) }
     val builder = AlertDialog.Builder(activity).setTitle(title).setView(scroll).setPositiveButton(yes) { _, _ -> onYes() }
     if (no != null) builder.setNegativeButton(no) { _, _ -> onNo() }
@@ -306,6 +306,7 @@ fun PlentyDialogs.ask(
         setTextColor(activity.getProperTextColor())
         minHeight = dp(52)
         isSingleLine = true
+        setHintTextColor(PlentyTheme.readableHint(activity.getProperTextColor(), PlentyUi.cardColor(activity)))
         inputType = if (password) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
     }
@@ -316,8 +317,7 @@ fun PlentyDialogs.ask(
         if (!note.isNullOrEmpty()) addView(android.widget.TextView(activity).apply {
             text = note
             textSize = 13f
-            alpha = 0.75f
-            setTextColor(activity.getProperTextColor())
+            setTextColor(PlentyTheme.readableHint(activity.getProperTextColor(), PlentyUi.cardColor(activity)))
             setPadding(0, dp(8), 0, 0)
         })
     }
