@@ -31,9 +31,11 @@ object PlentyApps {
     const val PLANTS = "org.plentysoftware.plants"
     /** Plenty Mail: Plenty Connect keeps a locked backup of its settings (never mail, never passwords). */
     const val MAIL = "org.plentysoftware.mail"
+    /** Plenty Weather: Plenty Connect keeps your places and settings (the `weather` collection), never the weather. */
+    const val WEATHER = "org.plentysoftware.weather"
 
     /** Every Plenty app that syncs with Plenty Connect, in the order the Connect app lists them. */
-    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, MAPS, CLOCK, RECORDER, WALLET, MUSIC, RECIPES, FILES, WARRANTY, GALLERY, PLANTS, MAIL)
+    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, MAPS, CLOCK, RECORDER, WALLET, MUSIC, RECIPES, FILES, WARRANTY, GALLERY, PLANTS, MAIL, WEATHER)
 
     fun id(packageName: String) = packageName.removeSuffix(".debug")
 

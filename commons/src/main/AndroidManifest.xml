@@ -44,6 +44,8 @@
         <package android:name="org.plentysoftware.plants.debug" />
         <package android:name="org.plentysoftware.mail" />
         <package android:name="org.plentysoftware.mail.debug" />
+        <package android:name="org.plentysoftware.weather" />
+        <package android:name="org.plentysoftware.weather.debug" />
     </queries>
 
     <uses-feature
