@@ -28,8 +28,19 @@ class SyncCoreTest {
         val onlyHere = HashSet<String>()
         var shared: (String) -> String? = { null }
         var writes = 0
+        /** The app's files, by hash. */
+        val files = HashMap<String, ByteArray>()
+        /** Where parts of files on their way in are kept (null: records only). */
+        var parts: java.io.File? = null
 
         fun core() = SyncCore(ledger, collections, SyncLedger.REFS, object : SyncCore.Store {
+            override fun files(collection: String, data: JsonObject): List<FileRef> =
+                listOfNotNull((data["file"] as? JsonPrimitive)?.content?.let { FileRef(it, (data["size"] as? JsonPrimitive)?.content?.toLongOrNull() ?: -1) })
+            override fun openFile(collection: String, ref: FileRef): java.io.InputStream? = files[ref.hash]?.inputStream()
+            override fun saveFile(collection: String, ref: FileRef, file: java.io.File): Boolean {
+                files[ref.hash] = file.readBytes()
+                return true
+            }
             override fun records(collection: String) = notes.filterKeys { true }
             override fun include(collection: String, localId: String, data: JsonObject) = localId !in onlyHere
             override fun changedOf(collection: String, data: JsonObject): Long? = (data["changed"] as? JsonPrimitive)?.content?.toLongOrNull()
@@ -43,7 +54,7 @@ class SyncCoreTest {
             override fun delete(collection: String, localId: String) {
                 notes.remove(localId)?.let { bin.add(localId) }
             }
-        })
+        }, parts)
 
         fun add(text: String, changed: Long, folder: String? = null): String {
             val id = (next++).toString()
@@ -312,9 +323,9 @@ class SyncCoreTest {
         val w = SyncCryptoTest.Wire()
         var result: SyncWire.Result? = null
         val t = thread {
-            result = SyncWire.respond(w.a.first, w.a.second, listOf(SyncWire.Link("other", "phoneZZZZ1", SyncCrypto.random(32)), SyncWire.Link("pair1", a.me, key)), side(cb))
+            result = SyncWire.respond(w.a.first, w.a.second, listOf(SyncWire.Link("other", SyncCrypto.random(32)), SyncWire.Link("pair1", key)), side(cb))
         }
-        val r = SyncWire.initiate(w.b.first, w.b.second, SyncWire.Link("pair1", b.me, key), side(ca))
+        val r = SyncWire.initiate(w.b.first, w.b.second, SyncWire.Link("pair1", key), side(ca))
         t.join(10_000)
         assertEquals("pair1", result!!.pair.id)
         assertEquals(1, r.sent)
@@ -337,7 +348,7 @@ class SyncCoreTest {
         var refused = false
         val t = thread {
             try {
-                SyncWire.respond(w.a.first, w.a.second, listOf(SyncWire.Link("pair1", "phoneAAAA1", SyncCrypto.random(32))), side)
+                SyncWire.respond(w.a.first, w.a.second, listOf(SyncWire.Link("pair1", SyncCrypto.random(32))), side)
             } catch (_: SyncWire.Refused) {
                 refused = true
                 w.a.second.close()
@@ -345,7 +356,7 @@ class SyncCoreTest {
         }
         var got: SyncWire.Result? = null
         try {
-            got = SyncWire.initiate(w.b.first, w.b.second, SyncWire.Link("pair1", "phoneBBBB1", SyncCrypto.random(32)), side)
+            got = SyncWire.initiate(w.b.first, w.b.second, SyncWire.Link("pair1", SyncCrypto.random(32)), side)
         } catch (_: Exception) {
         }
         t.join(10_000)

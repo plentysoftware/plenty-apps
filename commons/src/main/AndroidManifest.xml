@@ -77,6 +77,14 @@
         android:protectionLevel="signature" />
     <uses-permission android:name="org.plentysoftware.permission.FAMILY" />
 
+    <!-- Pair once for the whole phone (Other ways to sync): a pairing made in one Plenty app is offered to the others
+         (PairFamily). "signature": only apps signed with the Plenty Apps key get it. Declared the same in every app. -->
+    <permission
+        android:name="org.plentysoftware.permission.SHARE_PAIR"
+        android:label="Plenty Apps pairing"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="org.plentysoftware.permission.SHARE_PAIR" />
+
     <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-permission android:name="android.permission.CAMERA" />
@@ -127,6 +135,13 @@
             android:name="org.plentysoftware.share.PlentyEverythingActivity"
             android:exported="false"
             android:theme="@style/PlentyTranslucent" />
+        <!-- Pair once: other Plenty apps (same signing key only) see and remove this app's pairings (PairFamily).
+             call() checks the permission and the caller's signature itself. -->
+        <provider
+            android:name="org.plentysoftware.sync.PlentyPairProvider"
+            android:authorities="${applicationId}.plentypair"
+            android:exported="true"
+            android:permission="org.plentysoftware.permission.SHARE_PAIR" />
         <!-- Other ways to sync: pairing with your other phone, and choosing a sync folder (org.plentysoftware.sync) -->
         <activity
             android:name="org.plentysoftware.sync.PlentyPairActivity"

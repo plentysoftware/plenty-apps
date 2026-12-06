@@ -87,6 +87,9 @@ internal object FolderSync {
             val me = run.ledger.me
             val ownName = SyncFolderFile.fileName(run.app, me)
             var own: DocumentFile? = null
+            // the phones with a file here, and whether every one of them could be read (only then are files tidied)
+            val phones = HashSet<String>()
+            var allRead = true
             val files = try {
                 tree.listFiles().toList()
             } catch (_: Exception) {
@@ -99,11 +102,13 @@ internal object FolderSync {
                     continue
                 }
                 val phone = SyncFolderFile.phoneOf(run.app, name) ?: continue
+                phones.add(phone)
                 // a file that hasn't changed since last time isn't read again
                 val sig = "${f.lastModified()}:${f.length()}"
                 if (prefs.getString("folder_seen_$phone", null) == sig) continue
                 if (f.length() > SyncFolderFile.MAX_BYTES) {
                     problem = "A sync file in the folder is too big to read."
+                    allRead = false
                     continue
                 }
                 try {
@@ -111,14 +116,19 @@ internal object FolderSync {
                     val content = SyncFolderFile.decode(bytes, keys, allowPlain = !locked)
                     // the file must be what its name says: this app's, from that phone
                     if (content.app != run.app || content.phone != phone) continue
+                    // the files that phone's records refer to: kept in the folder while any phone refers to them
+                    prefs.edit().putStringSet("folder_refs_$phone", run.core.refsOf(content.items)).apply()
                     if (run.take(phone, content.items)) prefs.edit().putString("folder_seen_$phone", sig).apply()
                     read++
                 } catch (_: SyncFolderFile.Locked) {
                     problem = "A sync file in the folder couldn't be opened. Use the same password on every phone."
+                    allRead = false
                 } catch (_: SyncFolderFile.NotOurs) {
                     // something else with a similar name: left alone
+                    allRead = false
                 } catch (e: Exception) {
                     problem = e.message ?: "A sync file in the folder couldn't be read."
+                    allRead = false
                 }
             }
 
@@ -140,10 +150,112 @@ internal object FolderSync {
                 prefs.edit().putLong("folder_written", mark).apply()
                 true
             } else false
-            return Outcome(read, wrote, problem ?: run.problem)
+            val salt = if (locked) ownSalt(c) else null
+            val key = salt?.let { keys.key(it, SyncCrypto.FOLDER_ROUNDS) }
+            val fileProblem = try {
+                syncFiles(run, tree, keys, locked, key, salt, phones, allRead)
+            } catch (e: Exception) {
+                e.message ?: "The files in the sync folder couldn't be synced."
+            }
+            return Outcome(read, wrote, problem ?: fileProblem ?: run.problem)
         } finally {
             pw?.fill(' ')
         }
+    }
+
+    /** How long a round spends on files (what's left goes next time). */
+    private const val FILES_MS = 5 * 60_000L
+    /** A file in the files folder nobody refers to is left this long before it's removed (another phone may be behind). */
+    private const val UNUSED_MS = 2L * 24 * 60 * 60 * 1000
+
+    /**
+     * The files the records refer to, in "<app>-files" next to the sync files: the ones this phone is missing are
+     * taken (checked against their hashes), the ones it has and the folder hasn't are put there (locked the same way
+     * as the sync files), and ones no phone refers to any more are removed (only when every phone's file was read).
+     */
+    private fun syncFiles(
+        run: SyncRun, tree: DocumentFile, keys: SyncFolderFile.Keys, locked: Boolean, key: ByteArray?, salt: ByteArray?,
+        phones: Set<String>, allRead: Boolean,
+    ): String? {
+        val c = run.context
+        val core = run.core
+        val refs = core.referenced()
+        val name = SyncFolderFile.filesFolder(run.app)
+        val found = tree.findFile(name)?.takeIf { it.isDirectory }
+        if (found == null && refs.isEmpty()) return null
+        val dir: DocumentFile = found ?: tree.createDirectory(name) ?: return "The files folder couldn't be made in the sync folder."
+        val listing = HashMap<String, DocumentFile>()
+        dir.listFiles().forEach { f -> f.name?.let { n -> SyncFolderFile.hashOf(n)?.let { h -> listing[h] = f } } }
+        val until = System.currentTimeMillis() + FILES_MS
+        var problem: String? = null
+
+        // 1. in: files this phone is missing that another phone put there
+        for (w in core.wanted()) {
+            if (System.currentTimeMillis() > until) break
+            val f = listing[w.hash] ?: continue
+            try {
+                c.contentResolver.openInputStream(f.uri)?.use { input ->
+                    core.begin(w.hash, 0)
+                    var size = 0L
+                    val sink = object : java.io.OutputStream() {
+                        override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+                        override fun write(b: ByteArray, off: Int, len: Int) {
+                            core.append(w.hash, b, off, len)
+                            size += len
+                        }
+                    }
+                    SyncFolderFile.openBlob(input.buffered(256 * 1024), sink, w.hash, keys, allowPlain = !locked, max = core.maxSize)
+                    if (!core.finish(w.hash, size)) problem = "A file in the sync folder came damaged."
+                }
+            } catch (_: SyncFolderFile.Locked) {
+                problem = "A file in the sync folder couldn't be opened. Use the same password on every phone."
+            } catch (_: SyncFolderFile.NotOurs) {
+            } catch (e: Exception) {
+                problem = e.message ?: "A file in the sync folder couldn't be read."
+            }
+        }
+
+        // 2. out: files this phone has that the folder hasn't
+        if (locked && key == null) return problem ?: "The sync files couldn't be locked."
+        for (h in refs.keys) {
+            if (System.currentTimeMillis() > until) break
+            if (h in listing || !core.has(h)) continue
+            val input = core.open(h, 0) ?: continue
+            try {
+                input.use { ins ->
+                    val target = dir.createFile("application/octet-stream", SyncFolderFile.blobName(h)) ?: return@use
+                    try {
+                        c.contentResolver.openOutputStream(target.uri, "wt")?.use { out ->
+                            val buffered = out.buffered(256 * 1024)
+                            SyncFolderFile.sealBlob(ins.buffered(256 * 1024), buffered, h, key, salt)
+                            buffered.flush()
+                        }
+                        listing[h] = target
+                    } catch (e: Exception) {
+                        // half a file is no use to anyone
+                        target.delete()
+                        throw e
+                    }
+                }
+            } catch (e: Exception) {
+                problem = e.message ?: "A file couldn't be put in the sync folder."
+            }
+        }
+
+        // 3. tidy: files no phone refers to any more
+        if (allRead) {
+            val prefs = SyncStore.prefs(c)
+            val keep = HashSet(refs.keys)
+            phones.forEach { p -> keep.addAll(prefs.getStringSet("folder_refs_$p", emptySet()).orEmpty()) }
+            val now = System.currentTimeMillis()
+            listing.forEach { (h, f) ->
+                if (h !in keep && now - f.lastModified() > UNUSED_MS) try {
+                    f.delete()
+                } catch (_: Exception) {
+                }
+            }
+        }
+        return problem
     }
 
     /** This phone's salt for its own file: made once per password. */
