@@ -9,6 +9,7 @@ import org.plentysoftware.connect.Connect
 import org.plentysoftware.settings.PlentySettingsFile
 import org.fossify.commons.R
 import org.plentysoftware.ui.showPlenty
+import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.json.JSONArray
@@ -64,6 +65,78 @@ object PlentyEverything {
             SETTINGS to context.getString(R.string.plenty_everything_part_settings),
             CONNECT to context.getString(R.string.plenty_everything_part_connect),
         )
+    }
+
+    /**
+     * The cards for "Choose what to export": each part with a plain line (how many or how big) and its size when
+     * known. Reads settings and asks the app, so call it away from the main thread.
+     */
+    fun exportChoices(context: Context): List<PlentyPartPick.Part> {
+        val app = PlentyData.app
+        return parts(context).map { (id, name) ->
+            when {
+                id == SETTINGS -> {
+                    val json = try {
+                        settingsJson(context)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    val count = json?.let { j -> j.keys().asSequence().sumOf { j.optJSONObject(it)?.length() ?: 0 } } ?: 0
+                    PlentyPartPick.Part(id, name, context.resources.getQuantityString(R.plurals.plenty_pick_settings_count, count, count), json?.toString()?.length?.toLong() ?: -1)
+                }
+                id == CONNECT -> {
+                    val c = Connect.client(context)
+                    val line = if (c.isJoined) context.getString(R.string.plenty_pick_joined, c.serverName ?: c.serverId ?: "") else context.getString(R.string.plenty_pick_not_joined)
+                    PlentyPartPick.Part(id, name, line, 1024)
+                }
+                else -> {
+                    val own = if (id == DATA) "" else id.removePrefix(PART)
+                    val line = try {
+                        app?.partLine(context, own)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    val size = try {
+                        app?.partSize(context, own) ?: -1
+                    } catch (_: Exception) {
+                        -1L
+                    }
+                    PlentyPartPick.Part(id, name, line ?: size.takeIf { it >= 0 }?.let { context.getString(R.string.plenty_pick_about_size, PlentyPartPick.size(it)) }, size)
+                }
+            }
+        }
+    }
+
+    /** The cards for "Choose what to bring back": the parts in [opened] with what the file says about each. */
+    fun importChoices(context: Context, opened: Opened, shown: List<Pair<String, String>>): List<PlentyPartPick.Part> {
+        val dataParts = shown.count { it.first == DATA || it.first.startsWith(PART) }
+        val dataSize = opened.data?.second?.length() ?: -1L
+        return shown.map { (id, name) ->
+            when (id) {
+                SETTINGS -> {
+                    val count = try {
+                        opened.files["settings.json"]?.let { JSONObject(String(it)) }?.let { j -> j.keys().asSequence().sumOf { j.optJSONObject(it)?.length() ?: 0 } }
+                    } catch (_: Exception) {
+                        null
+                    }
+                    PlentyPartPick.Part(id, name, count?.let { context.resources.getQuantityString(R.plurals.plenty_pick_settings_count, it, it) }, opened.files["settings.json"]?.size?.toLong() ?: -1)
+                }
+                CONNECT -> {
+                    val house = try {
+                        opened.files["connect.json"]?.let { JSONObject(String(it)) }?.optString("house")?.takeIf { it.isNotBlank() && it != "null" }
+                    } catch (_: Exception) {
+                        null
+                    }
+                    PlentyPartPick.Part(id, name, house?.let { context.getString(R.string.plenty_pick_joined, it) }, opened.files["connect.json"]?.size?.toLong() ?: -1)
+                }
+                // the app's data is one file inside: its size belongs to the data card when there's only one
+                else -> if (dataParts == 1 && dataSize >= 0) {
+                    PlentyPartPick.Part(id, name, context.getString(R.string.plenty_pick_about_size, PlentyPartPick.size(dataSize)), dataSize)
+                } else {
+                    PlentyPartPick.Part(id, name)
+                }
+            }
+        }
     }
 
     /** The app's own part ids among ticked [parts] (empty: none of the app's data). */
@@ -386,7 +459,10 @@ class PlentyEverythingActivity : androidx.appcompat.app.AppCompatActivity() {
         if (savedInstanceState != null) return
         when (intent.getStringExtra(MODE)) {
             EVERYTHING -> exportParts(PlentyEverything.parts(this).map { it.first }.toSet())
-            PICK -> pickParts(PlentyEverything.parts(this), getString(R.string.plenty_everything_pick_title), getString(R.string.plenty_everything_export)) { exportParts(it) }
+            PICK -> ensureBackgroundThread {
+                val choices = PlentyEverything.exportChoices(this)
+                runOnUiThread { if (!isDestroyed) pickParts(choices, getString(R.string.plenty_everything_pick_title), export = true) { exportParts(it) } }
+            }
             IMPORT -> try {
                 @Suppress("DEPRECATION")
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), OPEN)
@@ -398,19 +474,156 @@ class PlentyEverythingActivity : androidx.appcompat.app.AppCompatActivity() {
         }
     }
 
-    private fun pickParts(parts: List<Pair<String, String>>, title: String, yes: String, then: (Set<String>) -> Unit) {
-        val names = parts.map { it.second }.toTypedArray()
-        val on = BooleanArray(parts.size) { true }
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMultiChoiceItems(names, on) { _, i, c -> on[i] = c }
-            .setPositiveButton(yes) { _, _ ->
-                val chosen = parts.filterIndexed { i, _ -> on[i] }.map { it.first }.toSet()
-                if (chosen.isEmpty()) finish() else then(chosen)
+    /**
+     * "Choose what to export" / "Choose what to bring back": one card per kind (its name, a plain line with how many
+     * or how big, a big tick), Select all and Select none at the top, and one main button that says what will happen
+     * ("Save 3 kinds, 42 MB"). Everything starts ticked.
+     */
+    private fun pickParts(parts: List<PlentyPartPick.Part>, title: String, export: Boolean, onCancel: () -> Unit = {}, then: (Set<String>) -> Unit) {
+        val pick = PlentyPartPick(parts)
+        val dp = { v: Int -> org.plentysoftware.ui.PlentyUi.dp(this, v) }
+        val text = getProperTextColor()
+        val card = org.plentysoftware.ui.PlentyUi.cardColor(this)
+        val hc = org.plentysoftware.theme.PlentyTheme.highContrast(this)
+        val accent = org.plentysoftware.theme.PlentyTheme.readableAccent(org.plentysoftware.theme.PlentyTheme.buttonColor(this), card, hc)
+        val soft = org.plentysoftware.theme.PlentyTheme.mix(card, text, if (org.plentysoftware.theme.PlentyTheme.isDark(this)) 0.07f else 0.04f)
+        val secondary = org.plentysoftware.theme.PlentyTheme.readableHint(text, soft)
+        val edge = org.plentysoftware.theme.PlentyTheme.readableHint(text, soft, needed = 3.0)
+        var dialog: androidx.appcompat.app.AlertDialog? = null
+        val redraws = ArrayList<() -> Unit>()
+
+        fun mainLabel(): String {
+            if (pick.noneTicked) return getString(R.string.plenty_pick_nothing)
+            val n = pick.count
+            val bytes = pick.bytes
+            return if (bytes > 0) {
+                resources.getQuantityString(if (export) R.plurals.plenty_pick_save_size else R.plurals.plenty_pick_import_size, n, n, PlentyPartPick.size(bytes))
+            } else {
+                resources.getQuantityString(if (export) R.plurals.plenty_pick_save else R.plurals.plenty_pick_import, n, n)
             }
-            .setNegativeButton(R.string.cancel) { _, _ -> finish() }
-            .setOnCancelListener { finish() }
+        }
+
+        fun refresh() {
+            redraws.forEach { it() }
+            dialog?.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)?.apply {
+                this.text = mainLabel()
+                isEnabled = !pick.noneTicked
+                alpha = if (pick.noneTicked) 0.5f else 1f
+            }
+        }
+
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), dp(8))
+        }
+        box.addView(org.plentysoftware.ui.PlentyUi.text(this, getString(if (export) R.string.plenty_pick_export_intro else R.string.plenty_pick_import_intro), 0.95f).apply {
+            setPadding(dp(4), 0, dp(4), dp(4))
+        })
+
+        // Select all, Select none: text buttons in the accent, 48dp to tap
+        val quick = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+        fun quickButton(label: String, onClick: () -> Unit) = org.plentysoftware.ui.PlentyUi.text(this, label, 0.95f, color = accent, bold = true).apply {
+            gravity = android.view.Gravity.CENTER
+            minHeight = dp(48)
+            setPadding(dp(12), 0, dp(12), 0)
+            isClickable = true
+            isFocusable = true
+            background = org.plentysoftware.ui.PlentyUi.rounded(this@PlentyEverythingActivity, android.graphics.Color.TRANSPARENT, 20)
+            val ripple = android.util.TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+            foreground = getDrawable(ripple.resourceId)
+            androidx.core.view.ViewCompat.setAccessibilityDelegate(this, object : androidx.core.view.AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: android.view.View, info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.Button::class.java.name
+                }
+            })
+            setOnClickListener { onClick(); refresh() }
+        }
+        val all = quickButton(getString(R.string.plenty_pick_all)) { pick.selectAll() }
+        val none = quickButton(getString(R.string.plenty_pick_none)) { pick.selectNone() }
+        if (parts.size > 1) {
+            quick.addView(all)
+            quick.addView(none)
+            box.addView(quick)
+            redraws.add {
+                all.isEnabled = !pick.allTicked
+                all.alpha = if (pick.allTicked) 0.5f else 1f
+                none.isEnabled = !pick.noneTicked
+                none.alpha = if (pick.noneTicked) 0.5f else 1f
+            }
+        }
+
+        parts.forEach { part ->
+            val tick = android.widget.ImageView(this).apply {
+                setImageResource(R.drawable.ic_check_vector)
+                scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+                setPadding(dp(5), dp(5), dp(5), dp(5))
+                importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val row = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                minimumHeight = dp(if (org.plentysoftware.theme.PlentyTheme.bigTouch(this@PlentyEverythingActivity)) 80 else 72)
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                isClickable = true
+                isFocusable = true
+                contentDescription = listOfNotNull(part.name, part.line).joinToString(". ")
+            }
+            row.addView(tick, android.widget.LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(14) })
+            row.addView(android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                addView(org.plentysoftware.ui.PlentyUi.text(this@PlentyEverythingActivity, part.name, 1f, bold = true))
+                if (!part.line.isNullOrBlank()) addView(org.plentysoftware.ui.PlentyUi.text(this@PlentyEverythingActivity, part.line, 0.85f, color = secondary).apply {
+                    setPadding(0, dp(2), 0, 0)
+                })
+            }, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val ripple = android.util.TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+            row.foreground = getDrawable(ripple.resourceId)
+            androidx.core.view.ViewCompat.setAccessibilityDelegate(row, object : androidx.core.view.AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: android.view.View, info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.CheckBox::class.java.name
+                    info.isCheckable = true
+                    info.isChecked = pick.isTicked(part.id)
+                }
+            })
+            row.setOnClickListener {
+                pick.toggle(part.id)
+                refresh()
+            }
+            val paint = {
+                val on = pick.isTicked(part.id)
+                row.background = org.plentysoftware.ui.PlentyUi.rounded(this, soft, 18, stroke = if (on) accent else if (hc) edge else 0)
+                tick.background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(if (on) accent else android.graphics.Color.TRANSPARENT)
+                    setStroke(dp(2), if (on) accent else edge)
+                }
+                tick.imageTintList = android.content.res.ColorStateList.valueOf(org.plentysoftware.theme.PlentyTheme.onColor(accent))
+                tick.visibility = android.view.View.VISIBLE
+                tick.imageAlpha = if (on) 255 else 0
+            }
+            redraws.add(paint)
+            box.addView(row, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+        redraws.forEach { it() }
+
+        dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
+            .setPositiveButton(mainLabel()) { _, _ ->
+                val chosen = pick.chosen
+                if (chosen.isEmpty()) {
+                    onCancel()
+                    finish()
+                } else then(chosen)
+            }
+            .setNegativeButton(R.string.cancel) { _, _ -> onCancel(); finish() }
+            .setOnCancelListener { onCancel(); finish() }
             .showPlenty(this)
+        refresh()
     }
 
     private fun exportParts(parts: Set<String>) {
@@ -572,7 +785,7 @@ class PlentyEverythingActivity : androidx.appcompat.app.AppCompatActivity() {
         val inFile = shown.mapNotNull { p ->
             names[p]?.let { p to it } ?: if (p == PlentyEverything.DATA) PlentyData.app?.let { p to getString(R.string.plenty_everything_part_data, it.appName) } else null
         }
-        pickParts(inFile, getString(R.string.plenty_everything_import_title), getString(R.string.plenty_everything_import)) { chosen ->
+        pickParts(PlentyEverything.importChoices(this, opened, inFile), getString(R.string.plenty_everything_import_title), export = false, onCancel = { opened.close() }) { chosen ->
             ensureBackgroundThread {
                 val said = try {
                     PlentyEverything.import(this, opened, chosen)

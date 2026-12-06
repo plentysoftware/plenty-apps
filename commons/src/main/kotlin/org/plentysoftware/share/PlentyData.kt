@@ -48,6 +48,16 @@ interface PlentyDataSource {
      */
     fun parts(context: Context): List<Pair<String, String>> = emptyList()
 
+    /**
+     * A plain line for a part's card in "Choose what to export": how many or how big ("124 notes", "3 folders").
+     * [part] is an id from [parts], or "" for all the app's data (apps without parts). Null (the default): no line.
+     * Called away from the main thread.
+     */
+    fun partLine(context: Context, part: String): String? = null
+
+    /** About how many bytes [part] adds to the file, for the main button ("Save 3 kinds, 42 MB"). -1 (the default): not known. */
+    fun partSize(context: Context, part: String): Long = -1
+
     /** Only the ticked [parts] (ids from [parts]). Apps without parts get everything. Called away from the main thread. */
     fun export(context: Context, parts: Set<String>): PlentyExport = export(context)
 
