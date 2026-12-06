@@ -1,9 +1,9 @@
 # build-p1-shared-look: failure
 
-- commit: b7d5bc52a97214db18d9511db5bb211f36d51d1a
+- commit: 980bc4910e265f671fabf626a40169047d5e61d8
 - ref: p1-shared-look
-- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47586065659
-- time: 2026-12-06T00:10:46Z
+- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47586242257
+- time: 2026-12-06T00:12:24Z
 
 ## Errors
 ```
@@ -94,12 +94,12 @@ w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/
 > Task :commons:compressReleaseJavaRes
 > Task :commons:mergeReleaseJavaResource
 > Task :commons:bundleLibRuntimeToJarDebug
+> Task :commons:bundleLibCompileToJarDebug
 > Task :commons:syncReleaseLibJars
 > Task :commons:bundleReleaseAar
 > Task :commons:assembleRelease
-> Task :commons:compressDebugJavaRes
-> Task :commons:bundleLibCompileToJarDebug
 > Task :commons:kspDebugUnitTestKotlin
+> Task :commons:compressDebugJavaRes
 
 > Task :commons:compileDebugUnitTestKotlin
 w: Opt-in requirement marker 'androidx.compose.material.ExperimentalMaterialApi' is unresolved. Make sure it's present in the module dependencies.
@@ -114,10 +114,10 @@ w: The argument '-Xcontext-parameters' is redundant for the current language ver
 PlentyPartPickTest > sizesInPlainWords FAILED
     org.junit.ComparisonFailure at PlentyPartPickTest.kt:66
 
-96 tests completed, 1 failed
+103 tests completed, 1 failed
 
 > Task :commons:testDebugUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515680065.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515811179.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
 
@@ -136,6 +136,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD FAILED in 2m 46s
+BUILD FAILED in 2m 15s
 51 actionable tasks: 51 executed
 ```
