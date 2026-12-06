@@ -187,6 +187,8 @@ class PlentySettingsScreen(
     /** Text in the accent (section titles, chosen values): readable on the page. */
     private val accentText get() = PlentyTheme.textAccent(activity)
     private val cardColor get() = org.plentysoftware.ui.PlentyUi.cardColor(activity)
+    /** Every row's value (Choice, Action, Page): the accent, made to read at 4.5:1 on the card (WCAG 2.2 AA). */
+    private val valueColor get() = PlentyTheme.readableAccent(PlentyTheme.buttonColor(activity), cardColor, true)
     private val textSize get() = activity.getTextSize()
     private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
 
@@ -405,27 +407,49 @@ class PlentySettingsScreen(
             is SettingsRow.Action -> row.value()?.takeIf { it.length <= 32 }
             else -> null
         }?.takeIf { (row !is SettingsRow.Page || it.length <= 32) && (!plain || row is SettingsRow.Choice<*>) }
+        // Values, ⓘ and controls line up down the card: every row has the same columns on the right (value, then
+        // the ⓘ column, empty when the row has none, then the control column: switch, chevron or colour), and every
+        // value is in one colour (the accent, darkened or lightened until it reads at 4.5:1 on the card).
         if (!summary.isNullOrEmpty()) {
-            line.addView(text(summary, textSize * 0.85f, if (row is SettingsRow.Choice<*>) accentText else textColor).apply {
-                if (row !is SettingsRow.Choice<*>) alpha = 0.7f
+            line.addView(text(summary, textSize * 0.85f, valueColor).apply {
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 maxWidth = (activity.resources.displayMetrics.widthPixels * 0.4).toInt()
+                gravity = Gravity.END
                 setPadding(dp(8), 0, dp(4), 0)
             })
         }
 
-        row.info?.takeIf { !plain }?.let { info ->
-            line.addView(ImageButton(activity).apply {
-                setImageResource(R.drawable.plenty_ic_info)
-                imageTintList = ColorStateList.valueOf(textColor)
-                alpha = 0.7f
-                background = null
-                contentDescription = activity.getString(R.string.plenty_about_setting, row.title)
-                layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-                setOnClickListener { showInfo(row.title, info) }
-            })
+        // the main page has no ⓘ at all (the same in every app), so no ⓘ column there either
+        if (!plain) {
+            val info = row.info
+            if (info != null) {
+                line.addView(ImageButton(activity).apply {
+                    setImageResource(R.drawable.plenty_ic_info)
+                    imageTintList = ColorStateList.valueOf(PlentyTheme.readableHint(textColor, cardColor, needed = 3.0))
+                    background = null
+                    val ripple = TypedValue()
+                    activity.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
+                    setBackgroundResource(ripple.resourceId)
+                    contentDescription = activity.getString(R.string.plenty_about_setting, row.title)
+                    layoutParams = LinearLayout.LayoutParams(dp(INFO_SIZE), dp(INFO_SIZE))
+                    setOnClickListener { showInfo(row.title, info) }
+                })
+            } else {
+                line.addView(View(activity).apply {
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    layoutParams = LinearLayout.LayoutParams(dp(INFO_SIZE), dp(1))
+                })
+            }
         }
+        // the control column: the same width on every row, so switches, chevrons and colours sit one above the other
+        val control = FrameLayout(activity).apply {
+            minimumWidth = dp(CONTROL_SIZE)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        fun inControl(v: View, w: Int, h: Int) = control.addView(v, FrameLayout.LayoutParams(w, h, Gravity.CENTER))
+        line.addView(control)
 
         when (row) {
             is SettingsRow.Toggle -> {
@@ -436,7 +460,7 @@ class PlentySettingsScreen(
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     setColors(textColor, accent, activity.getProperBackgroundColor())
                 }
-                line.addView(switch)
+                inControl(switch, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 clickable.setOnClickListener {
                     val value = !row.get()
                     row.set(value)
@@ -456,12 +480,11 @@ class PlentySettingsScreen(
             }
 
             is SettingsRow.Colour -> {
-                line.addView(View(activity).apply {
+                inControl(View(activity).apply {
                     setBackgroundResource(R.drawable.plenty_round)
                     backgroundTintList = ColorStateList.valueOf(row.get())
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(8) }
-                })
+                }, dp(32), dp(32))
                 clickable.contentDescription = "${row.title}, ${ColourDialog.describe(activity, row.get())}"
                 clickable.setOnClickListener {
                     ColourDialog(activity, row.title, row.palette, row.get()) { colour ->
@@ -473,7 +496,7 @@ class PlentySettingsScreen(
             }
 
             is SettingsRow.Page -> {
-                line.addView(chevron())
+                inControl(chevron(), dp(24), dp(24))
                 clickable.contentDescription = describe(row.title, summary)
                 clickable.setOnClickListener { open(activity, activity.javaClass, row.pageId) }
             }
@@ -509,7 +532,6 @@ class PlentySettingsScreen(
         imageTintList = ColorStateList.valueOf(textColor)
         alpha = 0.5f
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(8) }
     }
 
     private fun <T> choiceText(row: SettingsRow.Choice<T>): String? {
@@ -580,6 +602,9 @@ class PlentySettingsScreen(
      */
     companion object {
         const val EXTRA_PAGE = "plenty_settings_page"
+        /** The ⓘ column (a 48dp touch area, WCAG 2.5.8 asks 24) and the control column, in dp: the same on every row. */
+        const val INFO_SIZE = 48
+        const val CONTROL_SIZE = 56
         const val MAIN = "main"
 
         fun open(activity: Activity, screen: Class<out Activity>, pageId: String) {
