@@ -51,7 +51,7 @@ class PlentyPartPick(val parts: List<Part>, ticked: Set<String> = parts.map { it
                 v /= 1000.0
                 i++
             }
-            val shown = if (v >= 10 || i == 0) Math.round(v).toString() else String.format(java.util.Locale.ROOT, "%.1f", v).removeSuffix(".0")
+            val shown = if (v >= 10) Math.round(v).toString() else String.format(java.util.Locale.ROOT, "%.1f", v).removeSuffix(".0")
             return "$shown ${units[i]}"
         }
     }
