@@ -194,6 +194,34 @@ object PlentyUi {
     }
 
     /**
+     * A one-line search or name field whose words wrap instead of being cut off at the largest text sizes (the hint
+     * "Search notes, folders and tags" at 200%): still one line to type (Enter searches, never a new line), shown on
+     * up to [lines] lines. The keyboard never takes the whole screen sideways (no full-screen typing box).
+     */
+    fun wrapField(field: EditText, lines: Int = 3) {
+        field.isSingleLine = true
+        field.setHorizontallyScrolling(false)
+        field.maxLines = lines
+        field.imeOptions = field.imeOptions or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+    }
+
+    /**
+     * Hint words for [text] that read at 4.5:1 on every one of [behinds] (a field that can sit on the page or on a
+     * card, as Fossify's own fields do): worked out against the one closest to the text.
+     */
+    fun readableHintColour(text: Int, vararg behinds: Int): Int {
+        val ink = text or 0xFF000000.toInt()
+        val worst = behinds.minByOrNull { PlentyTheme.contrastRatio(ink, it or 0xFF000000.toInt()) } ?: return PlentyTheme.readableHint(ink, 0xFFFFFFFF.toInt())
+        return PlentyTheme.readableHint(ink, worst)
+    }
+
+    /** [readableHint] for a field that can sit on the page or a card: readable on both (and on [also]). */
+    fun readableHintOnAll(field: TextView, vararg also: Int) {
+        val context = field.context
+        field.setHintTextColor(readableHintColour(field.currentTextColor, context.getProperBackgroundColor(), cardColor(context), *also))
+    }
+
+    /**
      * Keeps the end of a list clear of what sits over it, so the last rows (and anything focused with a keyboard or
      * switch access, WCAG 2.4.11) are never hidden: with a [bar] (the bottom bar), its height; without one, Android's
      * navigation bar or a tablet's taskbar. Plus [extraDp] to breathe. The list scrolls behind them (clipToPadding off).
@@ -325,9 +353,11 @@ class PlentyTopBar(context: Context) : LinearLayout(context) {
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextSize(TypedValue.COMPLEX_UNIT_PX, context.getTextSize())
-            setPadding(PlentyUi.dp(context, 10), 0, 0, 0)
+            setPadding(PlentyUi.dp(context, 10), PlentyUi.dp(context, 6), 0, PlentyUi.dp(context, 6))
             contentDescription = hint
         }
+        // the hint wraps at the largest text instead of being cut off, and sideways the keyboard leaves the app in view
+        PlentyUi.wrapField(field)
         val clear = PlentyUi.iconButton(context, R.drawable.ic_cross_vector, context.getString(R.string.plenty_clear_search), on) {
             field.setText("")
             PlentyUi.hideKeyboard(field)

@@ -291,10 +291,16 @@ fun PlentyDialogs.listRows(activity: Activity, items: List<PlentyListItem>, onPi
     return box
 }
 
-/** Asks for a line of text (a name, a passphrase, an address) in the Plenty look. */
+/**
+ * Asks for a line of text (a name, a passphrase, an address) in the Plenty look. [inputType]: the keyboard to show
+ * (`InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL` for a rate, `TYPE_TEXT_VARIATION_URI` for an
+ * address); null: text, or a password with [password]. [onField] gets the field as soon as it's made, for anything
+ * more (a filter, a length limit), so apps don't have to look for it in the dialog afterwards.
+ */
 fun PlentyDialogs.ask(
     activity: Activity, title: String, hint: String, initial: String = "", password: Boolean = false, note: String? = null,
-    yes: String = activity.getString(org.fossify.commons.R.string.ok), onYes: (String) -> Unit,
+    yes: String = activity.getString(org.fossify.commons.R.string.ok), inputType: Int? = null,
+    onField: ((android.widget.EditText) -> Unit)? = null, onYes: (String) -> Unit,
 ): AlertDialog? {
     if (activity.isFinishing || activity.isDestroyed) return null
     val dp = { v: Int -> PlentyUi.dp(activity, v) }
@@ -307,8 +313,12 @@ fun PlentyDialogs.ask(
         minHeight = dp(52)
         isSingleLine = true
         setHintTextColor(PlentyTheme.readableHint(activity.getProperTextColor(), PlentyUi.cardColor(activity)))
-        inputType = if (password) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        this.inputType = inputType ?: if (password) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        // sideways, the keyboard leaves the dialog in view (no full-screen typing box)
+        imeOptions = imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        if (!password && inputType == null) PlentyUi.wrapField(this)
+        onField?.invoke(this)
     }
     val box = android.widget.LinearLayout(activity).apply {
         orientation = android.widget.LinearLayout.VERTICAL
