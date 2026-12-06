@@ -20,6 +20,19 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon :commons:assembleRelease :commons:testDebugUnitTest 2>&1 | tee build.log
+      # Apps that turn on Gradle's isolated projects (Plenty Mail) build the shared code without KSP, with the copy of
+      # Room's code kept in commons/src/room: it must be exactly what KSP makes, and that build must work.
+      - name: The kept copy of Room's code is what KSP makes
+        run: |
+          set -o pipefail
+          if ! diff -r commons/build/generated/ksp/release/kotlin commons/src/room/kotlin 2>&1 | tee -a build.log; then
+            echo "error: commons/src/room/kotlin is out of date: copy commons/build/generated/ksp/release/kotlin over it" | tee -a build.log
+            exit 1
+          fi
+      - name: Build without KSP, with isolated projects on
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon -Pplenty.commons.prebuiltRoom=true -Dorg.gradle.unsafe.isolated-projects=true :commons:assembleRelease 2>&1 | tee -a build.log
       # the result, errors included, on the ci-results branch (build/latest.md), for when the API can't be reached
       - name: Save the report
         if: always() && github.event_name == 'push'

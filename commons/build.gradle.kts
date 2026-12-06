@@ -3,13 +3,23 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.library)
-    alias(libs.plugins.ksp)
+    // applied below, unless the build uses the Room code kept in src/room (see "plenty.commons.prebuiltRoom")
+    alias(libs.plugins.ksp) apply false
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.parcelize)
     alias(libs.plugins.detekt)
     `maven-publish`
 }
+
+/**
+ * The shared contacts database's code (Room) is normally made by KSP while building. KSP can't run with Gradle's
+ * isolated projects yet ("cannot access task dependencies directly", Plenty Mail), so an app that wants isolated
+ * projects sets `plenty.commons.prebuiltRoom=true` in its gradle.properties: then the copy of that code kept in
+ * src/room is used and KSP isn't applied at all. CI checks the copy is exactly what KSP makes (build.yml).
+ */
+val prebuiltRoom = providers.gradleProperty("plenty.commons.prebuiltRoom").orNull == "true"
+if (!prebuiltRoom) apply(plugin = "com.google.devtools.ksp")
 
 group = "org.plentysoftware"
 version = findProperty("VERSION")?.toString() ?: System.getenv("VERSION") ?: "1.0.0"
@@ -22,9 +32,6 @@ android {
     defaultConfig {
         minSdk = libs.versions.app.build.minimumSDK.get().toInt()
         vectorDrawables.useSupportLibrary = true
-        ksp {
-            arg("room.schemaLocation", "$projectDir/schemas")
-        }
     }
 
     buildTypes {
@@ -81,6 +88,7 @@ android {
 
     sourceSets {
         getByName("main").java.directories.add("src/main/kotlin")
+        if (prebuiltRoom) getByName("main").java.directories.add("src/room/kotlin")
     }
 }
 
@@ -131,10 +139,16 @@ dependencies {
     api(libs.material)
     api(libs.gson)
 
+    // (no Glide compiler: the shared code has no Glide module for it to make anything from)
     api(libs.glide)
-    ksp(libs.glide.compiler)
 
     api(libs.bundles.room)
-    ksp(libs.androidx.room.compiler)
+    if (!prebuiltRoom) add("ksp", libs.androidx.room.compiler)
     detektPlugins(libs.compose.detekt)
+}
+
+if (!prebuiltRoom) {
+    extensions.configure<com.google.devtools.ksp.gradle.KspExtension>("ksp") {
+        arg("room.schemaLocation", "$projectDir/schemas")
+    }
 }
