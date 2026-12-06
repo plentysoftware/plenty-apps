@@ -228,4 +228,35 @@ class PlentySettingsRulesTest {
         assertEquals(1.5f, PlentySettingsRules.kindOf(1.5))
         assertEquals(true, PlentySettingsRules.kindOf(true))
     }
+
+    @Test
+    fun countersAndOneTimeMarkersStayOnThisPhone() {
+        // Fossify's and Plenty's own bookkeeping: opening the app must never be a change to send
+        listOf("app_run_count", "last_version", "was_rate_prompt_shown", "was_donation_prompt_shown", "support_prompt_first_launch_timestamp",
+            "had_thank_you_installed", "plenty_bin_told", "plenty_bin_tell_pending", "plenty_open_by_default_asked", "text_color",
+            "background_color", "primary_color_2", "accent_color", "app_icon_color", "is_using_system_theme", "whats_new_version",
+            "events_seen", "hide_folder_tooltip_shown", "was_local_account_initialized")
+            .forEach { assertTrue(it, PlentySettingsRules.isThisPhoneOnly(it)) }
+        // ...and never taken from a file either
+        val out = PlentySettingsRules.accept(mapOf("app_run_count" to 3, "text_color" to 1, "grid" to true),
+            mapOf("app_run_count" to Value.Whole(99), "text_color" to Value.Whole(5), "grid" to Value.Bool(false)))
+        assertEquals(mapOf<String, Any>("grid" to false), out)
+        // real settings with similar names are still settings
+        listOf("show_info_bubble", "contacts_grid_column_count", "plenty_accent_color", "widget_bg_color", "use_english")
+            .forEach { assertFalse(it, PlentySettingsRules.isThisPhoneOnly(it)) }
+    }
+
+    @Test
+    fun appsMarkTheirOwnThisPhoneOnlySettings() {
+        val mine = setOf("start_folder", "folder_view_*")
+        assertTrue(PlentySettingsRules.isThisPhoneOnly("start_folder", mine))
+        assertTrue(PlentySettingsRules.isThisPhoneOnly("folder_view_/storage/emulated/0/DCIM", mine))
+        assertFalse(PlentySettingsRules.isThisPhoneOnly("folder_view", mine))
+        assertFalse(PlentySettingsRules.isThisPhoneOnly("grid", mine))
+        // a lone "*" marks nothing
+        assertFalse(PlentySettingsRules.isThisPhoneOnly("grid", setOf("*")))
+        val out = PlentySettingsRules.accept(mapOf("start_folder" to "a", "grid" to true, "folder_view_x" to 1),
+            mapOf("start_folder" to Value.Text("b"), "grid" to Value.Bool(false), "folder_view_x" to Value.Whole(2)), phoneOnly = mine)
+        assertEquals(mapOf<String, Any>("grid" to false), out)
+    }
 }

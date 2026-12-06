@@ -31,6 +31,12 @@ object PlentySettingsFile {
 
         /** Settings a file may never turn off (key to its safe value). See [protect]. */
         val guarded: Map<String, Any?> get() = guards[name].orEmpty()
+
+        /** The app's own settings in this file that stay on this phone. See [phoneOnly]. */
+        val localOnly: Set<String> get() = locals[name].orEmpty()
+
+        /** Whether [key] stays on this phone: about this phone (shared rules) or marked with [phoneOnly]. */
+        fun staysHere(key: String) = PlentySettingsRules.isThisPhoneOnly(key, localOnly)
     }
 
     /** The shared settings file every app has (Fossify's and Plenty's settings). */
@@ -104,6 +110,25 @@ object PlentySettingsFile {
         guards = all
     }
 
+    /** Each file's this-phone-only settings the app marked (exact keys, or a prefix ending in "*"). */
+    @Volatile
+    private var locals: Map<String, Set<String>> = emptyMap()
+
+    /**
+     * Marks settings of the app's own as this phone's only (a folder on this phone, how this phone's screen is laid
+     * out): they never go in a settings file, Move your data, Export everything or phone sync, and are never taken
+     * from one. [name] is [MAIN_FILE] or a file added with [addFile]; a key ending in "*" marks every key starting
+     * with the rest (`phoneOnly("plenty_files", "folder_view_*")`). Call when the app starts, with the other settings
+     * calls. Fossify's counters and one-time markers (app_run_count, last_version, rate-us) are left out already.
+     */
+    fun phoneOnly(name: String, vararg keys: String) {
+        val clean = keys.filter { it.isNotEmpty() && it != "*" }
+        if (clean.isEmpty()) return
+        val all = locals.toMutableMap()
+        all[name] = all[name].orEmpty() + clean
+        locals = all
+    }
+
     /** Every settings file that may go out and come back, the shared one first. */
     fun sources(): List<Source> = listOf(Source(MAIN_FILE) { c -> c.getSharedPreferences(MAIN_FILE, Context.MODE_PRIVATE) }) + extraFiles
 
@@ -125,7 +150,7 @@ object PlentySettingsFile {
                 emptyMap<String, Any?>()
             }
             all.toSortedMap().forEach { (k, v) ->
-                if (isSecret(k) || isThisPhoneOnly(k) || v == null) return@forEach
+                if (isSecret(k) || src.staysHere(k) || v == null) return@forEach
                 // a set of texts as a list, so it comes back too (phone sync uses this file)
                 out.put(k, if (v is Set<*>) org.json.JSONArray(v.map { it.toString() }.sorted()) else v)
             }
@@ -173,7 +198,7 @@ object PlentySettingsFile {
 
     /** Writes what [PlentySettingsRules.accept] lets in, with [src]'s defaults and protected settings. */
     fun applyTo(prefs: android.content.SharedPreferences, incoming: Map<String, PlentySettingsRules.Value>, src: Source): Int =
-        applyTo(prefs, incoming, src.anyKeys, src.defaults, src.guarded)
+        applyTo(prefs, incoming, src.anyKeys, src.defaults, src.guarded, src.localOnly)
 
     /** Writes what [PlentySettingsRules.accept] lets in. Returns how many. Never throws for a bad value. */
     fun applyTo(
@@ -182,8 +207,9 @@ object PlentySettingsFile {
         anyKeys: Boolean = false,
         defaults: Map<String, Any> = emptyMap(),
         guarded: Map<String, Any?> = emptyMap(),
+        phoneOnly: Set<String> = emptySet(),
     ): Int {
-        val accepted = PlentySettingsRules.accept(prefs.all, incoming, anyKeys, defaults, guarded)
+        val accepted = PlentySettingsRules.accept(prefs.all, incoming, anyKeys, defaults, guarded, phoneOnly)
         if (accepted.isEmpty()) return 0
         val edit = prefs.edit()
         accepted.forEach { (k, v) ->
