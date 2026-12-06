@@ -846,7 +846,8 @@ object SharedPages {
         BACKUPS -> backups(context, BACKUPS, listOf(SettingsSection(null, Given.backupRows)))
         ABOUT -> about(context, Given.about ?: AboutInfo())
         OTHER_SYNC -> PlentyOtherSync.page(context)
-        else -> null
+        // the pages the ways to sync open (Sync with your other phone, Sync through a folder)
+        else -> PlentyOtherSync.pageFor(context, id, redraw)
     }
 
     // ------------------------------------------------------------------ Your data
