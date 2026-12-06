@@ -18,7 +18,12 @@ plugins {
  * projects sets `plenty.commons.prebuiltRoom=true` in its gradle.properties: then the copy of that code kept in
  * src/room is used and KSP isn't applied at all. CI checks the copy is exactly what KSP makes (build.yml).
  */
-val prebuiltRoom = providers.gradleProperty("plenty.commons.prebuiltRoom").orNull == "true"
+// An app that brings plenty-apps in with includeBuild (Plenty Mail) can't hand an included build its
+// gradle.properties, so it's also read as a system property: `systemProp.plenty.commons.prebuiltRoom=true`.
+val prebuiltRoom = (
+    providers.gradleProperty("plenty.commons.prebuiltRoom").orNull
+        ?: providers.systemProperty("plenty.commons.prebuiltRoom").orNull
+    ) == "true"
 if (!prebuiltRoom) apply(plugin = "com.google.devtools.ksp")
 
 group = "org.plentysoftware"

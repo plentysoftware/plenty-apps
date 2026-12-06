@@ -42,7 +42,8 @@ data class ConnectProblem(
             TAKEN -> "Something else on the server already has this name, so it wasn't kept."
             VIEW_ONLY -> "You can see this, but not change it."
             NOT_OWNER -> "Only the person it belongs to can change this."
-            else -> "The server didn't keep this ($code)."
+            // a reason this phone doesn't know yet (a newer server's): plain words, never the code itself
+            else -> "Your Plenty Connect server didn't keep this."
         }
 
         /**
