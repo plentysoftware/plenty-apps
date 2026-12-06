@@ -401,7 +401,12 @@ class PlentySettingsScreen(
         } else {
             textColor
         }
-        texts.addView(text(row.title, textSize, titleColor))
+        val titleView = text(row.title, textSize, titleColor).apply {
+            // whole words only: a word that doesn't fit moves the value under the name instead (see [fitRow])
+            breakStrategy = android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY
+            hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
+        }
+        texts.addView(titleView)
         line.addView(texts)
         // Restock style: no descriptions under rows (the ⓘ has those). A row's current value sits on the right.
         val summary = when (row) {
@@ -533,7 +538,31 @@ class PlentySettingsScreen(
         }
 
         clickable.addView(line)
+        valueView?.let { v -> line.post { fitRow(titleView, v, texts) } }
         return clickable
+    }
+
+    /**
+     * At large text sizes (or with a long value) a row's name and value don't both fit on one line: the name would
+     * break in the middle of a word ("Temperatu-re") or the value would be cut off ("Two weeks bef…"). Then the
+     * value goes under the name, in full, wrapping as it needs.
+     */
+    private fun fitRow(titleView: TextView, valueView: TextView, texts: LinearLayout) {
+        if (valueView.parent === texts) return
+        val title = titleView.text?.toString().orEmpty()
+        val tl = titleView.layout ?: return
+        val vl = valueView.layout ?: return
+        val value = valueView.text?.toString().orEmpty()
+        val cut = (0 until vl.lineCount).any { vl.getEllipsisCount(it) > 0 } || vl.getLineEnd(maxOf(0, vl.lineCount - 1)) < value.length
+        if (!PlentyRowFit.breaksWord(title, (0 until tl.lineCount).map { tl.getLineEnd(it) }) && !cut) return
+        (valueView.parent as? ViewGroup)?.removeView(valueView)
+        valueView.maxWidth = Int.MAX_VALUE
+        valueView.maxLines = 6
+        valueView.ellipsize = null
+        valueView.gravity = Gravity.START
+        valueView.setPadding(0, dp(2), 0, 0)
+        valueView.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        texts.addView(valueView, 1)
     }
 
     /**
