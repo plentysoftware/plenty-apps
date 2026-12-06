@@ -8,6 +8,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -52,8 +53,14 @@ object SyncWire {
         return b
     }
 
-    /** One pair, as a round needs it. */
-    class Link(val id: String, val peer: String, val appKey: ByteArray)
+    /**
+     * One pair, as a round needs it: its id (the same on both phones), the app's key for it, and whether this phone
+     * has unpaired it (then the round only tells the other phone so, and it stops looking).
+     */
+    class Link(val id: String, val appKey: ByteArray, val gone: Boolean = false) {
+        /** The key for the other phone in the ledger (where things came from, how far it has everything). */
+        val peer: String get() = "p:$id"
+    }
 
     /** This phone's side of a round: what it sends, and what it does with what comes. */
     interface Side {
@@ -65,14 +72,61 @@ object SyncWire {
 
         /** Takes what came from [pair]'s phone. False if something couldn't be taken (it's sent again next time). */
         fun take(pair: Link, items: List<SyncLedger.Item>): Boolean
+
+        /**
+         * One of the two phones unpaired: if this one did ([Link.gone]), the other phone now knows (forget the note);
+         * if the other did, forget the pair here.
+         */
+        fun unpaired(pair: Link) {}
+
+        /** The files the records refer to (none: records only). */
+        val files: Files? get() = null
     }
 
-    class Result(val pair: Link, val sent: Int, val received: Int, val problem: String? = null)
+    /** A file one phone wants: by its hash (SHA-256, base64url, as Plenty Connect names files), and how much it has. */
+    class Want(val hash: String, val have: Long)
+
+    /** Files on this phone, for a round (see [SyncCore]): what's wanted, what can be sent, and the part files. */
+    interface Files {
+        /** Files the synced records refer to that aren't on this phone. */
+        fun wanted(): List<Want>
+
+        /** The size of a file this phone may send (one its synced records refer to, and that's here), or null. */
+        fun sendable(hash: String): Long?
+
+        /** The file from [from] bytes on. */
+        fun open(hash: String, from: Long): InputStream?
+
+        /** How much of a file has come so far (its part file). */
+        fun have(hash: String): Long
+
+        /** Starts (or carries on) a file at [from]: anything after that in its part file is dropped. */
+        fun begin(hash: String, from: Long)
+
+        fun append(hash: String, bytes: ByteArray, off: Int, len: Int)
+
+        /** All of it came: check it against its hash and size, and hand it to the app. False if it didn't check out. */
+        fun finish(hash: String, size: Long): Boolean
+
+        /** The largest file taken (bigger ones aren't asked for or taken). */
+        val maxSize: Long get() = MAX_FILE
+    }
+
+    class Result(val pair: Link, val sent: Int, val received: Int, val problem: String? = null, val unpaired: Boolean = false, val files: Int = 0)
 
     internal class Conversation(val out: OutputStream, val input: InputStream, val send: SyncCrypto.Channel, val receive: SyncCrypto.Channel) {
-        fun write(o: JsonObject) = writeFrame(out, send.seal(o.toString().toByteArray()))
+        fun write(o: JsonObject) = writeBytes(o.toString().toByteArray())
+        fun writeBytes(b: ByteArray) = writeFrame(out, send.seal(b))
+        fun readBytes(): ByteArray = try {
+            receive.open(readFrame(input))
+        } catch (e: IOException) {
+            throw e
+        } catch (_: Exception) {
+            throw Refused("a frame didn't open")
+        }
+
         fun read(): JsonObject = try {
-            json.parseToJsonElement(String(receive.open(readFrame(input)))).jsonObject
+            json.parseToJsonElement(String(readBytes())).jsonObject
         } catch (e: IOException) {
             throw e
         } catch (_: Exception) {
@@ -82,7 +136,8 @@ object SyncWire {
 
     // ------------------------------------------------------------------ the phone that connects
 
-    fun initiate(input: InputStream, out: OutputStream, pair: Link, side: Side): Result {
+    /** [until]: when to stop sending files (what's left carries on next time). */
+    fun initiate(input: InputStream, out: OutputStream, pair: Link, side: Side, until: Long = Long.MAX_VALUE): Result {
         val eph = SyncCrypto.newKeyPair()
         val ephPub = eph.public.encoded
         val nonce = SyncCrypto.random(SyncCrypto.NONCE_SIZE)
@@ -102,18 +157,32 @@ object SyncWire {
         if (!SyncCrypto.same(macR, SyncCrypto.hmac(keys.macR, keys.transcript))) throw Refused("the other phone couldn't prove it's the paired phone")
         writeFrame(out, SyncCrypto.hmac(keys.macI, keys.transcript))
         val c = Conversation(out, input, SyncCrypto.Channel(keys.i2r, "i2r"), SyncCrypto.Channel(keys.r2i, "r2i"))
+        // first, whether either phone has unpaired (sealed with the pair's key, so only the paired phone can say so)
+        c.write(buildJsonObject {
+            put("t", "hello")
+            put("gone", pair.gone)
+        })
+        val theirs = c.read()
+        if ((theirs["t"] as? JsonPrimitive)?.contentOrNull != "hello") throw Refused("unexpected answer")
+        if (pair.gone || (theirs["gone"] as? JsonPrimitive)?.booleanOrNull == true) {
+            side.unpaired(pair)
+            return Result(pair, 0, 0, unpaired = true)
+        }
         val sent = sendAll(c, pair, side)
         val received = receiveAll(c, pair, side)
-        return Result(pair, sent, received)
+        val got = fetchFiles(c, side.files)
+        serveFiles(c, side.files, until)
+        return Result(pair, sent, received, files = got)
     }
 
     // ------------------------------------------------------------------ the listening phone
 
     /**
-     * Answers a phone that connected: [pairs] are this app's pairs. Throws [Refused] for a phone that isn't paired
-     * (nothing is said back to it but the closed connection).
+     * Answers a phone that connected: [pairs] are this app's pairs (and pairs unpaired here that the other phone
+     * hasn't heard about yet). Throws [Refused] for a phone that isn't paired (nothing is said back to it but the
+     * closed connection).
      */
-    fun respond(input: InputStream, out: OutputStream, pairs: List<Link>, side: Side): Result {
+    fun respond(input: InputStream, out: OutputStream, pairs: List<Link>, side: Side, until: Long = Long.MAX_VALUE): Result {
         val hello1 = readFrame(input)
         val want = MAGIC.size + SyncCrypto.NONCE_SIZE + SyncCrypto.SPKI_SIZE + 16
         if (hello1.size != want || !hello1.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) throw Refused("not a Plenty sync")
@@ -137,9 +206,155 @@ object SyncWire {
         val macI = readFrame(input)
         if (!SyncCrypto.same(macI, SyncCrypto.hmac(keys.macI, keys.transcript))) throw Refused("not the paired phone")
         val c = Conversation(out, input, SyncCrypto.Channel(keys.r2i, "r2i"), SyncCrypto.Channel(keys.i2r, "i2r"))
+        val theirs = c.read()
+        if ((theirs["t"] as? JsonPrimitive)?.contentOrNull != "hello") throw Refused("unexpected message")
+        c.write(buildJsonObject {
+            put("t", "hello")
+            put("gone", p.gone)
+        })
+        if (p.gone || (theirs["gone"] as? JsonPrimitive)?.booleanOrNull == true) {
+            side.unpaired(p)
+            return Result(p, 0, 0, unpaired = true)
+        }
         val received = receiveAll(c, p, side)
         val sent = sendAll(c, p, side)
-        return Result(p, sent, received)
+        serveFiles(c, side.files, until)
+        val got = fetchFiles(c, side.files)
+        return Result(p, sent, received, files = got)
+    }
+
+    // ------------------------------------------------------------------ files
+
+    /** The largest file sent between phones (a long WAV recording fits). */
+    const val MAX_FILE = 4L * 1024 * 1024 * 1024
+    /** Files asked for in one round at most. */
+    const val MAX_WANTS = 500
+    /** The size of a piece of a file: each piece is one sealed frame. */
+    const val PIECE = 1 shl 20
+    private const val PIECE_HEAD = 6
+    private val HASH = Regex("^[A-Za-z0-9_-]{43}$")
+
+    /**
+     * Asks for the files this phone is missing and takes them, a piece at a time. Each piece is a sealed frame (the
+     * round's AES-GCM with its counter) holding 'P' | piece number (4) | last (1) | bytes, so pieces can't be
+     * dropped, swapped, repeated or cut off; the whole file is checked against its hash before the app gets it. A
+     * file cut short (the round ran out of time, the Wi-Fi dropped) stays as a part file and carries on next time.
+     * Returns how many files came whole.
+     */
+    private fun fetchFiles(c: Conversation, files: Files?): Int {
+        val wants = try {
+            files?.wanted().orEmpty().filter { HASH.matches(it.hash) }.take(MAX_WANTS)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        c.write(buildJsonObject {
+            put("t", "want")
+            put("files", JsonArray(wants.map { w ->
+                buildJsonObject {
+                    put("h", w.hash)
+                    put("from", w.have)
+                }
+            }))
+        })
+        val asked = wants.map { it.hash }.toSet()
+        var done = 0
+        while (true) {
+            val m = c.read()
+            when ((m["t"] as? JsonPrimitive)?.contentOrNull) {
+                "end" -> return done
+                "file" -> {
+                    val f = files ?: throw Refused("a file nobody asked for")
+                    val h = (m["h"] as? JsonPrimitive)?.contentOrNull ?: throw Refused("no hash")
+                    val size = (m["size"] as? JsonPrimitive)?.longOrNull ?: throw Refused("no size")
+                    val from = (m["from"] as? JsonPrimitive)?.longOrNull ?: 0L
+                    if (h !in asked || size < 0 || size > f.maxSize || from < 0 || from > size) throw Refused("a file nobody asked for")
+                    f.begin(h, from)
+                    var got = from
+                    var piece = 0
+                    while (true) {
+                        val b = c.readBytes()
+                        if (b.isEmpty()) throw Refused("empty piece")
+                        if (b[0] == 'S'.code.toByte()) break // the other phone ran out of time: carry on next time
+                        if (b[0] != 'P'.code.toByte() || b.size < PIECE_HEAD) throw Refused("not a piece")
+                        val n = java.nio.ByteBuffer.wrap(b, 1, 4).int
+                        val last = b[5].toInt() == 1
+                        if (n != piece++) throw Refused("a piece out of order")
+                        val len = b.size - PIECE_HEAD
+                        if (got + len > size) throw Refused("more than the file's size")
+                        f.append(h, b, PIECE_HEAD, len)
+                        got += len
+                        if (last) {
+                            if (got != size) throw Refused("the file was cut short")
+                            if (f.finish(h, size)) done++
+                            break
+                        }
+                    }
+                }
+                else -> throw Refused("unexpected message")
+            }
+        }
+    }
+
+    /** Sends the files the other phone asked for that this phone may send, until [until]. */
+    private fun serveFiles(c: Conversation, files: Files?, until: Long) {
+        val m = c.read()
+        if ((m["t"] as? JsonPrimitive)?.contentOrNull != "want") throw Refused("unexpected message")
+        val wants = (m["files"] as? JsonArray).orEmpty().take(MAX_WANTS).mapNotNull { e ->
+            val o = e as? JsonObject ?: return@mapNotNull null
+            val h = (o["h"] as? JsonPrimitive)?.contentOrNull?.takeIf { HASH.matches(it) } ?: return@mapNotNull null
+            Want(h, (o["from"] as? JsonPrimitive)?.longOrNull ?: 0L)
+        }
+        val buf = ByteArray(PIECE_HEAD + PIECE)
+        for (w in wants) {
+            if (files == null || System.currentTimeMillis() > until) break
+            // only files the synced records refer to, and only if they're here
+            val size = try {
+                files.sendable(w.hash)
+            } catch (_: Exception) {
+                null
+            } ?: continue
+            val from = if (w.have in 0..size) w.have else 0L
+            val input = try {
+                files.open(w.hash, from)
+            } catch (_: Exception) {
+                null
+            } ?: continue
+            input.use { ins ->
+                c.write(buildJsonObject {
+                    put("t", "file")
+                    put("h", w.hash)
+                    put("size", size)
+                    put("from", from)
+                })
+                var left = size - from
+                var piece = 0
+                while (true) {
+                    if (System.currentTimeMillis() > until) {
+                        c.writeBytes(byteArrayOf('S'.code.toByte()))
+                        break
+                    }
+                    val want = minOf(PIECE.toLong(), left).toInt()
+                    val read = readInto(ins, buf, PIECE_HEAD, want)
+                    if (read < want) throw IOException("the file got shorter while it was being sent")
+                    left -= read
+                    val last = left == 0L
+                    java.nio.ByteBuffer.wrap(buf, 0, PIECE_HEAD).put('P'.code.toByte()).putInt(piece++).put((if (last) 1 else 0).toByte())
+                    c.writeBytes(buf.copyOf(PIECE_HEAD + read))
+                    if (last) break
+                }
+            }
+        }
+        c.write(buildJsonObject { put("t", "end") })
+    }
+
+    private fun readInto(input: InputStream, buf: ByteArray, off: Int, len: Int): Int {
+        var n = 0
+        while (n < len) {
+            val r = input.read(buf, off + n, len - n)
+            if (r < 0) break
+            n += r
+        }
+        return n
     }
 
     // ------------------------------------------------------------------ the exchange
@@ -223,6 +438,9 @@ object SyncWire {
         private val c: Conversation,
         private val shower: Boolean,
     ) {
+        /** Which end this phone was: 0 showed the code, 1 scanned it. */
+        val side: Int get() = if (shower) 0 else 1
+
         /**
          * The person said the codes match ([ok] true) or not. Returns true once both people have said they match:
          * only then is the pair kept. Blocks until the other phone answers.

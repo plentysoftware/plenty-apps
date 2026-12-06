@@ -44,6 +44,13 @@ object PlentySync {
     internal const val QUICK_MS = 10_000L
     internal const val NOW_MS = 120_000L
 
+    /** How long files may carry on after a round stops looking (the rest goes next time). */
+    internal fun filesMs(listenMs: Long) = when {
+        listenMs >= NOW_MS -> 20 * 60_000L
+        listenMs >= BACKGROUND_MS -> 6 * 60_000L
+        else -> 2 * 60_000L
+    }
+
     /** Registers the app's source (once, when the app starts): the settings rows appear, background sync starts. */
     fun register(context: Context, source: PlentySyncSource) {
         this.source = source
@@ -53,7 +60,8 @@ object PlentySync {
     }
 
     /** Whether anything is set up: a paired phone or a folder. */
-    fun isSetUp(context: Context): Boolean = SyncStore.pairs(context).isNotEmpty() || FolderSync.folder(context) != null
+    fun isSetUp(context: Context): Boolean =
+        SyncStore.pairs(context).isNotEmpty() || SyncStore.unpaired(context).isNotEmpty() || FolderSync.folder(context) != null
 
     /** A paired phone, as the settings page shows it. */
     class Phone(val id: String, val name: String, val lastSync: Long, val problem: String?)
@@ -63,15 +71,20 @@ object PlentySync {
         return SyncStore.pairs(context).map { Phone(it.id, it.name, p.getLong("pair_sync_${it.id}", 0), p.getString("pair_problem_${it.id}", null)) }
     }
 
-    /** Stops syncing with a phone. Nothing is deleted on either phone; the other phone stops finding this one. */
-    fun unpair(context: Context, id: String) {
-        val gone = SyncStore.removePair(context, id) ?: return
-        try {
+    /**
+     * Stops syncing with a phone. Nothing is deleted on either phone. The other phone is told at the next contact (a
+     * message sealed with the pair's key, so only this phone can say it), and stops looking for this one.
+     * [everywhere]: in every other Plenty app on this phone that uses the same pairing too ([PairFamily]).
+     */
+    fun unpair(context: Context, id: String, everywhere: Boolean = false) {
+        val gone = SyncStore.removePair(context, id)
+        if (gone != null) try {
             val l = SyncStore.ledger(context)
-            l.forget(gone.peer)
-            if (SyncStore.pairs(context).isEmpty() && FolderSync.folder(context) == null) SyncStore.forgetLedger(context) else SyncStore.saveLedger(context, l)
+            l.forget("p:${gone.id}")
+            SyncStore.saveLedger(context, l)
         } catch (_: Exception) {
         }
+        if (everywhere) PairFamily.unpairEverywhere(context, id)
         PlentySyncWorker.schedule(context)
     }
 
@@ -125,8 +138,8 @@ object PlentySync {
             }
             val problems = ArrayList<String>()
             val now = System.currentTimeMillis()
-            if (Way.PHONE in src.ways && SyncStore.pairs(context).isNotEmpty()) {
-                val o = PhoneSync.round(run, listenMs)
+            if (Way.PHONE in src.ways && (SyncStore.pairs(context).isNotEmpty() || SyncStore.unpaired(context).isNotEmpty())) {
+                val o = PhoneSync.round(run, listenMs, filesMs(listenMs))
                 val edit = prefs.edit()
                 if (o.noWifi) {
                     if (manual) problems.add("This phone isn't on Wi-Fi. Syncing with your other phone needs both phones on the same Wi-Fi.")

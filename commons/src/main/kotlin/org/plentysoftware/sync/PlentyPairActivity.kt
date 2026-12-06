@@ -261,7 +261,7 @@ class PlentyPairActivity : BaseSimpleActivity() {
                     if (ok) {
                         SyncStore.addPair(
                             applicationContext,
-                            SyncStore.Paired(SyncCrypto.pairId(pairing.root), pairing.peer, name, pairing.root, System.currentTimeMillis(), address),
+                            SyncStore.Paired(SyncCrypto.pairId(pairing.root), pairing.peer, name, pairing.root, System.currentTimeMillis(), address, pairing.side),
                         )
                         pairing.root.fill(0)
                         PlentySyncWorker.schedule(applicationContext)

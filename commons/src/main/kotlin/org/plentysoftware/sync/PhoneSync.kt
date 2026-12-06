@@ -31,7 +31,7 @@ internal object PhoneSync {
     const val TYPE = "_plentysync._tcp."
     private const val DAY_MS = 24L * 60 * 60 * 1000
     /** How long a connection may take, start to finish. */
-    private const val CONNECTION_MS = 3 * 60 * 1000L
+    private const val CONNECTION_MS = 30 * 60 * 1000L
     private const val READ_TIMEOUT = 20_000
     private const val CONNECT_TIMEOUT = 4_000
     /** How many connections that weren't a paired phone a round puts up with before it stops listening. */
@@ -56,12 +56,14 @@ internal object PhoneSync {
      * One round with every paired phone, for up to [listenMs] (stops early once every paired phone is done).
      * Call from a background thread, holding [PlentySync]'s lock.
      */
-    fun round(run: SyncRun, listenMs: Long): Outcome {
+    fun round(run: SyncRun, listenMs: Long, filesMs: Long): Outcome {
         val context = run.context
-        val pairs = SyncStore.pairs(context)
+        // the paired phones, and phones unpaired here that still need telling
+        val pairs = SyncStore.pairs(context) + SyncStore.unpaired(context)
         if (pairs.isEmpty()) return Outcome(emptySet(), 0, 0, null, false)
         val host = PlentyLan.localAddress() ?: return Outcome(emptySet(), 0, 0, null, true)
-        val links = pairs.map { SyncWire.Link(it.id, it.peer, SyncCrypto.appKey(it.root, run.app)) }
+        val links = pairs.map { SyncWire.Link(it.id, SyncCrypto.appKey(it.root, run.app), it.gone) }
+        val sides = pairs.associate { it.id to it.side }
         val done: MutableSet<String> = Collections.synchronizedSet(HashSet())
         val received = AtomicInteger()
         val sent = AtomicInteger()
@@ -70,6 +72,17 @@ internal object PhoneSync {
             override fun outgoing(pair: SyncWire.Link) = run.outgoing(pair.peer)
             override fun delivered(pair: SyncWire.Link, mark: Long) = run.delivered(pair.peer, mark)
             override fun take(pair: SyncWire.Link, items: List<SyncLedger.Item>) = run.take(pair.peer, items)
+            override val files: SyncWire.Files? get() = run.core.takeIf { it.carriesFiles }
+            override fun unpaired(pair: SyncWire.Link) {
+                try {
+                    // unpaired here: the other phone knows now. Unpaired there: this phone forgets it too.
+                    if (pair.gone) SyncStore.told(context, pair.id) else {
+                        SyncStore.removePair(context, pair.id, tell = false)
+                        run.forget(pair.peer)
+                    }
+                } catch (_: Exception) {
+                }
+            }
         }
         fun finished(r: SyncWire.Result, address: InetAddress?) {
             done.add(r.pair.id)
@@ -98,6 +111,8 @@ internal object PhoneSync {
         }
         server.soTimeout = 1000
         val deadline = System.currentTimeMillis() + listenMs
+        // files may carry on a while after the round stops looking (what's left goes next time)
+        val until = deadline + filesMs
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         val multicast = try {
             wifi?.createMulticastLock("plenty-sync")?.apply {
@@ -120,7 +135,7 @@ internal object PhoneSync {
                 }
                 try {
                     n.registerService(NsdServiceInfo().apply {
-                        serviceName = SyncCrypto.discoveryName(l.appKey, day, run.ledger.me)
+                        serviceName = SyncCrypto.discoveryName(l.appKey, day, "s" + sides[l.id])
                         serviceType = TYPE
                         port = server.localPort
                     }, NsdManager.PROTOCOL_DNS_SD, listener)
@@ -151,7 +166,7 @@ internal object PhoneSync {
                     client.soTimeout = READ_TIMEOUT
                     val input = client.getInputStream().buffered()
                     val out = client.getOutputStream().buffered()
-                    val r = SyncWire.respond(input, out, links.filter { it.id !in done }, side)
+                    val r = SyncWire.respond(input, out, links.filter { it.id !in done }, side, until)
                     finished(r, client.inetAddress)
                 } catch (_: SyncWire.Refused) {
                     strangers++
@@ -166,7 +181,7 @@ internal object PhoneSync {
 
         // connecting: to paired phones that are listening
         try {
-            val found = look(nsd, links, day)
+            val found = look(nsd, links, day, sides)
             for (l in links) {
                 if (l.id in done || System.currentTimeMillis() > deadline) continue
                 val pair = pairs.first { it.id == l.id }
@@ -180,7 +195,7 @@ internal object PhoneSync {
                     try {
                         socket.connect(place, CONNECT_TIMEOUT)
                         socket.soTimeout = READ_TIMEOUT
-                        val r = SyncWire.initiate(socket.getInputStream().buffered(), socket.getOutputStream().buffered(), l, side)
+                        val r = SyncWire.initiate(socket.getInputStream().buffered(), socket.getOutputStream().buffered(), l, side, until)
                         finished(r, place.address)
                     } catch (_: SyncWire.Refused) {
                         problem = "Your other phone didn't recognise this one. Pair the two phones again."
@@ -199,7 +214,8 @@ internal object PhoneSync {
                 server.close()
             } catch (_: IOException) {
             }
-            listener.join(2_000)
+            // a phone part way through sending files: let it finish (it stops by itself at [until])
+            listener.join(maxOf(2_000L, until - System.currentTimeMillis() + 30_000L))
             advertised.forEach {
                 try {
                     nsd?.unregisterService(it)
@@ -233,12 +249,12 @@ internal object PhoneSync {
      * (today's or, just after midnight, yesterday's). Pair id -> where it is.
      */
     @Suppress("DEPRECATION")
-    private fun look(nsd: NsdManager?, links: List<SyncWire.Link>, day: Long): Map<String, List<InetSocketAddress>> {
+    private fun look(nsd: NsdManager?, links: List<SyncWire.Link>, day: Long, sides: Map<String, Int>): Map<String, List<InetSocketAddress>> {
         if (nsd == null) return emptyMap()
         val names = HashMap<String, String>()
         links.forEach { l ->
             // the other phone's name for this pair (its clock may be just either side of midnight)
-            for (d in day - 1..day + 1) names[SyncCrypto.discoveryName(l.appKey, d, l.peer)] = l.id
+            for (d in day - 1..day + 1) names[SyncCrypto.discoveryName(l.appKey, d, "s" + (1 - (sides[l.id] ?: 0)))] = l.id
         }
         val seen = Collections.synchronizedList(ArrayList<NsdServiceInfo>())
         val all = CountDownLatch(1)

@@ -122,4 +122,78 @@ object SyncFolderFile {
         val items = (o["items"] as? JsonArray).orEmpty().mapNotNull { SyncLedger.itemFromJson(it) }
         return Content(app, phone, (o["name"] as? JsonPrimitive)?.contentOrNull.orEmpty().take(60), (o["at"] as? JsonPrimitive)?.longOrNull ?: 0, items)
     }
+
+    // ------------------------------------------------------------------ files the records refer to
+
+    /** The folder files go in, next to the sync files: "<app>-files". */
+    fun filesFolder(app: String) = "$app-files"
+
+    const val FILE_SUFFIX = ".plentyfile"
+
+    fun blobName(hash: String) = hash + FILE_SUFFIX
+
+    /** The hash a file in the files folder is for, or null if it isn't one of ours. */
+    fun hashOf(name: String): String? = name.removeSuffix(FILE_SUFFIX).takeIf { name.endsWith(FILE_SUFFIX) && FileRef.HASH.matches(it) }
+
+    /**
+     * One file (a recording, a receipt, a photo) into the files folder, a piece at a time (any size, never all in
+     * memory): "PLSF" | 1 | 2 | rounds (4) | salt (16) | nonce start (7) | pieces of 1 MiB, each AES-256-GCM with its
+     * number and whether it's the last in the nonce, and the header and the file's hash as associated data (see
+     * [org.plentysoftware.share.PlentyChunks]). Not locked: "PLSF" | 1 | 3 | the file as it is.
+     */
+    fun sealBlob(input: java.io.InputStream, out: java.io.OutputStream, hash: String, key: ByteArray?, salt: ByteArray?, rounds: Int = SyncCrypto.FOLDER_ROUNDS) {
+        if (key == null) {
+            out.write(MAGIC + byteArrayOf(VERSION, 3))
+            input.copyTo(out, 256 * 1024)
+            return
+        }
+        require(salt != null && salt.size == 16) { "salt" }
+        val prefix = SyncCrypto.random(org.plentysoftware.share.PlentyChunks.PREFIX)
+        val header = MAGIC + byteArrayOf(VERSION, 2) + ByteBuffer.allocate(4).putInt(rounds).array() + salt + prefix
+        out.write(header)
+        org.plentysoftware.share.PlentyChunks.seal(javax.crypto.spec.SecretKeySpec(key, "AES"), prefix, header + hash.toByteArray(), input, out)
+    }
+
+    /**
+     * Opens a file from the files folder into [out], at most [max] bytes. [Locked] if it doesn't open with the
+     * password (or is damaged); an unlocked one only when [allowPlain]. The caller checks the result against its hash.
+     */
+    fun openBlob(input: java.io.InputStream, out: java.io.OutputStream, hash: String, keys: Keys, allowPlain: Boolean, max: Long = SyncWire.MAX_FILE) {
+        val head = ByteArray(MAGIC.size + 2)
+        if (org.plentysoftware.share.PlentyChunks.readFully(input, head) < head.size || !head.copyOfRange(0, MAGIC.size).contentEquals(MAGIC) || head[MAGIC.size] != VERSION) throw NotOurs()
+        val limited = Limited(out, max)
+        when (head[MAGIC.size + 1].toInt()) {
+            3 -> {
+                if (!allowPlain) throw Locked()
+                input.copyTo(limited, 256 * 1024)
+            }
+            2 -> {
+                val rest = ByteArray(4 + 16 + org.plentysoftware.share.PlentyChunks.PREFIX)
+                if (org.plentysoftware.share.PlentyChunks.readFully(input, rest) < rest.size) throw NotOurs()
+                val rounds = ByteBuffer.wrap(rest, 0, 4).int
+                if (rounds !in 1..SyncCrypto.MAX_FOLDER_ROUNDS) throw NotOurs()
+                val salt = rest.copyOfRange(4, 20)
+                val prefix = rest.copyOfRange(20, rest.size)
+                val key = keys.key(salt, rounds) ?: throw Locked()
+                try {
+                    org.plentysoftware.share.PlentyChunks.open(javax.crypto.spec.SecretKeySpec(key, "AES"), prefix, head + rest + hash.toByteArray(), input, limited)
+                } catch (_: org.plentysoftware.share.PlentyChunks.Damaged) {
+                    throw Locked()
+                }
+            }
+            else -> throw NotOurs()
+        }
+    }
+
+    private class Limited(private val out: java.io.OutputStream, private val max: Long) : java.io.OutputStream() {
+        private var n = 0L
+        override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            n += len
+            if (n > max) throw IOException("That file is too big.")
+            out.write(b, off, len)
+        }
+
+        override fun flush() = out.flush()
+    }
 }
