@@ -80,6 +80,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Other ways to sync: finding your paired phone on the Wi-Fi (network service discovery needs multicast) -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
@@ -121,6 +125,15 @@
             android:theme="@style/PlentyTranslucent" />
         <activity
             android:name="org.plentysoftware.share.PlentyEverythingActivity"
+            android:exported="false"
+            android:theme="@style/PlentyTranslucent" />
+        <!-- Other ways to sync: pairing with your other phone, and choosing a sync folder (org.plentysoftware.sync) -->
+        <activity
+            android:name="org.plentysoftware.sync.PlentyPairActivity"
+            android:exported="false"
+            android:label="@string/plenty_sync_pair_title" />
+        <activity
+            android:name="org.plentysoftware.sync.PlentySyncFolderActivity"
             android:exported="false"
             android:theme="@style/PlentyTranslucent" />
         <activity
