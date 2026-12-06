@@ -19,6 +19,7 @@ import org.plentysoftware.settings.SettingsRow
 import org.plentysoftware.settings.SettingsSection
 import org.plentysoftware.share.PlentyBackupLock
 import org.plentysoftware.ui.PlentyDialogs
+import org.plentysoftware.ui.choose
 import org.plentysoftware.ui.PlentyUi
 import org.plentysoftware.ui.showPlenty
 
@@ -106,11 +107,17 @@ internal object SyncPages {
         val phoneRows: List<SettingsRow> = if (pairs.isEmpty()) {
             listOf(SettingsRow.Note(c.getString(R.string.plenty_sync_none_paired)))
         } else pairs.map { p ->
-            SettingsRow.Action(p.name.ifEmpty { "?" }, value = { status(c, p.lastSync, p.problem) }) { a ->
+            SettingsRow.Action(p.name.ifEmpty { "?" }, value = { status(c, p.lastSync, p.problem) }) { a -> askUnpair(a, p, redraw) }
+        }
+        // pairings made in the other Plenty apps here, to use in this one too (looked up away from the screen)
+        val offerRows: List<SettingsRow> = offers(c, redraw).map { o ->
+            SettingsRow.Action(o.name.ifEmpty { "?" }, c.getString(R.string.plenty_sync_offer_info, o.fromApp), value = { c.getString(R.string.plenty_sync_offer_use) }) { a ->
                 PlentyDialogs.show(
-                    a, a.getString(R.string.plenty_sync_unpair_title, p.name), a.getString(R.string.plenty_sync_unpair_body, p.name),
-                    a.getString(R.string.plenty_sync_unpair), {
-                        PlentySync.unpair(a, p.id)
+                    a, a.getString(R.string.plenty_sync_offer_title, o.name), a.getString(R.string.plenty_sync_offer_body, o.fromApp, app, o.name),
+                    a.getString(R.string.plenty_sync_offer_use), {
+                        PairFamily.use(a, o)
+                        offerCache = offerCache?.let { (at, list) -> at to list.filter { it.id != o.id } }
+                        PlentySync.syncNow(a.applicationContext)
                         redraw()
                     }, a.getString(R.string.cancel),
                 )
@@ -121,6 +128,9 @@ internal object SyncPages {
             listOf(
                 SettingsSection(null, listOf(SettingsRow.Note(c.getString(R.string.plenty_sync_phone_intro, interval)))),
                 SettingsSection(c.getString(R.string.plenty_sync_paired), phoneRows),
+            ) + listOfNotNull(
+                if (offerRows.isNotEmpty()) SettingsSection(c.getString(R.string.plenty_sync_offers), offerRows) else null,
+            ) + listOf(
                 SettingsSection(
                     null, listOf(
                         SettingsRow.Action(c.getString(R.string.plenty_sync_pair), c.getString(R.string.plenty_sync_pair_info)) { a ->
@@ -136,6 +146,70 @@ internal object SyncPages {
                 SettingsSection(null, listOf(SettingsRow.Note(c.getString(R.string.plenty_sync_keys_note)))),
             ),
         )
+    }
+
+    @Volatile
+    private var offerCache: Pair<Long, List<PairFamily.Offer>>? = null
+    @Volatile
+    private var looking = false
+
+    /** The other apps' pairings, as last looked up; looks again (away from the screen) when older than a few seconds. */
+    private fun offers(c: Context, redraw: () -> Unit): List<PairFamily.Offer> {
+        val cached = offerCache
+        if ((cached == null || System.currentTimeMillis() - cached.first > 5_000) && !looking) {
+            looking = true
+            val app = c.applicationContext
+            val act = c as? Activity
+            Thread {
+                val found = try {
+                    PairFamily.offers(app)
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                val changed = found.map { it.id } != cached?.second?.map { it.id }
+                offerCache = System.currentTimeMillis() to found
+                looking = false
+                if (changed) act?.runOnUiThread { if (!act.isDestroyed) redraw() }
+            }.apply { isDaemon = true }.start()
+        }
+        return cached?.second.orEmpty()
+    }
+
+    /** Unpair: in this app only, or (when other Plenty apps here use the same pairing) in every one of them. */
+    private fun askUnpair(a: Activity, p: PlentySync.Phone, redraw: () -> Unit) {
+        Thread {
+            val others = try {
+                PairFamily.usedBy(a.applicationContext, p.id)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            a.runOnUiThread {
+                if (a.isFinishing || a.isDestroyed) return@runOnUiThread
+                val title = a.getString(R.string.plenty_sync_unpair_title, p.name)
+                val body = a.getString(R.string.plenty_sync_unpair_body, p.name)
+                if (others.isEmpty()) {
+                    PlentyDialogs.show(a, title, body, a.getString(R.string.plenty_sync_unpair), {
+                        PlentySync.unpair(a, p.id)
+                        redraw()
+                    }, a.getString(R.string.cancel))
+                } else {
+                    PlentyDialogs.choose(
+                        a, title, body, listOf(
+                            org.plentysoftware.ui.PlentyChoice(a.getString(R.string.plenty_sync_unpair_everywhere), a.getString(R.string.plenty_sync_unpair_everywhere_info, others.size), danger = true) {
+                                Thread {
+                                    PlentySync.unpair(a.applicationContext, p.id, everywhere = true)
+                                    a.runOnUiThread { if (!a.isDestroyed) redraw() }
+                                }.start()
+                            },
+                            org.plentysoftware.ui.PlentyChoice(a.getString(R.string.plenty_sync_unpair_here, appName(a)), danger = true) {
+                                PlentySync.unpair(a, p.id)
+                                redraw()
+                            },
+                        ),
+                    )
+                }
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     // ------------------------------------------------------------------ a folder

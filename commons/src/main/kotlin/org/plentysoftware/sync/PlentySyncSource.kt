@@ -63,6 +63,24 @@ interface PlentySyncSource {
      */
     fun sharedIdOf(context: Context, collection: String, localId: String, data: JsonObject): String? = null
 
+    /**
+     * The files a record refers to: its recording, receipt, attachments, photos. The same files the app sends to Plenty
+     * Connect with [org.plentysoftware.connect.ConnectClient.uploadFile] and names by the hash it returns, so usually
+     * the hashes already in the record's data. A paired phone only ever gets files that a synced record refers to.
+     * Default: none (records only).
+     */
+    fun files(context: Context, collection: String, data: JsonObject): List<FileRef> = emptyList()
+
+    /** A file on this phone, to send: the app's own copy (the one whose SHA-256 is [ref]'s hash), or null if it isn't here. */
+    fun openFile(context: Context, collection: String, ref: FileRef): java.io.InputStream? = null
+
+    /**
+     * A file came from another phone, whole and checked against its hash: keep it where the app keeps its files (move
+     * or copy [file]; it's deleted afterwards). The record that refers to it has already been saved. Return true once
+     * it's kept. The same place [org.plentysoftware.connect.ConnectClient.downloadFile] would have put it.
+     */
+    fun saveFile(context: Context, collection: String, ref: FileRef, file: java.io.File): Boolean = false
+
     /** The fields that name another record ([SyncLedger.REFS] by default, the same as Plenty Connect's). */
     val refs: Set<String> get() = SyncLedger.REFS
 

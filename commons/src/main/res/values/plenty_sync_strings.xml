@@ -20,7 +20,15 @@
     <string name="plenty_sync_on">On</string>
     <string name="plenty_sync_unpair">Unpair</string>
     <string name="plenty_sync_unpair_title">Unpair %1$s?</string>
-    <string name="plenty_sync_unpair_body">This phone stops syncing with %1$s. Nothing is deleted on either phone. Unpair on the other phone too, so it stops looking for this one.</string>
+    <string name="plenty_sync_unpair_body">This phone stops syncing with %1$s. Nothing is deleted on either phone. %1$s is told the next time the two phones meet on the Wi-Fi, and stops looking for this one.</string>
+    <string name="plenty_sync_unpair_everywhere">Unpair in every Plenty app</string>
+    <string name="plenty_sync_unpair_everywhere_info">%1$d other Plenty apps on this phone use this pairing too.</string>
+    <string name="plenty_sync_unpair_here">Only in %1$s</string>
+    <string name="plenty_sync_offers">Paired in your other Plenty apps</string>
+    <string name="plenty_sync_offer_info">This phone is already paired with it in %1$s. Use the same pairing here, so you don\'t need to scan a code again.</string>
+    <string name="plenty_sync_offer_use">Use</string>
+    <string name="plenty_sync_offer_title">Sync with %1$s here too?</string>
+    <string name="plenty_sync_offer_body">%2$s uses the pairing from %1$s, with a key of its own. On %3$s, open %2$s and use the pairing there too.</string>
     <string name="plenty_sync_keys_note">The pairing stays on this phone: it\'s never in settings files, backups or Move your data.</string>
 
     <!-- pairing -->

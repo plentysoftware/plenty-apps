@@ -13,7 +13,10 @@ internal class SyncRun(val context: Context, val source: PlentySyncSource, val a
         override fun sharedIdOf(collection: String, localId: String, data: JsonObject) = source.sharedIdOf(context, collection, localId, data)
         override fun write(collection: String, localId: String?, data: JsonObject) = source.write(context, collection, localId, data)
         override fun delete(collection: String, localId: String) = source.delete(context, collection, localId)
-    })
+        override fun files(collection: String, data: JsonObject) = source.files(context, collection, data)
+        override fun openFile(collection: String, ref: FileRef) = source.openFile(context, collection, ref)
+        override fun saveFile(collection: String, ref: FileRef, file: java.io.File) = source.saveFile(context, collection, ref, file)
+    }, java.io.File(SyncStore.dir(context), "parts"))
 
     val changed get() = core.changed
     val problem get() = core.problem
@@ -30,6 +33,12 @@ internal class SyncRun(val context: Context, val source: PlentySyncSource, val a
     fun take(origin: String, items: List<SyncLedger.Item>): Boolean = core.take(origin, items).also { save() }
 
     fun snapshot() = core.snapshot()
+
+    /** Forgets a phone (unpaired): next time it's paired again it gets everything. */
+    fun forget(peer: String) {
+        synchronized(core) { ledger.forget(peer) }
+        save()
+    }
 
     fun save() {
         try {

@@ -93,35 +93,54 @@ internal object SyncStore {
     // ------------------------------------------------------------------ pairs
 
     class Paired(
+        /** The pair's id: the same on both phones, and in every Plenty app that uses the pairing. */
         val id: String,
-        /** The other phone's sync id. */
+        /** The other phone's sync id for this app, if known ("" for a pairing taken from another Plenty app). */
         val peer: String,
         val name: String,
         val root: ByteArray,
         val created: Long,
         val lastAddress: String? = null,
-    )
+        /** Which end of the pairing this phone was: 0 showed the code, 1 scanned it (each listens under its own name). */
+        val side: Int = 0,
+        /** Unpaired here, and the other phone not told yet: kept (only) to tell it, at the next contact. */
+        val goneAt: Long = 0,
+    ) {
+        val gone get() = goneAt > 0
+    }
 
-    @Synchronized
-    fun pairs(c: Context): List<Paired> = try {
+    /** How long an unpaired phone is looked for, to tell it. */
+    const val TELL_MS = 14L * 24 * 60 * 60 * 1000
+
+    private fun allPairs(c: Context): List<Paired> = try {
         val bytes = readSealed(c, "pairs") ?: return emptyList()
         (json.parseToJsonElement(String(bytes)).jsonObject["pairs"] as? JsonArray).orEmpty().mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null
             Paired(
                 o.str("id") ?: return@mapNotNull null,
-                o.str("peer") ?: return@mapNotNull null,
+                o.str("peer").orEmpty(),
                 o.str("name").orEmpty(),
                 SyncCrypto.unb64u(o.str("root") ?: return@mapNotNull null)?.takeIf { it.size == 32 } ?: return@mapNotNull null,
                 (o["created"] as? JsonPrimitive)?.longOrNull ?: 0,
                 o.str("addr"),
+                (o["side"] as? JsonPrimitive)?.longOrNull?.toInt() ?: 0,
+                (o["gone"] as? JsonPrimitive)?.longOrNull ?: 0,
             )
-        }
+        }.filter { !it.gone || System.currentTimeMillis() - it.goneAt < TELL_MS }
     } catch (_: Exception) {
         emptyList()
     }
 
+    /** The phones this app is paired with. */
     @Synchronized
-    fun savePairs(c: Context, list: List<Paired>) {
+    fun pairs(c: Context): List<Paired> = allPairs(c).filter { !it.gone }
+
+    /** Phones unpaired here that haven't been told yet. */
+    @Synchronized
+    fun unpaired(c: Context): List<Paired> = allPairs(c).filter { it.gone }
+
+    @Synchronized
+    private fun savePairs(c: Context, list: List<Paired>) {
         val o = buildJsonObject {
             put("pairs", JsonArray(list.map { p ->
                 buildJsonObject {
@@ -131,32 +150,47 @@ internal object SyncStore {
                     put("root", SyncCrypto.b64u(p.root))
                     put("created", p.created)
                     p.lastAddress?.let { put("addr", it) }
+                    put("side", p.side)
+                    if (p.gone) put("gone", p.goneAt)
                 }
             }))
         }
         writeSealed(c, "pairs", o.toString().toByteArray())
     }
 
-    /** Adds a pair (or replaces the one with the same other phone: pairing again starts afresh). */
+    private fun Paired.with(address: String? = lastAddress, goneAt: Long = this.goneAt) = Paired(id, peer, name, root, created, address, side, goneAt)
+
+    /** Adds a pair (or replaces the one with the same id or other phone: pairing again starts afresh). */
     @Synchronized
     fun addPair(c: Context, p: Paired) {
-        savePairs(c, pairs(c).filter { it.peer != p.peer && it.id != p.id } + p)
+        savePairs(c, allPairs(c).filter { it.id != p.id && (p.peer.isEmpty() || it.peer != p.peer || it.gone) } + p)
     }
 
+    /**
+     * Unpairs. [tell]: keep a note to tell the other phone at the next contact (an unpair here); false when the other
+     * phone is the one that said so.
+     */
     @Synchronized
-    fun removePair(c: Context, id: String): Paired? {
-        val all = pairs(c)
-        val gone = all.firstOrNull { it.id == id } ?: return null
-        savePairs(c, all.filter { it.id != id })
+    fun removePair(c: Context, id: String, tell: Boolean = true): Paired? {
+        val all = allPairs(c)
+        val gone = all.firstOrNull { it.id == id && !it.gone } ?: return null
+        savePairs(c, all.filter { it.id != id } + listOfNotNull(if (tell) gone.with(goneAt = System.currentTimeMillis()) else null))
         prefs(c).edit().remove("pair_sync_$id").remove("pair_problem_$id").remove("pair_try_$id").apply()
         return gone
     }
 
+    /** The other phone has heard it was unpaired: the note goes. */
+    @Synchronized
+    fun told(c: Context, id: String) {
+        val all = allPairs(c)
+        if (all.any { it.id == id && it.gone }) savePairs(c, all.filter { !(it.id == id && it.gone) })
+    }
+
     @Synchronized
     fun setAddress(c: Context, id: String, address: String) {
-        val all = pairs(c)
+        val all = allPairs(c)
         if (all.none { it.id == id && it.lastAddress != address }) return
-        savePairs(c, all.map { if (it.id == id) Paired(it.id, it.peer, it.name, it.root, it.created, address) else it })
+        savePairs(c, all.map { if (it.id == id) it.with(address = address) else it })
     }
 
     // ------------------------------------------------------------------ the folder's password and keys
