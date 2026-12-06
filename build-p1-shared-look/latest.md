@@ -1,9 +1,9 @@
 # build-p1-shared-look: failure
 
-- commit: 09b46f5b2b0d9264bd44f59ae92a9c65404a5a1a
+- commit: e2476f15ffe79e6d46dafdabab96d20e25fb4554
 - ref: p1-shared-look
-- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47586300725
-- time: 2026-12-06T00:13:18Z
+- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47586526848
+- time: 2026-12-06T00:15:11Z
 
 ## Errors
 ```
@@ -117,7 +117,7 @@ PlentyPartPickTest > sizesInPlainWords FAILED
 103 tests completed, 1 failed
 
 > Task :commons:testDebugUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515842554.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515991079.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
 
@@ -136,6 +136,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD FAILED in 2m 40s
+BUILD FAILED in 2m 4s
 51 actionable tasks: 51 executed
 ```
