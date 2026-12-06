@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Plenty ⋮ menu: a rounded card in the card colour (white in light mode), like the cards on every page -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="16dp" />
+            <padding
+                android:bottom="8dp"
+                android:top="8dp" />
+        </shape>
+    </item>
+</layer-list>
