@@ -131,6 +131,7 @@ object ConnectFamily {
             PlentyApps.GALLERY -> org.fossify.commons.R.string.plenty_connect_syncs_gallery
             PlentyApps.PLANTS -> org.fossify.commons.R.string.plenty_connect_syncs_plants
             PlentyApps.MAIL -> org.fossify.commons.R.string.plenty_connect_syncs_mail
+            PlentyApps.WEATHER -> org.fossify.commons.R.string.plenty_connect_syncs_weather
             else -> org.fossify.commons.R.string.plenty_connect_syncs_maps
         }
         return context.getString(id)
