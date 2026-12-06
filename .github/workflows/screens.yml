@@ -107,7 +107,9 @@ jobs:
     name: ${{ inputs.name }} (${{ matrix.variant }})
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # the normal phone opens every screen and taps every button, light and dark: an app with many pages (Music) can
+    # pass 90 minutes with the fuller checker
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
