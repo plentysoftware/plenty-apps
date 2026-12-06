@@ -363,4 +363,50 @@ class SyncCoreTest {
         assertTrue(refused)
         assertNull(got)
     }
+
+    @Test
+    fun pagesKeepUnderTheFrameSize() {
+        fun item(i: Int, size: Int) = SyncLedger.Item("notes", "n$i", 100L + i, false, note("x".repeat(size), 100L + i))
+        // many small records: by count
+        val small = SyncWire.pagesOf((1..1000).map { item(it, 10) })
+        assertEquals(listOf(400, 400, 200), small.pages.map { it.size })
+        assertEquals(1000, small.sent)
+        // big records (Notes can be 5 MB each): by size, one big note to a page, small ones fill in after
+        val big = SyncWire.pagesOf(listOf(item(1, 5_000_000), item(2, 5_000_000), item(3, 10), item(4, 2_000_000)))
+        assertEquals(listOf(1, 3), big.pages.map { it.size })
+        big.pages.forEach { page -> assertTrue(page.sumOf { it.toString().toByteArray().size + 1 } <= SyncWire.PAGE_BYTES) }
+        // a record too big even alone is left out, and said so; the rest still go
+        val tooBig = SyncWire.pagesOf(listOf(item(1, 9_000_000), item(2, 10)))
+        assertEquals(1, tooBig.tooBig)
+        assertEquals(1, tooBig.sent)
+        assertEquals(listOf(1), tooBig.pages.map { it.size })
+        // nothing: one empty page, which says so
+        assertEquals(listOf(0), SyncWire.pagesOf(emptyList()).pages.map { it.size })
+    }
+
+    @Test
+    fun bigNotesGoOverAConnection() {
+        val a = Phone("phoneAAAA1")
+        val b = Phone("phoneBBBB1")
+        // three notes of 5 MB: 400 of these in one page would be far over the frame size
+        val texts = (1..3).map { n -> ('a' + n).toString().repeat(5_000_000) }
+        texts.forEachIndexed { i, t -> a.add(t, 100L + i) }
+        val ca = a.core().also { it.scan(1000) }
+        val cb = b.core().also { it.scan(1000) }
+        fun side(core: SyncCore) = object : SyncWire.Side {
+            override fun outgoing(pair: SyncWire.Link) = core.outgoing(pair.peer)
+            override fun delivered(pair: SyncWire.Link, mark: Long) = core.delivered(pair.peer, mark)
+            override fun take(pair: SyncWire.Link, items: List<SyncLedger.Item>) = core.take(pair.peer, items)
+        }
+        val key = SyncCrypto.random(32)
+        val w = SyncCryptoTest.Wire()
+        var result: SyncWire.Result? = null
+        val t = thread { result = SyncWire.respond(w.a.first, w.a.second, listOf(SyncWire.Link("pair1", key)), side(cb)) }
+        val r = SyncWire.initiate(w.b.first, w.b.second, SyncWire.Link("pair1", key), side(ca))
+        t.join(60_000)
+        assertEquals(3, r.sent)
+        assertEquals(0, r.tooBig)
+        assertEquals(3, result!!.received)
+        assertEquals(texts.sorted(), b.texts())
+    }
 }

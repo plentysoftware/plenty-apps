@@ -32,6 +32,12 @@ object SyncWire {
     private val MAGIC = "PSY1".toByteArray()
     /** Records per page. */
     const val PAGE = 400
+
+    /**
+     * Most bytes of records in one page, so a page always fits in a frame ([MAX_FRAME]) with room for the page's own
+     * words and the seal: a few big notes (up to 5 MB each) go in pages of their own.
+     */
+    const val PAGE_BYTES = MAX_FRAME - 64 * 1024
     private val json = Json { ignoreUnknownKeys = true }
 
     class Refused(message: String) : IOException(message)
@@ -112,7 +118,8 @@ object SyncWire {
         val maxSize: Long get() = MAX_FILE
     }
 
-    class Result(val pair: Link, val sent: Int, val received: Int, val problem: String? = null, val unpaired: Boolean = false, val files: Int = 0)
+    /** [tooBig]: records left out because even alone they don't fit in a frame (they stay on this phone). */
+    class Result(val pair: Link, val sent: Int, val received: Int, val problem: String? = null, val unpaired: Boolean = false, val files: Int = 0, val tooBig: Int = 0)
 
     internal class Conversation(val out: OutputStream, val input: InputStream, val send: SyncCrypto.Channel, val receive: SyncCrypto.Channel) {
         fun write(o: JsonObject) = writeBytes(o.toString().toByteArray())
@@ -168,11 +175,11 @@ object SyncWire {
             side.unpaired(pair)
             return Result(pair, 0, 0, unpaired = true)
         }
-        val sent = sendAll(c, pair, side)
+        val (sent, tooBig) = sendAll(c, pair, side)
         val received = receiveAll(c, pair, side)
         val got = fetchFiles(c, side.files)
         serveFiles(c, side.files, until)
-        return Result(pair, sent, received, files = got)
+        return Result(pair, sent, received, files = got, tooBig = tooBig)
     }
 
     // ------------------------------------------------------------------ the listening phone
@@ -217,10 +224,10 @@ object SyncWire {
             return Result(p, 0, 0, unpaired = true)
         }
         val received = receiveAll(c, p, side)
-        val sent = sendAll(c, p, side)
+        val (sent, tooBig) = sendAll(c, p, side)
         serveFiles(c, side.files, until)
         val got = fetchFiles(c, side.files)
-        return Result(p, sent, received, files = got)
+        return Result(p, sent, received, files = got, tooBig = tooBig)
     }
 
     // ------------------------------------------------------------------ files
@@ -359,20 +366,53 @@ object SyncWire {
 
     // ------------------------------------------------------------------ the exchange
 
-    private fun sendAll(c: Conversation, pair: Link, side: Side): Int {
+    /**
+     * The records in pages: at most [count] records and [bytes] bytes of records in each (a record bigger than that
+     * alone is left out: [Pages.tooBig]). Always at least one page (an empty one says there's nothing).
+     */
+    internal class Pages(val pages: List<List<JsonObject>>, val sent: Int, val tooBig: Int)
+
+    internal fun pagesOf(items: List<SyncLedger.Item>, count: Int = PAGE, bytes: Int = PAGE_BYTES): Pages {
+        val pages = ArrayList<List<JsonObject>>()
+        var page = ArrayList<JsonObject>()
+        var size = 0L
+        var sent = 0
+        var tooBig = 0
+        for (item in items) {
+            val o = SyncLedger.itemToJson(item)
+            // as it goes in the frame (UTF-8), plus the comma between records
+            val n = o.toString().toByteArray().size + 1L
+            if (n > bytes) {
+                tooBig++
+                continue
+            }
+            if (page.isNotEmpty() && (page.size >= count || size + n > bytes)) {
+                pages.add(page)
+                page = ArrayList()
+                size = 0
+            }
+            page.add(o)
+            size += n
+            sent++
+        }
+        if (page.isNotEmpty() || pages.isEmpty()) pages.add(page)
+        return Pages(pages, sent, tooBig)
+    }
+
+    private fun sendAll(c: Conversation, pair: Link, side: Side): Pair<Int, Int> {
         val (items, mark) = side.outgoing(pair)
-        val pages = items.chunked(PAGE).ifEmpty { listOf(emptyList()) }
-        pages.forEachIndexed { i, page ->
+        val paged = pagesOf(items)
+        paged.pages.forEachIndexed { i, page ->
             c.write(buildJsonObject {
                 put("t", "changes")
-                put("items", JsonArray(page.map { SyncLedger.itemToJson(it) }))
-                put("last", i == pages.size - 1)
+                put("items", JsonArray(page))
+                put("last", i == paged.pages.size - 1)
             })
         }
         val ack = c.read()
         if ((ack["t"] as? JsonPrimitive)?.contentOrNull != "ack") throw Refused("unexpected answer")
         if ((ack["ok"] as? JsonPrimitive)?.booleanOrNull == true) side.delivered(pair, mark)
-        return items.size
+        return paged.sent to paged.tooBig
     }
 
     private fun receiveAll(c: Conversation, pair: Link, side: Side): Int {
