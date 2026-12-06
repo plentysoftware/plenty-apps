@@ -1,9 +1,9 @@
 # build-p1-shared-look: failure
 
-- commit: 980bc4910e265f671fabf626a40169047d5e61d8
+- commit: 09b46f5b2b0d9264bd44f59ae92a9c65404a5a1a
 - ref: p1-shared-look
-- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47586242257
-- time: 2026-12-06T00:12:24Z
+- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47586300725
+- time: 2026-12-06T00:13:18Z
 
 ## Errors
 ```
@@ -87,19 +87,19 @@ w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/
 w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/welcome/PlentyWelcome.kt:366:32 'fun announceForAccessibility(p0: CharSequence!): Unit' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/welcome/PlentyWelcome.kt:426:32 'fun announceForAccessibility(p0: CharSequence!): Unit' is deprecated. Deprecated in Java.
 
-> Task :commons:compileDebugJavaWithJavac
 > Task :commons:compileReleaseJavaWithJavac
 > Task :commons:mergeReleaseGeneratedProguardFiles
 > Task :commons:mergeReleaseConsumerProguardFiles
 > Task :commons:compressReleaseJavaRes
 > Task :commons:mergeReleaseJavaResource
-> Task :commons:bundleLibRuntimeToJarDebug
-> Task :commons:bundleLibCompileToJarDebug
+> Task :commons:compileDebugJavaWithJavac
 > Task :commons:syncReleaseLibJars
 > Task :commons:bundleReleaseAar
 > Task :commons:assembleRelease
-> Task :commons:kspDebugUnitTestKotlin
 > Task :commons:compressDebugJavaRes
+> Task :commons:bundleLibRuntimeToJarDebug
+> Task :commons:bundleLibCompileToJarDebug
+> Task :commons:kspDebugUnitTestKotlin
 
 > Task :commons:compileDebugUnitTestKotlin
 w: Opt-in requirement marker 'androidx.compose.material.ExperimentalMaterialApi' is unresolved. Make sure it's present in the module dependencies.
@@ -117,7 +117,7 @@ PlentyPartPickTest > sizesInPlainWords FAILED
 103 tests completed, 1 failed
 
 > Task :commons:testDebugUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515811179.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515842554.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
 
@@ -136,6 +136,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD FAILED in 2m 15s
+BUILD FAILED in 2m 40s
 51 actionable tasks: 51 executed
 ```
