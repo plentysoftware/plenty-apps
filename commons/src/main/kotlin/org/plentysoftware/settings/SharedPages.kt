@@ -738,11 +738,14 @@ object SharedPages {
         )
     }
 
-    private fun appName(context: Context) = try {
-        context.applicationInfo.loadLabel(context.packageManager).toString()
-    } catch (_: Exception) {
-        "Plenty app"
-    }
+    /** The app's name, never a debug build's label ("Gallery_debug" is "Plenty Gallery"). */
+    fun appName(context: Context): String = PlentyFeedback.appDisplayName(
+        org.plentysoftware.share.PlentyData.app?.appName ?: try {
+            context.applicationInfo.loadLabel(context.packageManager).toString()
+        } catch (_: Exception) {
+            null
+        }
+    )
 
     private fun versionOf(context: Context): Pair<String?, Long?> = try {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -819,10 +822,23 @@ object SharedPages {
             .showPlenty(activity)
     }
 
+    /**
+     * Opens [url] in the browser. With no browser on the phone (or none that would open it), the link is copied and
+     * a note says so, so a tap is never silent.
+     */
     fun openLink(activity: Activity, url: String) {
         try {
-            activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+            activity.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+            )
         } catch (_: Exception) {
+            try {
+                val clip = activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clip.setPrimaryClip(android.content.ClipData.newPlainText(url, url))
+                android.widget.Toast.makeText(activity, s(activity, R.string.plenty_no_browser_link_copied, url), android.widget.Toast.LENGTH_LONG).show()
+            } catch (_: Exception) {
+            }
         }
     }
 

@@ -17,6 +17,7 @@ import org.plentysoftware.settings.PlentySettingsScreen
 import org.plentysoftware.settings.SettingsPage
 import org.plentysoftware.settings.SettingsRow
 import org.plentysoftware.settings.SettingsSection
+import org.plentysoftware.settings.SharedPages
 import org.plentysoftware.share.PlentyBackupLock
 import org.plentysoftware.ui.PlentyDialogs
 import org.plentysoftware.ui.choose
@@ -62,11 +63,7 @@ internal object SyncPages {
         }
     }
 
-    fun appName(c: Context): String = try {
-        c.applicationInfo.loadLabel(c.packageManager).toString()
-    } catch (_: Exception) {
-        ""
-    }
+    fun appName(c: Context): String = SharedPages.appName(c)
 
     private fun status(c: Context, lastSync: Long, problem: String?): String = when {
         PlentySync.running -> c.getString(R.string.plenty_sync_syncing)
