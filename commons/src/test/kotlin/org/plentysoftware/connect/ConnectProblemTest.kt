@@ -24,6 +24,11 @@ class ConnectProblemTest {
         assertTrue(big.words.contains("too big"))
         // an answer with no error at all still says something
         assertEquals("unknown", ConnectProblem.of(o("""{"c":"notes","id":"d.n2"}"""), "d.n2", "notes", "d.")!!.code)
+        // a code this phone doesn't know: plain words, never the code itself on screen
+        val newer = ConnectProblem.of(o("""{"c":"notes","id":"d.n3","error":"quota-weekly"}"""), "d.n3", "notes", "d.")!!
+        assertTrue(newer.words.isNotBlank())
+        assertTrue("quota-weekly" !in newer.words)
+        assertTrue("unknown" !in ConnectProblem.wordsFor("unknown"))
     }
 
     @Test
