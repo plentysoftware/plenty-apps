@@ -21,6 +21,8 @@
 
 - None known. (Fixed on main: sideways said "the screen size didn't take" in every app, a false alarm: 420 is the Pixel 6's own density, so there's no override line to read. Each screens variant now has 150 minutes.)
 
+- Screens, tablet: Android's taskbar sits over the bottom of the screen, and `tools/screens.py` can tap a row under it (it then opens Chrome or Phone from the taskbar, and the taps after it "do nothing"). Seen on Calculator, Calendar and Talk at the Make it yours › Spacing row. Fix: leave out rows whose middle is under the taskbar (its frame from `dumpsys window`) until the page is scrolled. Not done blind: it needs a trial run on one app first.
+
 ## Next
 
 - Mail: move to the newest main, set `systemProp.plenty.commons.prebuiltRoom=true`, and turn isolated projects on again (its build still fails with KSP, see plenty-mail gradle.properties).
