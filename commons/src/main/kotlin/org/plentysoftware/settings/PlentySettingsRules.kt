@@ -51,7 +51,42 @@ object PlentySettingsRules {
         "(?i)(root|(^|_)uri($|_)|(^|_)tree($|_)|otg|^sd_|sd_card|storage_volume|volume_(id|uuid|name|path)|internal_storage|external_storage|_path$|_path_|^path_|^was_|^last_|temporarily|^plenty_connect|^plenty_welcome|^plenty_sync_peer|^plenty_folder_sync)"
     )
 
-    fun isThisPhoneOnly(name: String) = THIS_PHONE_ONLY.containsMatchIn(name)
+    /**
+     * What the app and Fossify keep track of on this phone, not settings anyone chose: how often the app was opened,
+     * the last version that showed "What's new", rate-us and donation prompts, one-time notes already shown, and the
+     * colours worked out from Make it yours (they follow the phone's dark mode). Left out of settings files, Move your
+     * data and phone sync, so opening the app (or the phone going dark) is never a change to send.
+     */
+    private val PHONE_STATE_KEYS = setOf(
+        // Fossify's counters and one-time markers
+        "app_run_count", "support_prompt_first_launch_timestamp", "had_thank_you_installed", "is_using_modified_app_icon",
+        "initial_widget_height", "widget_id_to_measure", "app_sideloading_status", "color_picker_recent_colors",
+        "favorites_custom_order_selected",
+        // files and sounds on this phone
+        "auto_backup_folder", "custom_font_file_name", "your_alarm_sounds",
+        // colours Plenty works out from Make it yours and the phone's dark mode (PlentyTheme.apply writes them)
+        "text_color", "background_color", "primary_color_2", "accent_color", "app_icon_color", "is_global_theme_enabled",
+        "is_using_system_theme",
+        // Plenty's own once-only notes
+        "plenty_bin_told", "plenty_bin_tell_pending", "plenty_open_by_default_asked",
+    )
+
+    /** The same kind of thing by name: counters, "already shown/asked/told/seen" markers, what's new, rate-us. */
+    private val PHONE_STATE = Regex(
+        "(?i)(run_count|launch_count|first_launch|launch_timestamp|open_count|_shown$|_asked$|_told$|_seen$|_dismissed$|whats_new|what_s_new|rate_prompt|rate_us|rating_prompt|donation_prompt|_version_seen|seen_version|^version_code$)"
+    )
+
+    /** Whether [name] is about this phone only (see above): never sent anywhere, never taken from a file. */
+    fun isThisPhoneOnly(name: String) =
+        name in PHONE_STATE_KEYS || THIS_PHONE_ONLY.containsMatchIn(name) || PHONE_STATE.containsMatchIn(name)
+
+    /**
+     * [isThisPhoneOnly], or one of the app's own this-phone-only settings for its file ([appPhoneOnly]: exact keys,
+     * or a prefix ending in "*", such as "folder_view_*").
+     */
+    fun isThisPhoneOnly(name: String, appPhoneOnly: Set<String>): Boolean =
+        isThisPhoneOnly(name) || name in appPhoneOnly ||
+            appPhoneOnly.any { it.endsWith('*') && it.length > 1 && name.startsWith(it.dropLast(1)) }
 
     /** Longest text setting taken from a file. */
     const val MAX_TEXT = 4000
@@ -165,6 +200,8 @@ object PlentySettingsRules {
      *
      * [guarded]: settings that keep you safe (Wallet's "Lock ID cards"). A file never changes them, except to the
      * safe value given for one ([PlentySettingsFile.protect]): it can turn protection on, never off.
+     *
+     * [phoneOnly]: the app's own this-phone-only settings in this file ([PlentySettingsFile.phoneOnly]): never taken.
      */
     fun accept(
         current: Map<String, Any?>,
@@ -172,10 +209,11 @@ object PlentySettingsRules {
         anyKeys: Boolean = false,
         defaults: Map<String, Any> = emptyMap(),
         guarded: Map<String, Any?> = emptyMap(),
+        phoneOnly: Set<String> = emptySet(),
     ): Map<String, Any> {
         val out = LinkedHashMap<String, Any>()
         for ((k, v) in incoming) {
-            if (!okKey(k) || isSecret(k) || isThisPhoneOnly(k)) continue
+            if (!okKey(k) || isSecret(k) || isThisPhoneOnly(k, phoneOnly)) continue
             val taken = try {
                 val now = current[k] ?: kindOf(defaults[k])
                 take(k, now, v, anyKeys)
