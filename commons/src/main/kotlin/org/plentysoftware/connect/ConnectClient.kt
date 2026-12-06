@@ -389,16 +389,22 @@ class ConnectClient(context: Context, private val app: String, private val appVe
     }
 
     /**
-     * A big answer down (a parcel's sealed body, a map region), streamed into [out] instead of held in memory, so it
-     * can be any size (Files' parcels go up to 2 GB). Like [uploadStream] it goes without the encrypted link, so only
-     * to addresses that are safe to fetch from in the open (https, or your own network): don't use it for personal
-     * data that isn't already sealed end to end. [sha256] (base64url): checked once everything has arrived; a
-     * mismatch throws ConnectException "checksum" (the caller throws away what was written). Returns the byte count.
-     * [onProgress] gets (bytes so far, total or -1). Call from a background thread.
+     * A big answer down, streamed into [out] instead of held in memory, so it can be any size. Which way it comes:
+     *  - A file on the server (`/api/v1/files/<hash>`, a photo, a recording, an attachment): through the encrypted
+     *    link, a piece of 4 MiB at a time ([downloadFilePieces]); a piece that doesn't come is asked for again, and
+     *    the whole is checked against its hash. A 0.20 server sends these files only through the encrypted link, so
+     *    this is the way for them (or [downloadFile] into a file, which also carries on after the app was closed).
+     *  - A "phone-out" route the server sends as it is (a parcel's body, already sealed on the phone, up to 2 GB; a
+     *    map region): without the encrypted link, so only to addresses that are safe to fetch from in the open
+     *    (https, or your own network). Don't use this way for personal data that isn't already sealed end to end.
+     * [sha256] (base64url): checked once everything has arrived; a mismatch throws ConnectException "checksum" (the
+     * caller throws away what was written). Returns the byte count. [onProgress] gets (bytes so far, total or -1).
+     * Call from a background thread.
      */
     fun downloadStream(path: String, out: java.io.OutputStream, sha256: String? = null, onProgress: ((got: Long, size: Long) -> Unit)? = null): Long {
         if (!isJoined) throw ConnectException("not-joined", "This phone isn't connected to a Plenty Connect server.")
         if (sha256 != null) checkHash(sha256)
+        FILE_PATH.matchEntire(path)?.let { return downloadFilePieces(it.groupValues[1], out, sha256, onProgress) }
         val order = ConnectProtocol.addressOrder(home, away, lastWorked).filter { org.plentysoftware.PlentyNet.safeToConnect(it.trimEnd('/') + path) }
         if (order.isEmpty()) throw ConnectException("insecure", "Big files are only fetched at home or over https. Try again at home.")
         var lastError: IOException? = null
@@ -579,6 +585,42 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         }
     }
 
+    /**
+     * A file on the server ([hash]) into [out], through the encrypted link, a piece at a time (Plenty Connect 0.12 and
+     * later; whole from older servers). Checked against [hash] (and [sha256], if given). See [downloadStream].
+     */
+    private fun downloadFilePieces(hash: String, out: java.io.OutputStream, sha256: String?, onProgress: ((got: Long, size: Long) -> Unit)?): Long {
+        checkHash(hash)
+        if (sha256 != null && sha256 != hash) throw ConnectException("checksum", "That file's details don't match, so it wasn't fetched.")
+        val info = try {
+            call("GET", "/api/v1/files/$hash/info").jsonObject
+        } catch (e: ConnectException) {
+            if (e.status != 404 && e.status != 405) throw e
+            null
+        }
+        if (info == null) {
+            // 0.11 and older: no parts (a 404 from a newer server: the whole download says it isn't there)
+            val bytes = download("/api/v1/files/$hash")
+            if (ConnectProtocol.b64u(java.security.MessageDigest.getInstance("SHA-256").digest(bytes)) != hash) {
+                throw ConnectException("checksum", "The file came down damaged. Try again.")
+            }
+            out.write(bytes)
+            out.flush()
+            onProgress?.invoke(bytes.size.toLong(), bytes.size.toLong())
+            return bytes.size.toLong()
+        }
+        val size = info["size"]?.jsonPrimitive?.longOrNull ?: 0L
+        val piece = (info["piece"]?.jsonPrimitive?.longOrNull ?: (4L * 1024 * 1024)).coerceIn(64L * 1024, SMALL_FILE)
+        return ConnectPieces.copy(
+            size, piece, hash, out,
+            fetch = { offset, length -> download("/api/v1/files/$hash?offset=$offset&length=$length") },
+            retryable = { e -> e is ConnectException && (e.code == "unreachable" || e.status >= 500) },
+            fail = { code, message -> ConnectException(code, message) },
+            wait = { attempt -> Thread.sleep(2_000L * attempt) },
+            onProgress = onProgress,
+        )
+    }
+
     private fun checkHash(hash: String) {
         if (!HASH.matches(hash)) throw ConnectException("hash", "That file's details are damaged, so it wasn't fetched.")
     }
@@ -750,5 +792,8 @@ class ConnectClient(context: Context, private val app: String, private val appVe
         /** This phone signs with version 2 (never turned off). */
         const val SIGNS_V2 = "signs_v2"
         val HASH = Regex("^[A-Za-z0-9_-]{43}$")
+
+        /** A whole file on the server, which [downloadStream] fetches through the encrypted link. */
+        val FILE_PATH = Regex("^/api/v1/files/([A-Za-z0-9_-]{43})$")
     }
 }
