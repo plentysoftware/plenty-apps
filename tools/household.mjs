@@ -214,7 +214,8 @@ await req('PUT', '/api/v1/web/addresses', { home: 'http://10.0.2.2:8787' });
 
 // the household's own things, made on the web page
 const family = await req('POST', '/api/v1/web/items/calendars', { name: 'Family', color: '#3A8F5C', share: 'household' });
-await req('POST', '/api/v1/web/items/todo', { name: 'Groceries', share: 'household' });
+// a shopping list (shopping: true), so the web page's shopping view and To Do's Shopping tab have one to show
+await req('POST', '/api/v1/web/items/todo', { name: 'Groceries', share: 'household', shopping: true });
 await req('POST', '/api/v1/web/items/notes', { title: 'Wi-Fi and alarm codes', text: '# Wi-Fi\n\nTesters-Home / correct-horse\n', share: 'household:view' });
 await req('POST', '/api/v1/web/items/contacts', { name: 'Aunty May', phones: ['0400 111 222'], emails: ['may@example.com'] });
 await req('POST', '/api/v1/web/links', { name: 'School terms', url: 'http://127.0.0.1:8788/school.ics', refresh: 'daily' });
@@ -375,7 +376,7 @@ writeFileSync(join(OUT, 'household.md'), [
   '- Sam: shares a calendar (Sam\'s footy), a note (Holiday ideas) and a list (Camping gear) with Declan, can edit;',
   '  keeps a diary note and a text to himself (Declan must not see them).',
   '- The household: Family calendar (with Dinner at Nan\'s), School terms (a calendar link, from the server),',
-  '  Groceries list, a Wi-Fi note (view only), Aunty May (a family contact), a library card in Wallet.',
+  '  Groceries shopping list, a Wi-Fi note (view only), Aunty May (a family contact), a library card in Wallet.',
   `- Declan's old phone (removed from the server): one of each thing for every app, "${OLD} (…)". They must come back.`,
   `- Declan's work phone (still on the server): one of each, "${OTHER} (…)". They stay that phone's.`,
   '- Recordings (with their audio): from the old phone, a plain one, a WAV meeting with a description, transcript and markers, a FLAC',
@@ -401,7 +402,7 @@ async function showcase() {
   };
   const ymd = (days) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Brisbane' }).format(new Date(now + days * 24 * hour));
   const family = await req('POST', '/api/v1/web/items/calendars', { name: 'Family', color: '#2E7D32', share: 'household' });
-  const groceries = await req('POST', '/api/v1/web/items/todo', { name: 'Groceries', share: 'household' });
+  const groceries = await req('POST', '/api/v1/web/items/todo', { name: 'Groceries', share: 'household', shopping: true });
   await req('POST', '/api/v1/web/items/notes', { title: 'House info', text: '# House info\n\n- Bins: Tuesday night\n- Wi-Fi: Parkers-Home\n- Plumber: Coastal Plumbing\n', share: 'household:view' });
   await req('POST', '/api/v1/web/items/contacts', { name: 'Nan Parker', phones: ['0412 555 018'], emails: ['nan.parker@example.com'] });
   const sam = await phone('Sam');

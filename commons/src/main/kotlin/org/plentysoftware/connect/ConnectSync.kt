@@ -91,6 +91,35 @@ object ConnectSync {
         if (spread) Thread { ConnectFamily.spreadInterval(context, minutes) }.start()
     }
 
+    /** Whether the app has said how it syncs ([register]), so Settings' "Sync now" can run it and show how it went. */
+    val canSyncNow: Boolean get() = syncer != null
+
+    /**
+     * Runs the app's sync now, away from the main thread, and calls [done] with the problem (null: all went well),
+     * also away from the main thread. False if the app has no sync ([register]); then [done] isn't called.
+     */
+    fun syncNow(context: Context, done: (String?) -> Unit): Boolean {
+        val s = syncer ?: return false
+        val app = context.applicationContext
+        val once = java.util.concurrent.atomic.AtomicBoolean(false)
+        val finish = { problem: String? -> if (once.compareAndSet(false, true)) done(problem) }
+        Thread {
+            try {
+                if (Connect.client(app).isJoined) {
+                    try {
+                        Connect.client(app).hello()
+                    } catch (_: Exception) {
+                        // the sync says what's wrong
+                    }
+                }
+                s(app, true, finish)
+            } catch (e: Exception) {
+                finish(e.message ?: e.javaClass.simpleName)
+            }
+        }.start()
+        return true
+    }
+
     /** Runs the app's sync now and waits for it (from a background thread). Returns the problem, or null. */
     internal fun runNow(context: Context): String? {
         val s = syncer ?: return null

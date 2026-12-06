@@ -193,11 +193,12 @@ object PlentyEverything {
             val incoming = LinkedHashMap<String, org.plentysoftware.settings.PlentySettingsRules.Value>()
             values.keys().forEach { k -> PlentySettingsFile.typedValue(values.optJSONObject(k))?.let { incoming[k] = it } }
             n += try {
-                PlentySettingsFile.applyTo(src.open(context), incoming, src.anyKeys)
+                PlentySettingsFile.applyTo(src.open(context), incoming, src)
             } catch (_: Exception) {
                 0
             }
         }
+        if (n > 0) PlentySettingsFile.afterImport(context)
         return n
     }
 
