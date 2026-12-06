@@ -46,4 +46,11 @@ class PlentyMainOrderTest {
         assertTrue(parts.indexOf(Part.YOUR_DATA) < parts.indexOf(Part.APP))
         assertEquals(Part.CONNECT, parts.first())
     }
+
+    @Test
+    fun permissionsCanBeLeftOutWhenTheresNothingToAllow() {
+        val parts = PlentyMainOrder.parts(connect = false, data = true, app = true, notifications = false, advanced = false, permissions = false)
+        assertFalse(Part.PERMISSIONS in parts)
+        assertEquals(listOf(Part.YOUR_DATA, Part.APP, Part.LOOK, Part.PRIVACY, Part.HELP), parts)
+    }
 }

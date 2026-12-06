@@ -528,7 +528,8 @@ object SharedPages {
      *  4. Notifications: one row, opening [notificationsPage] or the shared one ([notificationRows], then Android's
      *     notification settings last)
      *  5. Permissions: its own section, never inside Notifications. One row, opening the shared page ([permissions],
-     *     by default everything the manifest asks for, then App permissions)
+     *     by default everything the manifest asks for, then App permissions). Left out only with
+     *     [hidePermissionsWhenNone] when there's nothing to allow
      *  6. Look and feel: Make it yours (widgets too: [makeItYoursExtras]), Accessibility, Language and region, Format
      *  7. Privacy and security: Privacy, [privacyRows]
      *  8. Advanced: only when the app has real advanced settings ([advanced])
@@ -581,6 +582,11 @@ object SharedPages {
         helpPage: String? = null,
         /** What the shared About page shows (source, what's new, credits). Null: worked out from [issuesUrl]. */
         about: AboutInfo? = null,
+        /**
+         * True: leave Permissions out when there's nothing to allow (no [permissions], nothing in the manifest that
+         * needs allowing, no [permissionRows]), as in Calculator. False (the default): Permissions always shows.
+         */
+        hidePermissionsWhenNone: Boolean = false,
     ): SettingsPage {
         // for the shared pages this main page opens
         Given.notificationRows = notificationRows
@@ -597,6 +603,11 @@ object SharedPages {
             app = appSections.isNotEmpty(),
             notifications = notifications || notificationRows.isNotEmpty() || notificationsPage != null,
             advanced = advanced.isNotEmpty(),
+            permissions = !hidePermissionsWhenNone || permissionRows.isNotEmpty() || try {
+                (permissions ?: PlentyPermissions.declared(context)).isNotEmpty()
+            } catch (_: Exception) {
+                true
+            },
         )
         val sections = parts.flatMap { part ->
             when (part) {
