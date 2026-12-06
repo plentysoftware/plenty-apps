@@ -13,7 +13,7 @@
 // calendar link.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { generateKeyPairSync, sign, randomBytes, randomUUID, createHash } from 'node:crypto';
+import { generateKeyPairSync, sign, randomBytes, randomUUID, createHash, diffieHellman, hkdfSync, createPublicKey, createCipheriv, createDecipheriv } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync, openSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -29,7 +29,81 @@ mkdirSync(OUT, { recursive: true });
 const BASE = 'http://127.0.0.1:8787';
 const SETUP = 'TEST-HOUS-EHLD';
 const PASS = 'bin night kettle reef';
-const { signingString } = await import(pathToFileURL(join(CONNECT, 'src', 'auth.mjs')).href);
+const auth = await import(pathToFileURL(join(CONNECT, 'src', 'auth.mjs')).href);
+const { signingString } = auth;
+// version 2 signatures (Plenty Connect 0.20.0): version 1's lines with "v2", plus the X-Plenty-Box header as sent ("-"
+// when not boxed). The server's own function when its checkout has one, else the same text made here.
+const signingStringV2 = auth.signingStringV2 ?? ((method, path, t, n, body, bodyHash, box) =>
+  `plenty-connect-v2\n${method.toUpperCase()}\n${path}\n${t}\n${n}\n${bodyHash ?? createHash('sha256').update(body ?? Buffer.alloc(0)).digest('base64url')}\n${String(box ?? '').trim() || '-'}`);
+
+// ---- the encrypted link (the "box"), as the apps make it (ConnectBox): a new P-256 key per request, ECDH with the
+// server's key, HKDF-SHA256 (salt: phone key ‖ server key) into two AES-256-GCM keys; bodies are iv | tag | ciphertext
+const gcmSeal = (key, plain) => {
+  const iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', key, iv);
+  const ct = Buffer.concat([c.update(plain), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), ct]);
+};
+const gcmOpen = (key, blob) => {
+  const d = createDecipheriv('aes-256-gcm', key, blob.subarray(0, 12));
+  d.setAuthTag(blob.subarray(12, 28));
+  return Buffer.concat([d.update(blob.subarray(28)), d.final()]);
+};
+function makeBox(serverPub) {
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const mine = publicKey.export({ type: 'spki', format: 'der' });
+  const server = Buffer.from(serverPub, 'base64url');
+  const secret = diffieHellman({ privateKey, publicKey: createPublicKey({ key: server, format: 'der', type: 'spki' }) });
+  const salt = Buffer.concat([mine, server]);
+  const reqKey = Buffer.from(hkdfSync('sha256', secret, salt, 'plenty-connect-box-v1 request', 32));
+  const resKey = Buffer.from(hkdfSync('sha256', secret, salt, 'plenty-connect-box-v1 answer', 32));
+  return { header: `v1 ${mine.toString('base64url')}`, seal: (b) => gcmSeal(reqKey, b), open: (b) => gcmOpen(resKey, b) };
+}
+
+/**
+ * How this server wants phones to talk: its box key (0.2.0 and later; required by default from 0.20.0) and whether
+ * it takes version 2 signatures (0.20.0). An older server has neither: plain requests, version 1, as before.
+ * HOUSEHOLD_PLAIN=1 forces the old way (for checking an older app's path against a server that still allows it).
+ */
+const LINK = { key: null, v2: false };
+async function learnLink() {
+  if (process.env.HOUSEHOLD_PLAIN === '1') return;
+  try {
+    const r = await fetch(`${BASE}/api/v1/box`);
+    if (!r.ok) return;
+    const j = await r.json();
+    LINK.key = typeof j.key === 'string' ? j.key : null;
+    LINK.v2 = Array.isArray(j.signing) && j.signing.includes(2);
+  } catch {
+    /* an older server: plain */
+  }
+}
+
+/** A phone's request: boxed when the server has a key, signed by [signer] (null: unsigned, like joining). */
+async function phoneFetch(method, path, bytes, { signer = null, type = 'application/json' } = {}) {
+  const box = LINK.key ? makeBox(LINK.key) : null;
+  const headers = {};
+  if (signer) headers.Authorization = signer(method, path, bytes, box?.header ?? null);
+  if (box) {
+    headers['X-Plenty-Box'] = box.header;
+    headers['X-Plenty-Type'] = type;
+  }
+  if (bytes.length) headers['Content-Type'] = box ? 'application/octet-stream' : type;
+  const r = await fetch(BASE + path, { method, headers, body: bytes.length ? (box ? box.seal(bytes) : bytes) : undefined });
+  let buf = Buffer.from(await r.arrayBuffer());
+  if (box && buf.length) {
+    // every answer to a boxed request is boxed, errors too; one in the open isn't the server's
+    if (r.headers.get('x-plenty-box') !== 'v1') throw new Error(`${method} ${path}: answered in the open (${r.status})`);
+    buf = box.open(buf);
+  }
+  let json = null;
+  try {
+    json = JSON.parse(buf.toString('utf8'));
+  } catch {
+    /* not JSON */
+  }
+  return { status: r.status, ok: r.ok, json };
+}
 
 // ---- a calendar the household's link points at (school terms, say)
 const day = (n) => new Date(Date.UTC(2026, 11, 1 + n)).toISOString().slice(0, 10).replace(/-/g, '');
@@ -59,6 +133,8 @@ for (let i = 0; i < 60; i++) {
   }
   await new Promise((r) => setTimeout(r, 500));
 }
+await learnLink();
+console.log(`Plenty Connect: ${LINK.key ? 'encrypted link' : 'plain requests'}, signing version ${LINK.v2 ? 2 : 1}`);
 
 let cookie = '';
 async function req(method, path, body, headers = {}) {
@@ -74,24 +150,36 @@ async function req(method, path, body, headers = {}) {
 async function phone(name, person, { app = 'talk', device = `${name}'s phone`, group = null } = {}) {
   const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   const inv = await req('POST', '/api/v1/web/invite', person ? { person } : {});
-  const dev = { pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64url'), name: device, app, version: '0.11.0', install: randomBytes(16).toString('base64url') };
+  const dev = { pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64url'), name: device, app, version: LINK.v2 ? '0.20.0' : '0.11.0', install: randomBytes(16).toString('base64url') };
   if (group) dev.group = group;
-  const j = await req('POST', '/api/v1/join', { code: inv.code, name, device: dev });
-  const call = async (method, path, body, raw, type = 'audio/mp4') => {
-    const bytes = raw ?? (body ? Buffer.from(JSON.stringify(body)) : Buffer.alloc(0));
+  // joining goes over the encrypted link too (0.20.0 refuses it in the open)
+  const joined = await phoneFetch('POST', '/api/v1/join', Buffer.from(JSON.stringify({ code: inv.code, name, device: dev })));
+  if (!joined.ok) throw new Error(`POST /api/v1/join: ${joined.status} ${JSON.stringify(joined.json)}`);
+  const j = joined.json;
+  const signer = (method, path, bytes, boxHeader) => {
     const t = String(Date.now());
     const n = randomBytes(18).toString('base64url');
-    const s = sign('sha256', Buffer.from(signingString(method, path, t, n, bytes)), privateKey).toString('base64url');
-    const r = await fetch(BASE + path, { method, headers: { Authorization: `PlentyConnect1 d=${j.deviceId}, t=${t}, n=${n}, s=${s}`, 'Content-Type': raw ? type : 'application/json' }, body: bytes.length ? bytes : undefined });
-    return r.json();
+    const text = LINK.v2 ? signingStringV2(method, path, t, n, bytes, undefined, boxHeader) : signingString(method, path, t, n, bytes);
+    const s = sign('sha256', Buffer.from(text), privateKey).toString('base64url');
+    return `PlentyConnect1 d=${j.deviceId}, t=${t}, n=${n}, s=${s}${LINK.v2 ? ', v=2' : ''}`;
+  };
+  const call = async (method, path, body, raw, type = 'audio/mp4') => {
+    const bytes = raw ?? (body ? Buffer.from(JSON.stringify(body)) : Buffer.alloc(0));
+    const r = await phoneFetch(method, path, bytes, { signer, type: raw ? type : 'application/json' });
+    return r.json;
   };
   // every change this phone sent, exactly ({ c, id }), so the check can follow each one (see household_check.mjs)
   const sent = [];
   return {
     person: j.person.id, device: j.deviceId, prefix: `${j.deviceId.slice(0, 12)}.`, sent,
-    sync: (changes) => {
+    sync: async (changes) => {
       sent.push(...changes.map((x) => ({ c: x.c, id: x.id })));
-      return call('POST', '/api/v1/sync', { changes });
+      const answer = await call('POST', '/api/v1/sync', { changes });
+      // say when the server turned something down (taken, too-big...), so a seeding problem shows in the log
+      const refused = (answer?.results ?? []).map((r, i) => (r?.ok ? null : `${changes[i]?.c}/${changes[i]?.id}: ${JSON.stringify(r)}`)).filter(Boolean);
+      if (!answer?.results) console.warn(`sync (${name}): ${JSON.stringify(answer)}`);
+      refused.forEach((x) => console.warn(`sync (${name}) refused ${x}`));
+      return answer;
     },
     // a file (a recording's audio), as the apps send it: { hash, size }
     upload: (bytes, type) => call('PUT', '/api/v1/files', null, bytes, type),
@@ -242,21 +330,31 @@ const richRecordings = async (ph, label) => {
   return out;
 };
 /** Apps whose record ids aren't "<device prefix>.<id>": their things can only be followed by the exact ids sent. */
-const PER_DEVICE_IDS = { recorder: false, files: false };
+const PER_DEVICE_IDS = { recorder: false, files: false, weather: false };
+// Weather keeps two records per person (0.20.0: "<person>.places" and "<person>.settings", always private)
+const weatherSeeds = (person, label) => [
+  { c: 'weather', id: `${person}.places`, base: 0, share: 'private', data: { kind: 'places', changed: now - 2 * hour, places: [
+    { id: 'tsv', name: `${label} (place)`, area: 'Queensland, Australia', lat: -19.2590, lon: 146.8169, mine: false, geohash: null },
+    { id: 'bne', name: 'Brisbane', area: 'Queensland, Australia', lat: -27.4698, lon: 153.0251, mine: false, geohash: null },
+  ] } },
+  { c: 'weather', id: `${person}.settings`, base: 0, share: 'private', data: { kind: 'settings', changed: now - 2 * hour, weather: { units: 'metric' }, look: {}, radarKm: 128 } },
+];
 // Files keeps one settings record per person: its clouds
 const filesSettings = (person, label) => [{ c: 'settings', id: `files-${person}`, base: 0, data: { app: 'files', values: { clouds: [{ name: `${label} (WebDAV)`, url: 'https://dav.example.invalid/' }, { name: 'Home NAS', url: 'smb://10.0.2.2/share' }] } } }];
 const TALK = ['talk', 'contacts', 'phone', 'messages'];
-for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'recipes', 'warranty', 'plants', 'recorder', 'files', ...TALK]) {
+for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'recipes', 'warranty', 'plants', 'recorder', 'files', 'weather', ...TALK]) {
   const old = await phone('Declan', declan, { app, device: 'Old Pixel', group: 'household-old-phone-of-declan' });
   if (app === 'recorder') await old.sync([...(await recording(old, OLD)), ...(await richRecordings(old, OLD))]);
   else if (app === 'files') await old.sync(filesSettings(declan, OLD));
+  else if (app === 'weather') await old.sync(weatherSeeds(declan, OLD));
   else if (TALK.includes(app)) await old.sync(talkSeeds(old.prefix, OLD, 1)[app]);
   else await old.sync(seeds(old.prefix, OLD, 1)[app]);
   await req('DELETE', `/api/v1/web/phones/${old.device}`);
   const other = await phone('Declan', declan, { app, device: 'Work phone', group: 'household-work-phone-of-declan' });
   if (app === 'recorder') await other.sync(await recording(other, OTHER));
   else if (TALK.includes(app)) await other.sync(talkSeeds(other.prefix, OTHER, 2)[app]);
-  else if (app !== 'files') await other.sync(seeds(other.prefix, OTHER, 2)[app]);
+  // (Files and Weather keep one record per person, so only the old phone has sent them)
+  else if (app !== 'files' && app !== 'weather') await other.sync(seeds(other.prefix, OTHER, 2)[app]);
   extra.old[app] = old.prefix;
   extra.other[app] = other.prefix;
   ids.old[app] = old.sent;
