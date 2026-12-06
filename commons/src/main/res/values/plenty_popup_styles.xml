@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        The Plenty ⋮ menus (PopupMenu, the top bar's overflow menu, spinners' drop-downs): a rounded card in the card
+        colour with the page's text colour, in light (white card), dark and true black. Never white on black in light
+        mode. PlentyMenu.applyTheme puts one of these over every Plenty activity's theme, and getPopupMenuTheme()
+        hands the same one to Fossify's PopupMenu(ContextThemeWrapper(...)) calls.
+    -->
+    <style name="PlentyPopupText.Light" parent="TextAppearance.AppCompat.Widget.PopupMenu.Large">
+        <item name="android:textColor">#FF13233F</item>
+    </style>
+
+    <style name="PlentyPopupText.Dark" parent="TextAppearance.AppCompat.Widget.PopupMenu.Large">
+        <item name="android:textColor">#FFF2F5F9</item>
+    </style>
+
+    <style name="PlentyPopupMenu.Light" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/plenty_popup_light</item>
+        <item name="android:popupElevation">@dimen/popup_menu_elevation</item>
+    </style>
+
+    <style name="PlentyPopupMenu.Dark" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/plenty_popup_dark</item>
+        <item name="android:popupElevation">@dimen/popup_menu_elevation</item>
+    </style>
+
+    <style name="PlentyPopupMenu.Black" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/plenty_popup_black</item>
+        <item name="android:popupElevation">@dimen/popup_menu_elevation</item>
+    </style>
+
+    <style name="PlentyOverflowMenu.Light" parent="Widget.Material3.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/plenty_popup_light</item>
+        <item name="android:popupElevation">@dimen/popup_menu_elevation</item>
+    </style>
+
+    <style name="PlentyOverflowMenu.Dark" parent="Widget.Material3.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/plenty_popup_dark</item>
+        <item name="android:popupElevation">@dimen/popup_menu_elevation</item>
+    </style>
+
+    <style name="PlentyOverflowMenu.Black" parent="Widget.Material3.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/plenty_popup_black</item>
+        <item name="android:popupElevation">@dimen/popup_menu_elevation</item>
+    </style>
+
+    <style name="PlentyPopups.Light" parent="">
+        <item name="popupMenuStyle">@style/PlentyPopupMenu.Light</item>
+        <item name="android:popupMenuStyle">@style/PlentyPopupMenu.Light</item>
+        <item name="actionOverflowMenuStyle">@style/PlentyOverflowMenu.Light</item>
+        <item name="actionBarPopupTheme">@style/PlentyPopups.Light</item>
+        <item name="textAppearanceLargePopupMenu">@style/PlentyPopupText.Light</item>
+        <item name="textAppearanceSmallPopupMenu">@style/PlentyPopupText.Light</item>
+        <item name="android:textAppearanceLargePopupMenu">@style/PlentyPopupText.Light</item>
+        <item name="android:textAppearanceSmallPopupMenu">@style/PlentyPopupText.Light</item>
+        <item name="android:itemTextAppearance">@style/PlentyPopupText.Light</item>
+    </style>
+
+    <style name="PlentyPopups.Dark" parent="">
+        <item name="popupMenuStyle">@style/PlentyPopupMenu.Dark</item>
+        <item name="android:popupMenuStyle">@style/PlentyPopupMenu.Dark</item>
+        <item name="actionOverflowMenuStyle">@style/PlentyOverflowMenu.Dark</item>
+        <item name="actionBarPopupTheme">@style/PlentyPopups.Dark</item>
+        <item name="textAppearanceLargePopupMenu">@style/PlentyPopupText.Dark</item>
+        <item name="textAppearanceSmallPopupMenu">@style/PlentyPopupText.Dark</item>
+        <item name="android:textAppearanceLargePopupMenu">@style/PlentyPopupText.Dark</item>
+        <item name="android:textAppearanceSmallPopupMenu">@style/PlentyPopupText.Dark</item>
+        <item name="android:itemTextAppearance">@style/PlentyPopupText.Dark</item>
+    </style>
+
+    <style name="PlentyPopups.Black" parent="">
+        <item name="popupMenuStyle">@style/PlentyPopupMenu.Black</item>
+        <item name="android:popupMenuStyle">@style/PlentyPopupMenu.Black</item>
+        <item name="actionOverflowMenuStyle">@style/PlentyOverflowMenu.Black</item>
+        <item name="actionBarPopupTheme">@style/PlentyPopups.Black</item>
+        <item name="textAppearanceLargePopupMenu">@style/PlentyPopupText.Dark</item>
+        <item name="textAppearanceSmallPopupMenu">@style/PlentyPopupText.Dark</item>
+        <item name="android:textAppearanceLargePopupMenu">@style/PlentyPopupText.Dark</item>
+        <item name="android:textAppearanceSmallPopupMenu">@style/PlentyPopupText.Dark</item>
+        <item name="android:itemTextAppearance">@style/PlentyPopupText.Dark</item>
+    </style>
+</resources>

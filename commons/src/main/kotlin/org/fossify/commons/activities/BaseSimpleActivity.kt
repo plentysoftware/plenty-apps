@@ -189,6 +189,8 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
         if (useDynamicTheme) {
             setTheme(getThemeId(showTransparentTop = true))
         }
+        // Plenty: ⋮ menus as a card in the card colour with the page's text colour (white card in light mode)
+        org.plentysoftware.ui.PlentyMenu.applyTheme(this)
 
         installFontInflaterFactory()
         super.onCreate(savedInstanceState)
@@ -241,6 +243,7 @@ abstract class BaseSimpleActivity : EdgeToEdgeActivity() {
             setTheme(getThemeId(showTransparentTop = true))
             updateBackgroundColor(getProperBackgroundColor())
         }
+        org.plentysoftware.ui.PlentyMenu.applyTheme(this)
 
         updateRecentsAppIcon()
         maybeLaunchAppUnlockActivity(requestCode = REQUEST_APP_UNLOCK)

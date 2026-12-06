@@ -137,19 +137,8 @@ fun Context.getDatePickerDialogTheme() = when {
     else -> R.style.MyDialogTheme
 }
 
-fun Context.getPopupMenuTheme(): Int {
-    return if (isDynamicTheme()) {
-        if (isSystemInDarkMode()) {
-            R.style.AppTheme_YouPopupMenuStyle
-        } else {
-            R.style.AppTheme_YouPopupMenuStyle_Light
-        }
-    } else if (isWhiteTheme()) {
-        R.style.AppTheme_PopupMenuLightStyle
-    } else {
-        R.style.AppTheme_PopupMenuDarkStyle
-    }
-}
+/** Plenty: every popup menu is the Plenty card (white in light mode, the card colour in dark), whatever the theme. */
+fun Context.getPopupMenuTheme(): Int = org.plentysoftware.ui.PlentyMenu.themeFor(this)
 
 fun Context.syncGlobalConfig(callback: (() -> Unit)? = null) {
     if (canAccessGlobalConfig()) {
