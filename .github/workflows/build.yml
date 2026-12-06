@@ -1,8 +1,8 @@
 name: Build
 on:
   push:
-    # main, and the round's work branches (p1-..., p2-...): each branch's result has its own folder on ci-results
-    branches: [main, 'p1-*', 'p2-*']
+    # main, and the round's work branches (p1-..., p2-..., p3-...): each branch's result has its own folder on ci-results
+    branches: [main, 'p1-*', 'p2-*', 'p3-*']
   pull_request:
 permissions:
   contents: write

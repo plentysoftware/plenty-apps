@@ -161,7 +161,7 @@ object PlentyEverything {
                 return@forEach
             }
             all.toSortedMap().forEach { (k, v) ->
-                if (v == null || PlentySettingsFile.isSecret(k) || PlentySettingsFile.isThisPhoneOnly(k)) return@forEach
+                if (v == null || PlentySettingsFile.isSecret(k) || src.staysHere(k)) return@forEach
                 val typed = when (v) {
                     is Boolean -> JSONObject().put("t", "b").put("v", v)
                     is Int -> JSONObject().put("t", "i").put("v", v)
