@@ -518,7 +518,7 @@ class PlentySettingsScreen(
                     clickable.setOnClickListener {
                         row.onClick(activity)
                         onChanged(row)
-                        row.confirm?.let { confirmOnRow(clickable, valueView, summary, it) }
+                        row.confirm?.let { confirmOnRow(clickable, texts, valueView, summary, it) }
                     }
                 } else {
                     // just a value: no ripple, no tap, but a screen reader still reads it
@@ -536,20 +536,24 @@ class PlentySettingsScreen(
     }
 
     /**
-     * A short word on the row itself after a tap ("Copied" in place of the value for a moment), said by a screen
-     * reader too, so every Android version shows something (Android 13 and later also show their own clipboard popup).
+     * Words on the row itself after a tap, said by a screen reader too, so every Android version shows something
+     * (Android 13 and later also show their own clipboard popup, outside the app): "Copied" in place of the value for
+     * a moment, and a line under the row's name ("Version copied") that stays until the page is drawn again.
      */
-    private fun confirmOnRow(row: View, valueView: TextView?, value: String?, words: String) {
+    private fun confirmOnRow(row: View, texts: LinearLayout, valueView: TextView?, value: String?, words: String) {
         row.announceForAccessibility(words)
-        if (valueView == null) {
-            android.widget.Toast.makeText(activity, words, android.widget.Toast.LENGTH_SHORT).show()
-            return
+        val line = texts.findViewWithTag<TextView>(CONFIRM_TAG) ?: text("", textSize * 0.8f, valueColor).apply {
+            tag = CONFIRM_TAG
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            texts.addView(this)
         }
+        line.text = words
+        if (valueView == null) return
         valueView.text = words
-        valueView.removeCallbacks(valueView.tag as? Runnable)
+        valueView.removeCallbacks(valueView.getTag(R.id.plenty_confirm_back) as? Runnable)
         val back = Runnable { valueView.text = value }
-        valueView.tag = back
-        valueView.postDelayed(back, 2_000)
+        valueView.setTag(R.id.plenty_confirm_back, back)
+        valueView.postDelayed(back, 3_000)
     }
 
     private fun describe(title: String, summary: String?): String {
@@ -637,6 +641,8 @@ class PlentySettingsScreen(
         const val INFO_SIZE = 48
         const val CONTROL_SIZE = 56
         const val MAIN = "main"
+        /** The line a row's tap leaves under its name ([SettingsRow.Action.confirm]). */
+        const val CONFIRM_TAG = "plenty_confirm"
 
         fun open(activity: Activity, screen: Class<out Activity>, pageId: String) {
             activity.startActivity(org.plentysoftware.security.PlentyInside.mark(Intent(activity, screen).putExtra(EXTRA_PAGE, pageId)))

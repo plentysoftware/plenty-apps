@@ -9,6 +9,17 @@ package org.plentysoftware.settings
 object PlentyFeedback {
     const val SUPPORT_EMAIL = "support@plentysoftware.org"
 
+    /**
+     * The app's name as people know it, from its launcher label: a debug build's label ("Gallery_debug",
+     * "Notes (debug)") becomes "Plenty Gallery", "Plenty Notes". Used for About, Send feedback and sync pages.
+     */
+    fun appDisplayName(label: String?): String {
+        val raw = label?.trim().orEmpty()
+        val clean = raw.replace(Regex("(?i)[\\s_.-]*\\(?\\s*debug\\s*\\)?$"), "").trim()
+        if (clean.isEmpty()) return "Plenty app"
+        return if (clean != raw && !clean.startsWith("Plenty", ignoreCase = true)) "Plenty $clean" else clean
+    }
+
     /** "Plenty Notes 0.20.0 feedback" (no version known: "Plenty Notes feedback"). */
     fun subject(app: String, version: String?): String =
         listOfNotNull(app.trim().ifEmpty { "Plenty app" }, version?.trim()?.takeIf { it.isNotEmpty() }).joinToString(" ") + " feedback"

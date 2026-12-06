@@ -43,4 +43,15 @@ class PlentyFeedbackTest {
         assertEquals("\n\n\n--\nx", PlentyFeedback.body("x"))
         assertFalse(PlentyFeedback.mailto(PlentyFeedback.SUPPORT_EMAIL, "s", "").contains("body="))
     }
+
+    @Test
+    fun aDebugLabelBecomesTheAppsName() {
+        assertEquals("Plenty Gallery", PlentyFeedback.appDisplayName("Gallery_debug"))
+        assertEquals("Plenty Notes", PlentyFeedback.appDisplayName("Notes (debug)"))
+        assertEquals("Plenty Notes", PlentyFeedback.appDisplayName("Plenty Notes Debug"))
+        assertEquals("Plenty Notes", PlentyFeedback.appDisplayName("Plenty Notes"))
+        assertEquals("Restock", PlentyFeedback.appDisplayName("Restock"))
+        assertEquals("Plenty app", PlentyFeedback.appDisplayName(null))
+        assertEquals("Plenty app", PlentyFeedback.appDisplayName("_debug"))
+    }
 }
