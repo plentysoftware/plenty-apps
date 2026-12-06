@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Other ways to sync: with your other phone -->
+    <string name="plenty_sync_phone">Sync with your other phone</string>
+    <string name="plenty_sync_phone_info">Keeps this app the same on two phones, straight between them over your Wi-Fi. Nothing goes through a server or the internet, and everything sent is encrypted for the paired phone only.</string>
+    <string name="plenty_sync_phone_desc">Keep %1$s the same on your phones, over your Wi-Fi.</string>
+    <string name="plenty_sync_phone_intro">Pair your phones once with a QR code. After that they sync when they\'re on the same Wi-Fi (%1$s, as often as Plenty Connect), and when you tap Sync now.</string>
+    <string name="plenty_sync_paired">Paired phones</string>
+    <string name="plenty_sync_none_paired">No phones paired yet.</string>
+    <string name="plenty_sync_pair">Pair a phone</string>
+    <string name="plenty_sync_pair_info">Open this app on both phones, on the same Wi-Fi. On one, tap Show a code; on the other, tap Scan a code. Then check both phones show the same six numbers.</string>
+    <string name="plenty_sync_now">Sync now</string>
+    <string name="plenty_sync_now_info">Syncs straight away. If the other phone isn\'t found, tap Sync now on it too while this one is still looking (for about two minutes).</string>
+    <string name="plenty_sync_syncing">Syncing…</string>
+    <string name="plenty_sync_done">Synced</string>
+    <string name="plenty_sync_never">Not synced yet</string>
+    <string name="plenty_sync_last">Synced %1$s</string>
+    <string name="plenty_sync_phones_count">%1$d paired</string>
+    <string name="plenty_sync_off">Off</string>
+    <string name="plenty_sync_on">On</string>
+    <string name="plenty_sync_unpair">Unpair</string>
+    <string name="plenty_sync_unpair_title">Unpair %1$s?</string>
+    <string name="plenty_sync_unpair_body">This phone stops syncing with %1$s. Nothing is deleted on either phone. Unpair on the other phone too, so it stops looking for this one.</string>
+    <string name="plenty_sync_keys_note">The pairing stays on this phone: it\'s never in settings files, backups or Move your data.</string>
+
+    <!-- pairing -->
+    <string name="plenty_sync_pair_title">Pair a phone</string>
+    <string name="plenty_sync_pair_desc">Pair this phone with your other phone, once.</string>
+    <string name="plenty_sync_pair_intro">Open %1$s on both phones, on the same Wi-Fi. Show a code on one and scan it with the other.</string>
+    <string name="plenty_sync_show_code">Show a code</string>
+    <string name="plenty_sync_show_code_info">This phone shows a QR code for a few minutes. Only the phone that scans it can pair.</string>
+    <string name="plenty_sync_scan_code">Scan a code</string>
+    <string name="plenty_sync_scan_code_info">Scan the code your other phone is showing.</string>
+    <string name="plenty_sync_scan_prompt">Scan the code on your other phone</string>
+    <string name="plenty_sync_qr">QR code for pairing</string>
+    <string name="plenty_sync_qr_hint">On your other phone, open %1$s, go to Settings, Other ways to sync, Sync with your other phone, Pair a phone, and tap Scan a code.</string>
+    <string name="plenty_sync_no_wifi">This phone isn\'t on Wi-Fi. Pairing needs both phones on the same Wi-Fi.</string>
+    <string name="plenty_sync_not_a_code">That isn\'t a pairing code from a Plenty app on this Wi-Fi.</string>
+    <string name="plenty_sync_other_app">That code is from another app (%1$s). Open the same app on both phones.</string>
+    <string name="plenty_sync_connecting">Connecting to your other phone…</string>
+    <string name="plenty_sync_cant_connect">Couldn\'t reach your other phone. Check both phones are on the same Wi-Fi, then show the code again.</string>
+    <string name="plenty_sync_check_title">Check the code</string>
+    <string name="plenty_sync_check_body">Does %1$s show this code too?\n\n%2$s\n\nIf it doesn\'t, don\'t pair: another device may be trying to pair instead.</string>
+    <string name="plenty_sync_matches">It matches</string>
+    <string name="plenty_sync_differs">It doesn\'t</string>
+    <string name="plenty_sync_waiting">Waiting for the other phone…</string>
+    <string name="plenty_sync_paired_with">Paired with %1$s. Syncing now.</string>
+    <string name="plenty_sync_not_paired">Not paired.</string>
+    <string name="plenty_sync_itself">That\'s this phone\'s own code. Scan it with your other phone.</string>
+
+    <!-- Other ways to sync: through a folder -->
+    <string name="plenty_sync_folder">Sync through a folder</string>
+    <string name="plenty_sync_folder_info">Keeps this app the same on your phones through a folder that another app syncs, such as Nextcloud, Syncthing or Google Drive. Each phone puts its own locked file there and reads the others.</string>
+    <string name="plenty_sync_folder_desc">Keep %1$s the same on your phones through a synced folder.</string>
+    <string name="plenty_sync_folder_intro">Pick a folder that another app keeps the same on your phones, then pick the same folder on each phone.</string>
+    <string name="plenty_sync_choose_folder">Choose folder</string>
+    <string name="plenty_sync_choose_folder_info">Pick the folder with Android\'s folder picker. This app only uses that folder, and only for its own sync files.</string>
+    <string name="plenty_sync_no_folder">None</string>
+    <string name="plenty_sync_lock">Lock the sync files</string>
+    <string name="plenty_sync_lock_info">The files are encrypted with a password, so the folder\'s app (and anyone who gets the folder) can\'t read them. Use the same password on every phone.</string>
+    <string name="plenty_sync_lock_backup">With the backup password</string>
+    <string name="plenty_sync_lock_own">With a password of their own</string>
+    <string name="plenty_sync_lock_none">Not locked</string>
+    <string name="plenty_sync_lock_none_title">Leave the sync files unlocked?</string>
+    <string name="plenty_sync_lock_none_body">Everything this app syncs is then in the folder as it is. The folder\'s app, and anyone who gets into the folder, can read it. Only do this if the folder is yours alone.</string>
+    <string name="plenty_sync_lock_none_yes">Leave them unlocked</string>
+    <string name="plenty_sync_no_backup_password">There\'s no backup password on this phone yet. Set one in Backups, or give the sync files a password of their own.</string>
+    <string name="plenty_sync_password_title">Password for the sync files</string>
+    <string name="plenty_sync_password_body">Use the same password on every phone. It stays on this phone, locked away.</string>
+    <string name="plenty_sync_password_set">Set password</string>
+    <string name="plenty_sync_folder_stop">Stop syncing through this folder</string>
+    <string name="plenty_sync_folder_stop_info">This phone\'s sync file is taken out of the folder. Nothing else is deleted.</string>
+    <string name="plenty_sync_folder_stop_body">This phone stops syncing through the folder and takes its sync file out. Nothing on this phone is deleted.</string>
+    <string name="plenty_sync_stop">Stop</string>
+    <string name="plenty_sync_status">Status</string>
+</resources>
