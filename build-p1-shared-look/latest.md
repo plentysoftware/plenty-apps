@@ -1,9 +1,9 @@
 # build-p1-shared-look: failure
 
-- commit: 61d06689198ed9b72c099f49ae6c481b87d0023d
+- commit: 7022647b965b240d6fe2dc7f63f163cdc3e87a46
 - ref: p1-shared-look
-- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47585368029
-- time: 2026-12-06T00:01:51Z
+- run: https://github.com/plentysoftware/plenty-apps/actions/runs/47585550737
+- time: 2026-12-06T00:04:07Z
 
 ## Errors
 ```
@@ -11,13 +11,14 @@ e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/
 
 > Task :commons:compileDebugKotlin FAILED
 
-> Task :commons:compileReleaseKotlin FAILED
+> Task :commons:compileReleaseKotlin
 --
 e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/PlentySettingsScreen.kt:525:45 Unresolved reference 'choose'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515241653.json
 
-[Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
+> Task :commons:compileReleaseKotlin FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515350984.json
 
+--
 FAILURE: Build completed with 2 failures.
 
 1: Task failed with an exception.
@@ -62,19 +63,20 @@ Add android.sync.suppressAgpWarnings=UNSUPPORTED_PROJECT_OPTION_USE to the gradl
 > Task :commons:mergeReleaseJniLibFolders
 > Task :commons:mergeReleaseNativeLibs NO-SOURCE
 > Task :commons:stripReleaseDebugSymbols NO-SOURCE
-> Task :commons:extractDeepLinksForAarRelease
 > Task :commons:copyReleaseJniLibsProjectAndLocalJars
+> Task :commons:extractDeepLinksForAarRelease
 > Task :commons:dataBindingMergeDependencyArtifactsRelease
 > Task :commons:generateReleaseResources
 > Task :commons:packageReleaseResources
 > Task :commons:processReleaseNavigationResources
 > Task :commons:generateReleaseAssets UP-TO-DATE
 > Task :commons:mergeReleaseAssets
-> Task :commons:javaPreCompileRelease
 > Task :commons:prepareLintJarForPublish
 > Task :commons:prepareReleaseArtProfile
+> Task :commons:javaPreCompileRelease
 > Task :commons:writeReleaseAarMetadata
 > Task :commons:mapReleaseSourceSetPaths
+> Task :commons:parseReleaseLocalResources
 
 > Task :commons:processReleaseManifest
 /home/runner/work/plenty-apps/plenty-apps/commons/src/main/AndroidManifest.xml:61:5-63:31 Warning:
@@ -84,13 +86,12 @@ Add android.sync.suppressAgpWarnings=UNSUPPORTED_PROJECT_OPTION_USE to the gradl
 /home/runner/work/plenty-apps/plenty-apps/commons/src/main/AndroidManifest.xml:97:9-100:57 Warning:
 	activity#com.journeyapps.barcodescanner.CaptureActivity@android:screenOrientation was tagged at AndroidManifest.xml:97 to replace other declarations but no other declaration present
 
-> Task :commons:parseReleaseLocalResources
 > Task :commons:mergeReleaseResources
 > Task :commons:dataBindingGenBaseClassesRelease
 > Task :commons:generateReleaseRFile
 > Task :commons:preDebugBuild UP-TO-DATE
-> Task :commons:generateDebugResources
 > Task :commons:dataBindingMergeDependencyArtifactsDebug
+> Task :commons:generateDebugResources
 > Task :commons:packageDebugResources
 > Task :commons:processDebugNavigationResources
 > Task :commons:javaPreCompileDebug
@@ -111,10 +112,12 @@ e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/
 
 > Task :commons:compileDebugKotlin FAILED
 
-> Task :commons:compileReleaseKotlin FAILED
+> Task :commons:compileReleaseKotlin
 w: The argument '-Xcontext-parameters' is redundant for the current language version 2.4.
 e: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/PlentySettingsScreen.kt:525:45 Unresolved reference 'choose'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515241653.json
+
+> Task :commons:compileReleaseKotlin FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1796515350984.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
 
@@ -160,6 +163,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD FAILED in 1m 13s
+BUILD FAILED in 1m 41s
 35 actionable tasks: 35 executed
 ```
