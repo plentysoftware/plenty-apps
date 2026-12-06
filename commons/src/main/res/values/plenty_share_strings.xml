@@ -84,6 +84,35 @@
     <string name="plenty_everything_nothing">Nothing was brought back.</string>
     <string name="plenty_everything_not_ours">That isn\'t a file this app can open.</string>
     <string name="plenty_everything_other_app">That file is from %1$s. Open it in that app.</string>
+    <!-- Choose what to export / Choose what to bring back: one card per kind, Select all / none, one main button -->
+    <string name="plenty_pick_export_intro">Tick what goes in the file.</string>
+    <string name="plenty_pick_import_intro">Tick what comes back from the file.</string>
+    <string name="plenty_pick_all">Select all</string>
+    <string name="plenty_pick_none">Select none</string>
+    <string name="plenty_pick_nothing">Tick something first</string>
+    <plurals name="plenty_pick_save">
+        <item quantity="one">Save %1$d kind</item>
+        <item quantity="other">Save %1$d kinds</item>
+    </plurals>
+    <plurals name="plenty_pick_save_size">
+        <item quantity="one">Save %1$d kind, %2$s</item>
+        <item quantity="other">Save %1$d kinds, %2$s</item>
+    </plurals>
+    <plurals name="plenty_pick_import">
+        <item quantity="one">Bring back %1$d kind</item>
+        <item quantity="other">Bring back %1$d kinds</item>
+    </plurals>
+    <plurals name="plenty_pick_import_size">
+        <item quantity="one">Bring back %1$d kind, %2$s</item>
+        <item quantity="other">Bring back %1$d kinds, %2$s</item>
+    </plurals>
+    <plurals name="plenty_pick_settings_count">
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
+    </plurals>
+    <string name="plenty_pick_joined">Joined to %1$s</string>
+    <string name="plenty_pick_not_joined">Not joined: nothing to save yet</string>
+    <string name="plenty_pick_about_size">About %1$s</string>
 
     <string name="plenty_share_title">Where it\'s kept and who sees it</string>
     <string name="plenty_share_button">Share</string>
