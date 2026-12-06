@@ -37,6 +37,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # which screen to check on (PLENTY_SCREEN_VARIANT): normal, large-text, small-phone, tablet, sideways, dim-dark
 # (dark without true black; the plain dark pass is true black, the default). Set up in main().
 # PLENTY_FONT_SCALE: the text size for large-text (1.5). PLENTY_SCREEN_PIN=1: set a screen lock PIN (1111).
+# Without PLENTY_SCREEN_VARIANT (an app's own older workflow that set the screen up itself with adb before running
+# this), the screen is left as it was set and the variant is worked out from it (see set_variant).
+VARIANT_GIVEN = bool(os.environ.get("PLENTY_SCREEN_VARIANT", "").strip())
 VARIANT = os.environ.get("PLENTY_SCREEN_VARIANT", "normal").strip() or "normal"
 FONT_SCALE = os.environ.get("PLENTY_FONT_SCALE", "1.5").strip() or "1.5"
 W, H = 1080, 2400
@@ -92,8 +95,26 @@ def shot(name):
     counter[0] += 1
     safe = re.sub(r"[^a-zA-Z0-9]+", "-", name).strip("-").lower()[:60]
     path = os.path.join(SHOTS, f"{counter[0]:03d}-{safe}.png")
+    # right after the screen size changes (small phone, tablet) screencap can hand back nothing: try again
+    data = b""
+    for attempt in range(4):
+        try:
+            data = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
+        except subprocess.TimeoutExpired:
+            data = b""
+        if data.startswith(b"\x89PNG") and len(data) > 1000:
+            break
+        time.sleep(1.5 * (attempt + 1))
+    if not data.startswith(b"\x89PNG"):
+        # last try: on the phone, then pulled (exec-out sometimes loses the bytes)
+        shell("screencap -p /sdcard/plenty-shot.png", timeout=60)
+        adb("pull", "/sdcard/plenty-shot.png", path, timeout=60)
+        if os.path.exists(path) and os.path.getsize(path) > 0:
+            report.append(f"![{name}](shots/{os.path.basename(path)})  \n{name}\n")
+            return path
+        problems.append(f"The screenshot for **{name}** came out empty")
     with open(path, "wb") as f:
-        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+        f.write(data)
     report.append(f"![{name}](shots/{os.path.basename(path)})  \n{name}\n")
     return path
 
@@ -272,6 +293,9 @@ def clickables(root):
     for n in nodes(root):
         if n.get("package") != PKG or n.get("clickable") != "true":
             continue
+        # a field to type in (a search box, a name) is never tapped as a button: what it holds isn't a button's name
+        if is_field(n):
+            continue
         name = label(n)
         b = bounds(n)
         if not name or not b or b[3] - b[1] < 20:
@@ -284,6 +308,63 @@ def clickables(root):
             seen.add(name)
             result.append((name, n))
     return result
+
+
+def is_field(n):
+    """A box you type in (search, a name, an address)."""
+    cls = n.get("class") or ""
+    return "EditText" in cls or "AutoCompleteTextView" in cls or n.get("password") == "true"
+
+
+def keyboard_shown():
+    return "mInputShown=true" in shell("dumpsys input_method | grep -m3 -E 'mInputShown'")
+
+
+def dialog_showing(root=None):
+    """A dialog or picker over the page: Android's dialog buttons or title, or a Cancel button of the app's."""
+    root = root if root is not None else dump()
+    for n in nodes(root):
+        rid = n.get("resource-id") or ""
+        if rid in ("android:id/button1", "android:id/button2", "android:id/button3", "android:id/alertTitle", "android:id/parentPanel") \
+                or rid.endswith(":id/alertTitle") or rid.endswith(":id/buttonPanel"):
+            return True
+    return False
+
+
+def close_overlays(before_top, tries=4):
+    """Back until the keyboard and any dialog are gone (Back closes the keyboard first, then the dialog), staying on
+    [before_top]'s screen."""
+    for _ in range(tries):
+        if top() != before_top:
+            return
+        if not keyboard_shown() and not dialog_showing():
+            return
+        back()
+
+
+def norm(t):
+    """A text with its numbers left out (a clock, a light meter, a progress count)."""
+    return re.sub(r"\d+([.,:]\d+)*", "#", t)
+
+
+def live_texts(root):
+    """Texts on this screen that change by themselves (a light meter, a timer, "Syncing… 3 of 10"): looked at twice,
+    a second apart. Changes in these don't count as a tap doing something."""
+    first = set(signature(root))
+    time.sleep(1.2)
+    second = set(signature(dump()))
+    return {norm(t) for t in first ^ second}
+
+
+def steady(sig, live):
+    return [t for t in sig if norm(t) not in live]
+
+
+def browser_opened():
+    """Whether the app just asked Android to open a web page (a link row): the browser may already have been open, or
+    be slow to come to the front, so Android's own log says so."""
+    out = adb("logcat", "-d", "-b", "main", "-b", "system", "-s", "ActivityTaskManager:I", timeout=30)
+    return bool(re.search(r"START u\d+ \{[^}]*act=android\.intent\.action\.VIEW[^}]*dat=https?:", out))
 
 
 def scroll_area(root=None):
@@ -349,9 +430,19 @@ def explore(page_name, depth, path, done):
             break
 
 
+def same_page(before, after):
+    """Whether [after] is still the page [before] was, drawn again (Sync now, a Make it yours switch, a live value):
+    most of what was on it is still there. A new page or a dialog keeps little of it."""
+    b, a = set(before), set(after)
+    if not b:
+        return not a
+    return len(b & a) / len(b) >= 0.6 and len(a - b) <= max(6, len(b) // 2)
+
+
 def explore_visible(page_name, depth, path, done, root):
-    before = signature(root)
     before_top = top()
+    live = live_texts(root)
+    before = steady(signature(dump()), live)
     for name, _ in clickables(root):
         if SKIP.search(name) or name.lower() in ("navigate up", "back", "search settings", "more options"):
             continue
@@ -360,13 +451,18 @@ def explore_visible(page_name, depth, path, done, root):
             continue
         done.add(key)
         n = find(name)
-        if n is None:
+        if n is None or is_field(n):
             continue
+        # Android's log from here on, to see whether the tap asked for a web page
+        adb("logcat", "-c", "-b", "main", "-b", "system")
         tap(n)
         crash = crashed()
         after_top = top()
+        if keyboard_shown() and not dialog_showing():
+            # a tap that only put the keyboard up (a field inside a row): nothing is typed, the keyboard goes away
+            back()
         root2 = dump()
-        after = signature(root2)
+        after = steady(signature(root2), live)
         if crash:
             problems.append(f"CRASH after tapping **{key}**\n```\n{crash}\n```")
             note(f"- {key}: **crashed**")
@@ -382,21 +478,32 @@ def explore_visible(page_name, depth, path, done, root):
                 open_settings()
                 return "lost"
             continue
-        if after_top != before_top or (after != before and len(set(after) ^ set(before)) > 3):
+        dialog = dialog_showing(root2)
+        if after_top != before_top or dialog or (after != before and not same_page(before, after)):
             shot(f"{key}")
-            note(f"- {key}: opened a new screen or dialog")
-            if depth > 0 and after_top != before_top:
+            note(f"- {key}: opened a {'dialog' if dialog else 'new screen'}")
+            if depth > 0 and not dialog:
                 explore(name, depth - 1, key, done)
+            # back to this page: Back closes the keyboard, then a dialog (a long picker too), then the page it opened
             back()
+            close_overlays(before_top)
             if top() != before_top:
                 back()
+            elif not same_page(before, steady(signature(dump()), live)):
+                back()
+                close_overlays(before_top)
         elif after != before:
+            # the same page drawn again with something changed: a switch, Sync now, "Version copied"
             note(f"- {key}: changed something on the page")
             shot(f"{key} (changed)")
-            tap(find(name) or n)          # change it back
-        elif re.search(r"help|privacy policy|source code|website|github|licen", name, re.I) and re.search(r"chrome|browser", shell("dumpsys activity activities | grep -i -E 'chrome|browser' | head -3"), re.I):
-            # a web page in a browser that was already open: it may not come to the front again
-            note(f"- {key}: opened in the browser (already open)")
+            if not re.search(r"sync now|version|copy", name, re.I):
+                again = find(name)
+                tap(again if again is not None else n)          # change it back
+        elif browser_opened():
+            # a link row: the browser may have been open already and not come to the front
+            note(f"- {key}: opened a web page in the browser")
+            if top()[0] != PKG:
+                back()
         else:
             problems.append(f"Nothing happened after tapping **{key}**")
             note(f"- {key}: **nothing happened**")
@@ -549,7 +656,8 @@ def run(mode):
         # the bottom bar, or on a wide screen (a tablet, sideways) a rail down the left side
         in_bar = b and (b[1] > y(0.85) or (W > H and b[2] < x(0.12) and b[1] > y(0.15)))
         if in_bar and not SKIP.search(name):
-            n = find(name, clickable_only=True) or n
+            found = find(name, clickable_only=True)
+            n = found if found is not None else n
             tap(n)
             shot(f"{mode}: tab {name}")
             # a + button opens a sheet or editor over the tabs: close it (Back once, again only if it's still open)
@@ -870,31 +978,83 @@ def icons():
     shot("app drawer")
 
 
-def set_variant():
-    """The screen this run checks on (PLENTY_SCREEN_VARIANT, see the top of this file)."""
-    shell("wm size reset; wm density reset; settings put system font_scale 1.0")
-    shell("settings put system accelerometer_rotation 0; cmd window user-rotation lock 0")
-    if VARIANT == "large-text":
-        shell(f"settings put system font_scale {FONT_SCALE}")
-    elif VARIANT == "small-phone":
-        shell("wm size 720x1280; wm density 320")
-    elif VARIANT == "tablet":
-        shell("wm size 1600x2560; wm density 320")
-    elif VARIANT == "sideways":
-        # turning the screen (cmd window user-rotation works on API 34; settings user_rotation doesn't); if the
-        # emulator won't turn, a wider-than-tall screen instead
-        shell("cmd window user-rotation lock 1")
+def current_screen():
+    """What the emulator's screen is set to now: (size override or None, density override or None, font scale, turned)."""
+    size = shell("wm size")
+    m = re.search(r"Override size: (\d+)x(\d+)", size)
+    dens = re.search(r"Override density: (\d+)", shell("wm density"))
+    try:
+        scale = float(shell("settings get system font_scale").strip() or "1")
+    except ValueError:
+        scale = 1.0
+    rot = shell("settings get system user_rotation").strip()
+    return ((int(m.group(1)), int(m.group(2))) if m else None, int(dens.group(1)) if dens else None, scale, rot in ("1", "3"))
+
+
+def apply_size(w, h, density):
+    """wm size and density, checked: an emulator just booted sometimes ignores the first try."""
+    for _ in range(4):
+        shell(f"wm size {w}x{h}")
+        shell(f"wm density {density}")
         time.sleep(2)
-        w, h = screen_size()
-        if h > w:
-            shell("cmd window user-rotation lock 0; wm size 2400x1080; wm density 420")
+        size, dens, _, _ = current_screen()
+        if size == (w, h) and dens == density:
+            return True
+    problems.append(f"The screen size {w}x{h} (density {density}) didn't take, so this run checks the normal screen")
+    return False
+
+
+def apply_font_scale(scale):
+    for _ in range(4):
+        shell(f"settings put system font_scale {scale}")
+        time.sleep(1.5)
+        if abs(current_screen()[2] - float(scale)) < 0.01:
+            return True
+    problems.append(f"The text size {scale}x didn't take")
+    return False
+
+
+def set_variant():
+    """The screen this run checks on (PLENTY_SCREEN_VARIANT, see the top of this file). Every setting is checked after
+    it's made, and the report says the screen as it really is."""
+    global VARIANT, FONT_SCALE
+    if not VARIANT_GIVEN:
+        # set up by the workflow before this ran: keep it, and say which it is
+        size, dens, scale, turned = current_screen()
+        if scale > 1.05:
+            VARIANT, FONT_SCALE = "large-text", f"{scale:g}"
+        elif size and min(size) <= 800:
+            VARIANT = "small-phone"
+        elif size and min(size) >= 1400:
+            VARIANT = "tablet"
+        elif turned or (size and size[0] > size[1]):
+            VARIANT = "sideways"
+    else:
+        shell("wm size reset; wm density reset; settings put system font_scale 1.0")
+        shell("settings put system accelerometer_rotation 0; cmd window user-rotation lock 0")
+        if VARIANT == "large-text":
+            apply_font_scale(FONT_SCALE)
+        elif VARIANT == "small-phone":
+            apply_size(720, 1280, 320)
+        elif VARIANT == "tablet":
+            apply_size(1600, 2560, 320)
+        elif VARIANT == "sideways":
+            # turning the screen (cmd window user-rotation works on API 34; settings user_rotation doesn't); if the
+            # emulator won't turn, a wider-than-tall screen instead
+            shell("cmd window user-rotation lock 1")
+            time.sleep(2)
+            w, h = screen_size()
+            if h > w:
+                shell("cmd window user-rotation lock 0")
+                apply_size(2400, 1080, 420)
     time.sleep(3)
     # changing the screen makes the launcher hang a while: let it settle and answer its "isn't responding"
     shell("input keyevent KEYCODE_HOME")
     time.sleep(2)
     dump()
     screen_size()
-    note(f"Screen: {VARIANT}, {W}x{H}" + (f", text {FONT_SCALE}x" if VARIANT == "large-text" else ""))
+    scale = current_screen()[2]
+    note(f"Screen: {VARIANT}, {W}x{H}, text {scale:g}x" + ("" if VARIANT_GIVEN else " (set up by the workflow)"))
 
 
 def roles():
