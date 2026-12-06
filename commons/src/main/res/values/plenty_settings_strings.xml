@@ -91,6 +91,7 @@
     <string name="plenty_about_version">Version</string>
     <string name="plenty_about_version_info">Which version of the app this is. Tap to copy it, for a question or a report.</string>
     <string name="plenty_about_version_copied">Version copied</string>
+    <string name="plenty_no_browser_link_copied">There\'s no web browser on this phone to open it, so the link is copied: %1$s</string>
     <string name="plenty_about_made_by">Made by</string>
     <string name="plenty_about_licence">Licence</string>
     <string name="plenty_about_licence_info">Free software: you can use it, share it and change it under the GNU General Public License, version 3.</string>
