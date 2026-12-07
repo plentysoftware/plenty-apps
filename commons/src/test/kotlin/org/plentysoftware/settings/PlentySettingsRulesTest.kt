@@ -259,4 +259,11 @@ class PlentySettingsRulesTest {
             mapOf("start_folder" to Value.Text("b"), "grid" to Value.Bool(false), "folder_view_x" to Value.Whole(2)), phoneOnly = mine)
         assertEquals(mapOf<String, Any>("grid" to false), out)
     }
+
+    @Test
+    fun theSimChosenForANumberIsThisPhonesOwn() {
+        assertTrue(PlentySettingsRules.isThisPhoneOnly("remember_sim_0412345678"))
+        assertTrue(PlentySettingsRules.isThisPhoneOnly("remember_sim_"))
+        assertFalse(PlentySettingsRules.isThisPhoneOnly("show_sim_in_list"))
+    }
 }

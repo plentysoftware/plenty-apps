@@ -50,6 +50,7 @@ _How every Plenty app is built. Baseline: Plenty 0.20.0 (December 2026). Lives a
 | Calendar | plenty-calendar | calendar | calendars, events |
 | Notes | plenty-notes | notes | notes, folders, templates, attachments |
 | To Do | plenty-to-do | todo | lists, to-dos, shopping |
+| Budget | plenty-budget | budget | accounts, entries, categories, plans, bills, goals, receipt items (never a receipt photo; always private) |
 | Clock | plenty-clock | clock | alarms, timers, world clocks, settings |
 | Calculator | plenty-calculator | calculator | nothing (no Plenty Connect) |
 | Voice Recorder | plenty-voice-recorder | recorder | recordings, transcripts, markers |
@@ -60,12 +61,13 @@ _How every Plenty app is built. Baseline: Plenty 0.20.0 (December 2026). Lives a
 | Maps | plenty-maps | maps | places, lists, tracks, map regions |
 | Weather | plenty-weather | weather | places and settings (never the weather) |
 | Warranty | plenty-warranty | warranty | warranties, receipts, claims |
-| Gallery | plenty-gallery | gallery | settings; photos only when shared with family |
+| Gallery | plenty-gallery | gallery | settings; photos and videos only when sent to family (sealed, like Files) |
 | Mail | plenty-mail | mail | a locked settings backup only |
 | Plants | plenty-plants | plants | homes, spots, plants, care journals |
+| Camera | plenty-camera | camera | nothing (no Plenty Connect; settings move with Your data) |
 | Plenty Connect (server + app) | plenty-connect | connect | — |
 
-**In design (not built yet):** Plenty Camera, Plenty Money, and Joey (its own brand, see §1).
+**In design (not built yet):** Joey (its own brand, see §1). Budget was called Plenty Money while it was in design; it is built.
 
 - Debug builds add `.debug` to the app ID.
 - Home-screen names are the plain word ("Weather"), not "Plenty Weather".
@@ -235,6 +237,9 @@ If you need something the shared code doesn't have:
   - The app's own full format plus every common format (.ics, CSV, Catima, .pkpass, Markdown…).
   - Ask for the password on locked imports; offer one on exports.
 - **Settings file:** never put secrets or this-phone-only things in it (folders, storage paths, join state).
+  - **Long entries:** an app's own entries (`anyKeys`, like Talk's call notes) are kept in Move and Export only if each is up to 4000 letters with no raw control characters; anything else is left out without a word. Turn a big entry into small ones before it's saved, never rely on one over the limit.
+- **A phone's own ids never match another phone's** (call-log ids, thread ids, SIM ids, MediaStore ids). Anything keyed by one must also store something that does (time, number, name) and be matched on arrival, only when exactly one thing fits, never overwriting. Talk's `CallExtras.plan` is the pattern: a pure function with a unit test.
+- **A refusal from the server is told to the person**, in words: use `ConnectProblem.of(...)` and `ConnectProblem.words(code)` (the server's own `message` first), never your own mapping or a raw code. `FamilyContacts.problems(context)` has the last Family sync's.
 - **Move to a new phone:** the shared encrypted Wi-Fi Move page. **App lock:** the shared App lock.
 
 ---
