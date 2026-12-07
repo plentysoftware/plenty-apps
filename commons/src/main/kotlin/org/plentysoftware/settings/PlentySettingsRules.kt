@@ -73,7 +73,7 @@ object PlentySettingsRules {
 
     /** The same kind of thing by name: counters, "already shown/asked/told/seen" markers, what's new, rate-us. */
     private val PHONE_STATE = Regex(
-        "(?i)(run_count|launch_count|first_launch|launch_timestamp|open_count|_shown$|_asked$|_told$|_seen$|_dismissed$|whats_new|what_s_new|rate_prompt|rate_us|rating_prompt|donation_prompt|_version_seen|seen_version|^version_code$)"
+        "(?i)(run_count|launch_count|first_launch|launch_timestamp|open_count|_shown$|_asked$|_told$|_seen$|_dismissed$|^remember_sim_|whats_new|what_s_new|rate_prompt|rate_us|rating_prompt|donation_prompt|_version_seen|seen_version|^version_code$)"
     )
 
     /** Whether [name] is about this phone only (see above): never sent anywhere, never taken from a file. */

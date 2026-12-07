@@ -42,4 +42,14 @@ class ConnectProblemTest {
         val ps = listOf("full", "full", "taken").mapIndexed { i, c -> ConnectProblem("notes", "d.$i", "$i", c, null) }
         assertEquals(mapOf("full" to 2, "taken" to 1), ConnectProblem.counts(ps))
     }
+
+    @Test
+    fun oneSharedPlaceForPlainWords() {
+        for (code in listOf("name-taken", "too-long", "note-too-long", "bad", "no-data", "taken", "too-big")) {
+            assertEquals(ConnectProblem.wordsFor(code), ConnectProblem.words(code))
+            assertTrue(code, code !in ConnectProblem.words(code))
+        }
+        assertTrue(ConnectProblem.words("too-long").contains("too long"))
+        assertEquals(ConnectProblem.words("taken"), ConnectProblem.words("name-taken"))
+    }
 }

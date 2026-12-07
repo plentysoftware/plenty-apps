@@ -58,6 +58,29 @@ object FamilyContacts {
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /**
+     * What the server didn't keep in the last [sync] (a Family group change that was refused, say), with its reason,
+     * so an app can tell the person. Empty when everything was kept.
+     */
+    fun problems(context: Context): List<ConnectProblem> = try {
+        (json.parseToJsonElement(prefs(context).getString("problems", "[]") ?: "[]") as? JsonArray).orEmpty().map { e ->
+            val o = e.jsonObject
+            val id = o["id"]?.jsonPrimitive?.contentOrNull ?: ""
+            ConnectProblem(CONTACTS, id, id, o["code"]?.jsonPrimitive?.contentOrNull ?: "unknown", o["message"]?.jsonPrimitive?.contentOrNull)
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun saveProblems(context: Context, list: List<ConnectProblem>) {
+        val arr = buildJsonArray {
+            list.forEach { p ->
+                add(buildJsonObject { put("id", p.id); put("code", p.code); p.message?.let { put("message", it) } })
+            }
+        }
+        prefs(context).edit().putString("problems", arr.toString()).apply()
+    }
+
     private fun load(c: Context): MutableMap<String, Known> {
         val o = try {
             JSONObject(prefs(c).getString(MAP, "{}")!!)
@@ -185,8 +208,16 @@ object FamilyContacts {
                 put("lastWins", true)
                 put("changes", JsonArray(changes))
             }) as JsonObject
-            (answer["results"] as? JsonArray)?.forEachIndexed { i, r -> after.getOrNull(i)?.invoke(r as JsonObject) }
+            val refused = ArrayList<ConnectProblem>()
+            (answer["results"] as? JsonArray)?.forEachIndexed { i, r ->
+                after.getOrNull(i)?.invoke(r as JsonObject)
+                // why the server didn't keep one (0.20.3): the person can be told, not left guessing
+                ConnectProblem.of(r as JsonObject, changes.getOrNull(i)?.get("id")?.jsonPrimitive?.contentOrNull ?: "", CONTACTS, "")?.let { refused.add(it) }
+            }
+            saveProblems(context, refused)
             save(context, known)
+        } else {
+            saveProblems(context, emptyList())
         }
 
         // 2. down: the household's contacts, groups shared with you and their contacts, and contacts added to yours
