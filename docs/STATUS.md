@@ -7,6 +7,7 @@
   - Server reasons this phone doesn't know show as plain words, never the code ("Your Plenty Connect server didn't keep this.").
   - `plenty.commons.prebuiltRoom` is also read as a system property, for apps that bring plenty-apps in with includeBuild (Mail: `systemProp.plenty.commons.prebuiltRoom=true`).
   - `CLAUDE.md` and this file.
+  - Plenty Camera is in the app list (`PlentyApps.CAMERA`, in `SYNCING`, with its join-screen line). It syncs its settings only. Added at Declan's request from the Camera chat.
 
 ## What 9a9e494 / 807f0c0 brought
 

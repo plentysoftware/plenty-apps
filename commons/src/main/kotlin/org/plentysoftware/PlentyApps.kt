@@ -29,13 +29,15 @@ object PlentyApps {
     const val WARRANTY = "org.plentysoftware.warranty"
     const val GALLERY = "org.plentysoftware.gallery"
     const val PLANTS = "org.plentysoftware.plants"
+    /** Plenty Camera: Plenty Connect keeps its settings only (the `camera` collection), never photos, videos or scans. */
+    const val CAMERA = "org.plentysoftware.camera"
     /** Plenty Mail: Plenty Connect keeps a locked backup of its settings (never mail, never passwords). */
     const val MAIL = "org.plentysoftware.mail"
     /** Plenty Weather: Plenty Connect keeps your places and settings (the `weather` collection), never the weather. */
     const val WEATHER = "org.plentysoftware.weather"
 
     /** Every Plenty app that syncs with Plenty Connect, in the order the Connect app lists them. */
-    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, MAPS, CLOCK, RECORDER, WALLET, MUSIC, RECIPES, FILES, WARRANTY, GALLERY, PLANTS, MAIL, WEATHER)
+    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, MAPS, CLOCK, RECORDER, WALLET, MUSIC, RECIPES, FILES, WARRANTY, GALLERY, PLANTS, MAIL, WEATHER, CAMERA)
 
     fun id(packageName: String) = packageName.removeSuffix(".debug")
 
