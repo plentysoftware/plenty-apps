@@ -42,6 +42,9 @@ data class ConnectProblem(
             TAKEN -> "Something else on the server already has this name, so it wasn't kept."
             VIEW_ONLY -> "You can see this, but not change it."
             NOT_OWNER -> "Only the person it belongs to can change this."
+            "name-taken" -> "Something else on the server already has this name, so it wasn't kept."
+            "too-long", "note-too-long" -> "This is too long to keep on your Plenty Connect server."
+            "bad", "no-data" -> "Your Plenty Connect server couldn't take this one."
             // a reason this phone doesn't know yet (a newer server's): plain words, never the code itself
             else -> "Your Plenty Connect server didn't keep this."
         }
@@ -57,6 +60,9 @@ data class ConnectProblem(
             val id = str("id") ?: sentId
             return ConnectProblem(str("c") ?: collection, id, id.removePrefix(prefix), code, str("message"))
         }
+
+        /** The same as [wordsFor]: one shared place for a server code in plain words, so apps don't each invent their own. */
+        fun words(code: String): String = wordsFor(code)
 
         /** How many of each kind ("too-big" to 2), for a short summary. */
         fun counts(problems: List<ConnectProblem>): Map<String, Int> = problems.groupingBy { it.code }.eachCount()

@@ -2,12 +2,14 @@
 
 ## Where it is
 
-- **Main**, December 2026. The 0.20.1 apps are on **807f0c0** (the standard on top of 9a9e494).
+- **Main**, December 2026. (The 0.20.3 round is on `p3-shared-0203` until its build is green.) The 0.20.1 apps are on **807f0c0** (the standard on top of 9a9e494).
 - On main after that (no app has moved to it yet):
   - Server reasons this phone doesn't know show as plain words, never the code ("Your Plenty Connect server didn't keep this.").
   - `plenty.commons.prebuiltRoom` is also read as a system property, for apps that bring plenty-apps in with includeBuild (Mail: `systemProp.plenty.commons.prebuiltRoom=true`).
   - `CLAUDE.md` and this file.
-  - Plenty Camera is in the app list (`PlentyApps.CAMERA`, in `SYNCING`, with its join-screen line). It syncs its settings only. Added at Declan's request from the Camera chat.
+  - **0.20.3 round:** Plenty Budget is in the app list (`PlentyApps.BUDGET`, in `SYNCING` after To Do, its join-screen line, and the `<queries>` entries). Plenty Camera is out of it (Camera 0.3.1 has no Plenty Connect).
+  - `ConnectProblem.words(code)` (more codes: name-taken, too-long, note-too-long, bad, no-data); `FamilyContacts.problems(context)` (why the server refused a Family change); `remember_sim_*` is this-phone-only.
+  - Standard: long `anyKeys` entries are dropped (§8), a phone's own ids never match another phone's (§8), refusals are told in words (§8); Budget, Camera and Gallery rows in §3.
 
 ## What 9a9e494 / 807f0c0 brought
 

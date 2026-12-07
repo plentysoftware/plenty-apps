@@ -446,6 +446,11 @@ def explore_visible(page_name, depth, path, done, root):
     for name, _ in clickables(root):
         if SKIP.search(name) or name.lower() in ("navigate up", "back", "search settings", "more options"):
             continue
+        # the tab already showing, or the title of the folder/page we are in, is not a button to try
+        if name.strip().lower() == (page_name or "").strip().lower():
+            continue
+        if any(n0.get("selected") == "true" for n0 in [nd for nm, nd in clickables(root) if nm == name]):
+            continue
         key = path + " > " + name
         if key in done:
             continue
@@ -504,6 +509,9 @@ def explore_visible(page_name, depth, path, done, root):
             note(f"- {key}: opened a web page in the browser")
             if top()[0] != PKG:
                 back()
+        elif re.search(r"sync now", name, re.I):
+            # Sync now can finish before the screen is read: the row reads "Synced" and nothing else moves
+            note(f"- {key}: synced (the row may already read Synced)")
         else:
             problems.append(f"Nothing happened after tapping **{key}**")
             note(f"- {key}: **nothing happened**")
