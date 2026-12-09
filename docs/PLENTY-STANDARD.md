@@ -14,6 +14,7 @@ _How every Plenty app is built. Baseline: Plenty 0.20.x (December 2026): apps at
 - **Plenty Connect** is the household's own sync server (Docker on the household NAS) plus the Plenty Connect phone app. It's the heart of the family.
 - **Separate brands** under Plenty Software:
   - **Restock** and **Plenty Flow** don't follow this standard.
+  - **Price Tracker** (`plenty-price-tracker`, app ID `org.plentysoftware.pricetracker`) is its own brand with its own spot on the website. It follows this standard, except that Settings is one of its bottom tabs (Declan asked for that).
   - **Joey** (the baby tracker) has its own repos and its own F-Droid repo. It does follow this standard: the look, Settings, Plenty Connect and phone-to-phone sync.
 
 **The four goals, in Declan's words:** uniformity, privacy and security, transparency, simplicity. Weigh every decision against them.
@@ -65,6 +66,7 @@ _How every Plenty app is built. Baseline: Plenty 0.20.x (December 2026): apps at
 | Mail | plenty-mail | mail | a locked settings backup only |
 | Plants | plenty-plants | plants | homes, spots, plants, care journals |
 | Camera | plenty-camera | camera | nothing (no Plenty Connect; settings move with Your data) |
+| Price Tracker (its own brand, §1) | plenty-price-tracker | pricetracker | what's watched, price history, settings (always private; the server never looks up a price) |
 | Plenty Connect (server + app) | plenty-connect | connect | — |
 
 **In design (not built yet):** Joey (its own brand, see §1; the official name is still open, Open Joey is the pick, home-screen name "Joey"). Budget was called Plenty Money while it was in design; it is built.

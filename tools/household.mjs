@@ -331,7 +331,7 @@ const richRecordings = async (ph, label) => {
   return out;
 };
 /** Apps whose record ids aren't "<device prefix>.<id>": their things can only be followed by the exact ids sent. */
-const PER_DEVICE_IDS = { recorder: false, files: false, weather: false };
+const PER_DEVICE_IDS = { recorder: false, files: false, weather: false, pricetracker: false };
 // Weather keeps two records per person (0.20.0: "<person>.places" and "<person>.settings", always private)
 const weatherSeeds = (person, label) => [
   { c: 'weather', id: `${person}.places`, base: 0, share: 'private', data: { kind: 'places', changed: now - 2 * hour, places: [
@@ -340,22 +340,30 @@ const weatherSeeds = (person, label) => [
   ] } },
   { c: 'weather', id: `${person}.settings`, base: 0, share: 'private', data: { kind: 'settings', changed: now - 2 * hour, weather: { units: 'metric' }, look: {}, radarKm: 128 } },
 ];
+// Price Tracker keeps a record per thing and one for its settings, per person ("<person>.t-<id>", "<person>.settings"), always private
+const priceSeeds = (person, label) => [
+  { c: 'pricetracker', id: `${person}.t-laptop`, base: 0, share: 'private', data: { kind: 'thing', id: 'laptop', name: `${label} (laptop)`, links: [{ id: 'l1', url: 'https://shop.example.invalid/laptop', shop: 'Example Shop', price: 1299, was: 1449, inStock: true, currency: 'AUD', manual: false, history: [[now - 48 * hour, 1449], [now - 2 * hour, 1299]] }], alerts: { below: 1250, sale: true }, archived: '', archivedAt: 0, paid: null, paidShop: '', image: '', created: now - 48 * hour, updated: now - 2 * hour } },
+  { c: 'pricetracker', id: `${person}.settings`, base: 0, share: 'private', data: { kind: 'settings', changed: now - 2 * hour, settings: {} } },
+];
+// (a server older than 0.21.0 doesn't know Price Tracker)
+const hasPrices = 'pricetracker' in ((await req('GET', '/api/v1/web/overview')).collections ?? {});
 // Files keeps one settings record per person: its clouds
 const filesSettings = (person, label) => [{ c: 'settings', id: `files-${person}`, base: 0, data: { app: 'files', values: { clouds: [{ name: `${label} (WebDAV)`, url: 'https://dav.example.invalid/' }, { name: 'Home NAS', url: 'smb://10.0.2.2/share' }] } } }];
 const TALK = ['talk', 'contacts', 'phone', 'messages'];
-for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'recipes', 'warranty', 'plants', 'recorder', 'files', 'weather', ...TALK]) {
+for (const app of ['calendar', 'notes', 'todo', 'maps', 'clock', 'wallet', 'recipes', 'warranty', 'plants', 'recorder', 'files', 'weather', ...(hasPrices ? ['pricetracker'] : []), ...TALK]) {
   const old = await phone('Declan', declan, { app, device: 'Old Pixel', group: 'household-old-phone-of-declan' });
   if (app === 'recorder') await old.sync([...(await recording(old, OLD)), ...(await richRecordings(old, OLD))]);
   else if (app === 'files') await old.sync(filesSettings(declan, OLD));
   else if (app === 'weather') await old.sync(weatherSeeds(declan, OLD));
+  else if (app === 'pricetracker') await old.sync(priceSeeds(declan, OLD));
   else if (TALK.includes(app)) await old.sync(talkSeeds(old.prefix, OLD, 1)[app]);
   else await old.sync(seeds(old.prefix, OLD, 1)[app]);
   await req('DELETE', `/api/v1/web/phones/${old.device}`);
   const other = await phone('Declan', declan, { app, device: 'Work phone', group: 'household-work-phone-of-declan' });
   if (app === 'recorder') await other.sync(await recording(other, OTHER));
   else if (TALK.includes(app)) await other.sync(talkSeeds(other.prefix, OTHER, 2)[app]);
-  // (Files and Weather keep one record per person, so only the old phone has sent them)
-  else if (app !== 'files' && app !== 'weather') await other.sync(seeds(other.prefix, OTHER, 2)[app]);
+  // (Files, Weather and Price Tracker keep one record per person, so only the old phone has sent them)
+  else if (app !== 'files' && app !== 'weather' && app !== 'pricetracker') await other.sync(seeds(other.prefix, OTHER, 2)[app]);
   extra.old[app] = old.prefix;
   extra.other[app] = other.prefix;
   ids.old[app] = old.sent;
