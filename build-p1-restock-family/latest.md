@@ -1,9 +1,9 @@
 # build-p1-restock-family: success
 
-- commit: db051824282e92e4eb1beefaea195c07b8da521d
+- commit: f1ccb3ab2d0c96f3f310c4491ceae8264839f130
 - ref: p1-restock-family
-- run: https://github.com/plentysoftware/plenty-apps/actions/runs/48310314693
-- time: 2026-12-09T13:45:15Z
+- run: https://github.com/plentysoftware/plenty-apps/actions/runs/48310576606
+- time: 2026-12-09T13:54:24Z
 
 ## Errors
 ```
@@ -117,7 +117,7 @@ w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/
 > Task :commons:syncReleaseLibJars
 > Task :commons:bundleReleaseAar
 > Task :commons:assembleRelease
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796823850582.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796824378670.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
 
@@ -127,7 +127,7 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 1m 7s
+BUILD SUCCESSFUL in 1m 29s
 29 actionable tasks: 5 executed, 24 up-to-date
 Configuration cache entry stored.
 ```
