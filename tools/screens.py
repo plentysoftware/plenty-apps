@@ -205,11 +205,37 @@ def top():
     return ("", "")
 
 
+_TASKBAR = None
+
+
+def taskbar_top():
+    """Where Android's tablet taskbar starts (it sits over the app's bottom rows), or the screen's height if none."""
+    global _TASKBAR
+    if _TASKBAR is None:
+        _TASKBAR = H
+        out = shell("dumpsys window windows | grep -A12 -i 'Window{.*Taskbar' | grep -m1 -E 'mFrame=|frame='")
+        m = re.search(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", out)
+        if m and int(m.group(2)) > H // 2:
+            _TASKBAR = int(m.group(2))
+    return _TASKBAR
+
+
 def tap(n):
     b = bounds(n)
-    if b:
-        shell(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
-        time.sleep(1.2)
+    if not b:
+        return
+    cy = (b[1] + b[3]) // 2
+    if cy >= taskbar_top() - 8:
+        # under the tablet taskbar: a tap there opens the taskbar's app instead. Bring the row up first.
+        name = label(n)
+        shell(f"input swipe {x(0.5)} {y(0.7)} {x(0.5)} {y(0.45)} 400")
+        time.sleep(0.8)
+        again = find(name) if name else None
+        b2 = bounds(again) if again is not None else None
+        if b2:
+            b = b2
+    shell(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+    time.sleep(1.2)
 
 
 def find(text, root=None, clickable_only=False):

@@ -112,7 +112,11 @@ object ConnectSync {
                         // the sync says what's wrong
                     }
                 }
-                s(app, true, finish)
+                s(app, true) { problem ->
+                    // then the app's settings, kept on the server for your other phones and a new one (0.21.3)
+                    if (problem == null) ConnectSettingsCopy.run(app)
+                    finish(problem)
+                }
             } catch (e: Exception) {
                 finish(e.message ?: e.javaClass.simpleName)
             }
@@ -145,6 +149,7 @@ object ConnectSync {
             latch.countDown()
         }
         latch.await(10, TimeUnit.MINUTES)
+        if (problem == null) ConnectSettingsCopy.run(context)
         return problem
     }
 }
