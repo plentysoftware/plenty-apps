@@ -152,6 +152,10 @@
             android:exported="false"
             android:label="@string/plenty_sync_pair_title" />
         <activity
+            android:name="org.plentysoftware.share.PlentyBackupFolderActivity"
+            android:exported="false"
+            android:theme="@style/PlentyTranslucent" />
+        <activity
             android:name="org.plentysoftware.sync.PlentySyncFolderActivity"
             android:exported="false"
             android:theme="@style/PlentyTranslucent" />
