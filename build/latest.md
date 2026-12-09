@@ -1,9 +1,9 @@
 # build: success
 
-- commit: 32576785a469749b76f856cec27c48431042d0ad
+- commit: 5f724dad6f1f885fb5d682f6e0508e3c247557d9
 - ref: main
-- run: https://github.com/plentysoftware/plenty-apps/actions/runs/48219325130
-- time: 2026-12-09T03:17:13Z
+- run: https://github.com/plentysoftware/plenty-apps/actions/runs/48277144591
+- time: 2026-12-09T10:08:03Z
 
 ## Errors
 ```
@@ -94,7 +94,7 @@ w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/
 w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/ColourDialog.kt:55:13 'lateinit' is unnecessary: definitely initialized in constructors.
 w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/ColourDialog.kt:56:13 'lateinit' is unnecessary: definitely initialized in constructors.
 w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/ColourDialog.kt:57:13 'lateinit' is unnecessary: definitely initialized in constructors.
-w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/ConnectPage.kt:218:37 'fun announceForAccessibility(p0: CharSequence!): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/ConnectPage.kt:221:37 'fun announceForAccessibility(p0: CharSequence!): Unit' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/PlentySettingsFile.kt:247:25 'when' expression over a subject of type 'Any?' is not exhaustive. Add a 'null' or 'else' branch.
 w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/PlentySettingsScreen.kt:489:30 'var isChecked: Boolean' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/plentysoftware/settings/PlentySettingsScreen.kt:574:13 'fun announceForAccessibility(p0: CharSequence!): Unit' is deprecated. Deprecated in Java.
@@ -117,7 +117,7 @@ w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/
 > Task :commons:syncReleaseLibJars
 > Task :commons:bundleReleaseAar
 > Task :commons:assembleRelease
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796786182323.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796810802275.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
 
@@ -127,7 +127,7 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 53s
+BUILD SUCCESSFUL in 1m 24s
 29 actionable tasks: 5 executed, 24 up-to-date
 Configuration cache entry stored.
 ```
