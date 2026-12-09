@@ -48,6 +48,8 @@
         <package android:name="org.plentysoftware.mail.debug" />
         <package android:name="org.plentysoftware.weather" />
         <package android:name="org.plentysoftware.weather.debug" />
+        <package android:name="org.plentysoftware.pricetracker" />
+        <package android:name="org.plentysoftware.pricetracker.debug" />
     </queries>
 
     <uses-feature

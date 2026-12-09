@@ -35,9 +35,11 @@ object PlentyApps {
     const val MAIL = "org.plentysoftware.mail"
     /** Plenty Weather: Plenty Connect keeps your places and settings (the `weather` collection), never the weather. */
     const val WEATHER = "org.plentysoftware.weather"
+    /** Plenty Price Tracker: Plenty Connect keeps what you watch, its price history and settings. Its phones look prices up, never the server. */
+    const val PRICE_TRACKER = "org.plentysoftware.pricetracker"
 
     /** Every Plenty app that syncs with Plenty Connect, in the order the Connect app lists them. */
-    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, BUDGET, MAPS, CLOCK, RECORDER, WALLET, MUSIC, RECIPES, FILES, WARRANTY, GALLERY, PLANTS, MAIL, WEATHER)
+    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, BUDGET, MAPS, CLOCK, RECORDER, WALLET, MUSIC, RECIPES, FILES, WARRANTY, GALLERY, PLANTS, MAIL, WEATHER, PRICE_TRACKER)
 
     fun id(packageName: String) = packageName.removeSuffix(".debug")
 

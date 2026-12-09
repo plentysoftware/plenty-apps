@@ -44,6 +44,7 @@ data class ConnectProblem(
             NOT_OWNER -> "Only the person it belongs to can change this."
             "name-taken" -> "Something else on the server already has this name, so it wasn't kept."
             "too-long", "note-too-long" -> "This is too long to keep on your Plenty Connect server."
+            "app-off" -> "This app is turned off on your Plenty Connect server. An admin can turn it on."
             "bad", "no-data" -> "Your Plenty Connect server couldn't take this one."
             // a reason this phone doesn't know yet (a newer server's): plain words, never the code itself
             else -> "Your Plenty Connect server didn't keep this."

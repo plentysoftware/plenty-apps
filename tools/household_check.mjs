@@ -15,7 +15,7 @@ const h = JSON.parse(readFileSync(join(OUT, 'household.json'), 'utf8'));
 /** The collections each app's own things are in (Connect.appKey: the app's id after "org.plentysoftware."). */
 const COLLECTIONS = {
   calendar: ['calendars', 'events'], notes: ['notes'], todo: ['todo'], maps: ['places', 'tracks'], clock: ['alarms'],
-  recorder: ['recordings'], wallet: ['wallet'], files: ['settings'], recipes: ['recipes', 'mealplan'], warranty: ['warranties'], plants: ['planthomes', 'plants'], weather: ['weather'], talk: ['contacts', 'calls', 'messages'],
+  recorder: ['recordings'], wallet: ['wallet'], files: ['settings'], recipes: ['recipes', 'mealplan'], warranty: ['warranties'], plants: ['planthomes', 'plants'], weather: ['weather'], pricetracker: ['pricetracker'], talk: ['contacts', 'calls', 'messages'],
   contacts: ['contacts'], phone: ['calls'], messages: ['messages'],
 };
 
