@@ -81,6 +81,7 @@ object ConnectFamily {
             putString("link", link)
             putString("device", device)
             putInt("interval", interval)
+            putString("group", Connect.group(context))
         }) ?: return "This app needs updating first."
         return if (b.getBoolean("ok")) null else b.getString("problem") ?: "Couldn't join."
     }
@@ -121,6 +122,7 @@ object ConnectFamily {
                 putString("link", link)
                 putString("device", client.deviceName ?: Connect.deviceName())
                 putInt("interval", Connect.syncMinutes(context))
+                putString("group", Connect.group(context))
             })
             when {
                 b == null -> "This app needs updating first."
@@ -213,6 +215,9 @@ class ConnectFamilyProvider : ContentProvider() {
                     putLong("lastSync", Connect.lastSync(ctx))
                     putString("problem", Connect.lastProblem(ctx))
                     putStringArrayList("can", if (ConnectSync.canSyncNow) arrayListOf(ConnectFamily.SYNC, ConnectFamily.RESYNC) else arrayListOf())
+                    // 0.22: this phone's group, so an app with another signing key (Restock) shows on the server as
+                    // the same phone as the Plenty apps (its own Android ID differs)
+                    putString("group", Connect.group(ctx))
                 }
 
                 ConnectFamily.SYNC, ConnectFamily.RESYNC -> Bundle().apply {
