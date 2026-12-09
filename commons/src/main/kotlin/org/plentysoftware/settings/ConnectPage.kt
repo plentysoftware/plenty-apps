@@ -205,7 +205,10 @@ object ConnectPage {
             activity.runOnUiThread {
                 if (activity.isDestroyed || activity.isFinishing) return@runOnUiThread
                 redraw()
-                announce(activity, syncProblem ?: activity.getString(R.string.plenty_connect_sync_done))
+                val words = syncProblem ?: activity.getString(R.string.plenty_connect_sync_done)
+                announce(activity, words)
+                // something to see as well: a sync that finds nothing new is over before the row could change
+                activity.toast(words)
             }
         }
         if (!started) {

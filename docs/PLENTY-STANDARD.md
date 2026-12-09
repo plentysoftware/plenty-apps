@@ -1,6 +1,6 @@
 # Plenty Apps Standard
 
-_How every Plenty app is built. Baseline: Plenty 0.20.x (December 2026): apps at 0.20.1 or newer, Plenty Connect 0.20.2 (0.20.3 is the next round). Lives at `plenty-apps/docs/PLENTY-STANDARD.md`, so every app repo has it through the submodule._
+_How every Plenty app is built. Baseline: Plenty 0.20.x (December 2026): apps at 0.20.3 or newer, Plenty Connect 0.21.x. Lives at `plenty-apps/docs/PLENTY-STANDARD.md`, so every app repo has it through the submodule._
 
 > **To the chat reading this:** don't read this whole file by default. Each repo's `CLAUDE.md` tells you which section a task needs; open that section. Where this file and Declan's message disagree, Declan's message wins. Where it's unclear, copy the newest released app (Plenty To Do, Wallet, Clock) rather than guessing.
 
@@ -13,7 +13,8 @@ _How every Plenty app is built. Baseline: Plenty 0.20.x (December 2026): apps at
 - **GitHub:** the organisation is `plentysoftware`, and repos are named `plenty-<app>`. **Licence:** GPL-3.0 everywhere.
 - **Plenty Connect** is the household's own sync server (Docker on the household NAS) plus the Plenty Connect phone app. It's the heart of the family.
 - **Separate brands** under Plenty Software:
-  - **Restock** and **Plenty Flow** don't follow this standard.
+  - **Restock** and **Plenty Flow** don't follow this standard. Restock also runs inside Plenty Connect (0.21.0) and joins with the family (see its own handover); its separate Restock server stays.
+  - **Plenty Price Tracker** has its own chat and repo. It syncs through Plenty Connect (`pricetracker`, always private) and joins with the family.
   - **Price Tracker** (`plenty-price-tracker`, app ID `org.plentysoftware.pricetracker`) is its own brand with its own spot on the website. It follows this standard, except that Settings is one of its bottom tabs (Declan asked for that).
   - **Joey** (the baby tracker) has its own repos and its own F-Droid repo. It does follow this standard: the look, Settings, Plenty Connect and phone-to-phone sync.
 
@@ -51,7 +52,7 @@ _How every Plenty app is built. Baseline: Plenty 0.20.x (December 2026): apps at
 | Calendar | plenty-calendar | calendar | calendars, events |
 | Notes | plenty-notes | notes | notes, folders, templates, attachments |
 | To Do | plenty-to-do | todo | lists, to-dos, shopping |
-| Budget | plenty-budget | budget | accounts, entries, categories, plans, bills, goals, receipt items (never a receipt photo; always private) |
+| Budget | plenty-budget | budget | accounts, entries, categories, plans, bills, goals, receipts with up to 4 photos each (always private) |
 | Clock | plenty-clock | clock | alarms, timers, world clocks, settings |
 | Calculator | plenty-calculator | calculator | nothing (no Plenty Connect) |
 | Voice Recorder | plenty-voice-recorder | recorder | recordings, transcripts, markers |
@@ -231,7 +232,8 @@ If you need something the shared code doesn't have:
 
 - **Phone first.** The app works fully offline unless its whole point is online (Weather).
 - **Recycle bin** for everything a person can delete (30 days).
-- **Backups:**
+- **Your settings on Plenty Connect (0.21.3):** the shared code keeps each app's settings file on the server as one private record, `<app>-<person id>` in `settings` (`ConnectSettingsCopy`), after every sync: a new phone gets them back, the last change wins. Same rules as a settings file. Apps that keep settings on the server their own way set `ConnectSettingsCopy.enabled = false` (Clock, Music, Weather, Mail, Maps, Files). Gallery keeps no settings on the server (it only sends photos to family), and Calculator and Camera have no Plenty Connect.
+- **Backups** (every app that keeps people's things; not Calculator, Camera, Files or Gallery):
   - Scheduled, to a folder the person picks.
   - Locked with the backup password when one is set.
   - An optional locked copy can go to Plenty Connect.
@@ -256,13 +258,14 @@ If you need something the shared code doesn't have:
 - The web page shows people, devices, sync status, the household's things, Recently deleted (30 days), backups and downloads.
 
 **Joining**
-- One QR scan joins the whole phone; each app then chooses what it syncs.
+- One QR scan joins the whole phone (up to 40 apps at once); each app then chooses what it syncs.
 - Uses the "Local (at home)" and "Public (away from home)" addresses.
 - Background sync every 15 minutes by default (30 min, 1, 6, 12 or 24 h), plus soon after each change.
 
 **Records**
 - Each record has collection, id, data, changed and deleted. The last change wins.
 - Files go by hash (`ConnectClient.uploadFile` / `downloadStream`).
+- **Big files are never held whole in memory.** Anything over `PlentyFiles.BIG` (8 MB) is locked, sealed and sent a piece at a time; work on files from storage, not as one byte array.
 - Photos, videos and files sent between people go as sealed parcels (Files, Gallery from 0.20.2): the server can't read them or their names, up to 2 GB, streamed. The receiver picks them up from a notice or ⋮ › Waiting for you. People on an older app get them the older way.
 - Show the server's reason when it refuses a record: `ConnectPush.Result.problems` gives each record's code and plain words.
 - Ids start with the device prefix, or `<personId>.` for one-per-person records.

@@ -12,8 +12,12 @@ object PlentyFiles {
     /** 200 MB: far more than any Plenty backup, far less than a phone's memory. For things read whole. */
     const val MAX_BYTES = 200L * 1024 * 1024
 
-    /** Bigger than this, a file is worked on from storage, not in memory (and locked or sent a piece at a time). */
-    const val BIG = 64L * 1024 * 1024
+    /**
+     * Bigger than this, a file is worked on from storage, not in memory (and locked or sent a piece at a time).
+     * 8 MB: locking or sealing holds the file about three times over, and a phone's app memory can be under 200 MB
+     * (a 43 MB Voice Recorder export ran out). Phones that read the older all-at-once kind still read both kinds.
+     */
+    const val BIG = 8L * 1024 * 1024
 
     fun readLimited(input: InputStream, max: Long = MAX_BYTES): ByteArray {
         val out = ByteArrayOutputStream()
