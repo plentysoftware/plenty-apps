@@ -26,6 +26,9 @@
         <package android:name="org.plentysoftware.budget.debug" />
         <package android:name="org.plentysoftware.maps.debug" />
         <package android:name="org.plentysoftware.connect.debug" />
+        <!-- 0.22: Restock joins with the family (its own key, pinned in ConnectTrust) -->
+        <package android:name="org.plentysoftware.restock" />
+        <package android:name="org.plentysoftware.restock.debug" />
         <package android:name="org.plentysoftware.clock" />
         <package android:name="org.plentysoftware.recorder" />
         <package android:name="org.plentysoftware.clock.debug" />
@@ -176,13 +179,14 @@
             </intent-filter>
         </activity>
 
-        <!-- Join once for the whole phone: other Plenty apps (same signing key only) ask this one whether it's joined,
-             for a one-time code, or to join with one (ConnectFamily). call() checks the permission and signature itself. -->
+        <!-- Join once for the whole phone: other Plenty apps ask this one whether it's joined, for a one-time code, to
+             join with one, or (0.22) to sync or resync (ConnectFamily). No manifest permission since 0.22: Restock has
+             its own signing key and can't hold the "signature" one. call() lets in only apps signed with this app's key,
+             or Restock with its pinned key (ConnectTrust). -->
         <provider
             android:name="org.plentysoftware.connect.ConnectFamilyProvider"
             android:authorities="${applicationId}.plentyconnect"
-            android:exported="true"
-            android:permission="org.plentysoftware.permission.FAMILY" />
+            android:exported="true" />
 
         <!-- Join once: the Plenty Connect app hands this app a code to join with (checked: same signing key) -->
         <activity
