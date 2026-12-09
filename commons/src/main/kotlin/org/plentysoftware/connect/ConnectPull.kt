@@ -44,7 +44,10 @@ class ConnectPull(context: Context, private val client: ConnectClient, private v
     /** Start from the beginning next time (after leaving a server). */
     fun reset() = prefs.edit().remove(name).apply()
 
-    private companion object {
-        const val MAX_PAGES = 50
+    companion object {
+        private const val MAX_PAGES = 50
+
+        /** 0.22: every pull starts from the beginning next time (a forced resync). */
+        fun resetAll(context: Context) = context.applicationContext.getSharedPreferences("plenty_connect_pull", Context.MODE_PRIVATE).edit().clear().apply()
     }
 }

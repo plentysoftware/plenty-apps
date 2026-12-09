@@ -21,22 +21,35 @@ import org.plentysoftware.PlentyApps
  *  - "join": here's a one-time code: join with it (the first app joining hands codes to the others it ticked).
  *  - "leave": the whole phone left the server: forget it.
  *  - "interval": how often to sync in the background (the same for every Plenty app on the phone).
+ *  - "sync" (0.22): sync now. "resync" (0.22): fetch everything for this app again and send everything it has,
+ *    matched by id so nothing doubles; nothing is deleted. Both answer straight away with "ok" (the sync runs on)
+ *    or "problem" in plain words. "status" lists them under "can", so an older app's page hides those buttons.
+ *
+ * Restock has its own signing key: [ConnectTrust] lets it in by name and pinned key, both ways.
  *
  * Call these from a background thread: "code" and "join" talk to the server.
  */
 object ConnectFamily {
-    class Status(val pkg: String, val joined: Boolean, val serverId: String?, val house: String?, val person: String?, val deviceName: String?)
+    class Status(
+        val pkg: String, val joined: Boolean, val serverId: String?, val house: String?, val person: String?, val deviceName: String?,
+        /** 0.22: when it last synced (0: never, or an app too old to say), its last problem, and the methods it has. */
+        val lastSync: Long = 0, val problem: String? = null, val can: Set<String> = emptySet(),
+    )
+
+    /** 0.22: the door methods an app's page offers as buttons. */
+    const val SYNC = "sync"
+    const val RESYNC = "resync"
 
     private fun suffix(context: Context) = if (context.packageName.endsWith(".debug")) ".debug" else ""
 
-    /** The other Plenty apps on this phone that sync (and the Plenty Connect app), signed with the same key. */
+    /** The other Plenty apps on this phone that sync (and the Plenty Connect app) that this app trusts ([ConnectTrust]). */
     fun others(context: Context): List<String> {
         val pm = context.packageManager
         val debug = suffix(context)
         return (PlentyApps.SYNCING + PlentyApps.CONNECT).map { it + debug }.filter { pkg ->
             pkg != context.packageName && try {
                 pm.getPackageInfo(pkg, 0)
-                pm.checkSignatures(pkg, context.packageName) == PackageManager.SIGNATURE_MATCH
+                ConnectTrust.trusts(context, pkg)
             } catch (_: PackageManager.NameNotFoundException) {
                 false
             }
@@ -50,7 +63,26 @@ object ConnectFamily {
     }
 
     fun status(context: Context, pkg: String): Status? = ask(context, pkg, "status")?.let {
-        Status(pkg, it.getBoolean("joined"), it.getString("server"), it.getString("house"), it.getString("person"), it.getString("device"))
+        Status(
+            pkg, it.getBoolean("joined"), it.getString("server"), it.getString("house"), it.getString("person"), it.getString("device"),
+            lastSync = it.getLong("lastSync", 0), problem = it.getString("problem"), can = it.getStringArrayList("can")?.toSet().orEmpty(),
+        )
+    }
+
+    /** 0.22: asks [pkg] to sync now ([SYNC]) or resync ([RESYNC]). Null when it started, or what went wrong in words. */
+    fun syncThrough(context: Context, pkg: String, method: String): String? {
+        val b = ask(context, pkg, method) ?: return "This app needs updating first."
+        return if (b.getBoolean("ok")) null else b.getString("problem") ?: "That didn't work. Try again in a moment."
+    }
+
+    /** 0.22: hands [pkg] a one-time [link] to join with, through its door. Null when it joined (or already was). */
+    fun joinThroughDoor(context: Context, pkg: String, link: String, device: String, interval: Int): String? {
+        val b = ask(context, pkg, "join", null, Bundle().apply {
+            putString("link", link)
+            putString("device", device)
+            putInt("interval", interval)
+        }) ?: return "This app needs updating first."
+        return if (b.getBoolean("ok")) null else b.getString("problem") ?: "Couldn't join."
     }
 
     /** Another Plenty app on this phone that's joined, to join through ("Welcome back"). Null if none is. */
@@ -134,6 +166,7 @@ object ConnectFamily {
             PlentyApps.WEATHER -> org.fossify.commons.R.string.plenty_connect_syncs_weather
             PlentyApps.PRICE_TRACKER -> org.fossify.commons.R.string.plenty_connect_syncs_pricetracker
             PlentyApps.BUDGET -> org.fossify.commons.R.string.plenty_connect_syncs_budget
+            PlentyApps.RESTOCK -> org.fossify.commons.R.string.plenty_connect_syncs_restock
             else -> org.fossify.commons.R.string.plenty_connect_syncs_maps
         }
         return context.getString(id)
@@ -146,17 +179,21 @@ object ConnectFamily {
     }
 }
 
-/** The door other Plenty apps use (see [ConnectFamily]). Only apps signed with the Plenty key get in. */
+/** The door other Plenty apps use (see [ConnectFamily]). Only apps [ConnectTrust] trusts get in. */
 class ConnectFamilyProvider : ContentProvider() {
     override fun onCreate() = true
 
+    /**
+     * The caller's package, if it may use the door. 0.22: the provider no longer needs the "signature" permission
+     * (Restock can't hold it: its key is its own), so this is the whole check: a Plenty app signed with this app's
+     * key, or a pinned one ([ConnectTrust]). The caller's package is Android's own (checked against its uid).
+     */
     private fun trusted(): String? {
         val ctx = context ?: return null
-        if (ctx.checkCallingPermission(PERMISSION) != PackageManager.PERMISSION_GRANTED) return null
         val caller = callingPackage ?: return null
-        if (!caller.startsWith("org.plentysoftware.")) return null
-        if (caller.endsWith(".debug") != ctx.packageName.endsWith(".debug")) return null
-        return if (ctx.packageManager.checkSignatures(caller, ctx.packageName) == PackageManager.SIGNATURE_MATCH) caller else null
+        val uid = Binder.getCallingUid()
+        if (ctx.packageManager.getPackagesForUid(uid)?.contains(caller) != true) return null
+        return if (ConnectTrust.trusts(ctx, caller)) caller else null
     }
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
@@ -172,6 +209,22 @@ class ConnectFamilyProvider : ContentProvider() {
                     putString("house", client.serverName)
                     putString("person", client.personName)
                     putString("device", client.deviceName)
+                    // 0.22: for the Plenty Connect app's page for this app
+                    putLong("lastSync", Connect.lastSync(ctx))
+                    putString("problem", Connect.lastProblem(ctx))
+                    putStringArrayList("can", if (ConnectSync.canSyncNow) arrayListOf(ConnectFamily.SYNC, ConnectFamily.RESYNC) else arrayListOf())
+                }
+
+                ConnectFamily.SYNC, ConnectFamily.RESYNC -> Bundle().apply {
+                    when {
+                        !client.isJoined -> putString("problem", "This app isn't on Plenty Connect.")
+                        !ConnectSync.canSyncNow -> putString("problem", "This app can't sync from here. Open it and sync from its settings.")
+                        else -> {
+                            if (method == ConnectFamily.RESYNC) resync(ctx)
+                            ConnectSync.syncNow(ctx) { problem -> Connect.setLastProblem(ctx, problem) }
+                            putBoolean("ok", true)
+                        }
+                    }
                 }
 
                 "code" -> Bundle().apply {
@@ -233,6 +286,16 @@ class ConnectFamilyProvider : ContentProvider() {
 
     companion object {
         const val PERMISSION = "org.plentysoftware.permission.FAMILY"
+
+        /**
+         * 0.22: a forced resync. The next sync fetches everything for this app from the server again and sends
+         * everything this phone has. Records keep their ids and the server's revisions, so nothing doubles, and
+         * nothing is deleted on either side.
+         */
+        fun resync(context: Context) {
+            ConnectPull.resetAll(context)
+            ConnectPush(context, null).resendAll()
+        }
 
         /** Forgets the server on this phone (it already knows this app left). */
         fun forget(context: Context, client: ConnectClient) {
