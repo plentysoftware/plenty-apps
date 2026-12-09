@@ -1,9 +1,9 @@
 # build-p3-family-1: success
 
-- commit: 5f724dad6f1f885fb5d682f6e0508e3c247557d9
+- commit: 3c7eaa807c520fb55747a8ea5be2527a928d718d
 - ref: p3-family-1
-- run: https://github.com/plentysoftware/plenty-apps/actions/runs/48275972329
-- time: 2026-12-09T10:01:28Z
+- run: https://github.com/plentysoftware/plenty-apps/actions/runs/48277429255
+- time: 2026-12-09T10:09:52Z
 
 ## Errors
 ```
@@ -117,7 +117,7 @@ w: file:///home/runner/work/plenty-apps/plenty-apps/commons/src/main/kotlin/org/
 > Task :commons:syncReleaseLibJars
 > Task :commons:bundleReleaseAar
 > Task :commons:assembleRelease
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796810405254.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796810909892.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/plenty-apps/plenty-apps/build/reports/problems/problems-report.html
 
