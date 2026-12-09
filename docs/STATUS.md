@@ -2,7 +2,8 @@
 
 ## Where it is
 
-- **Main**, 9 December 2026. The 0.20.4 apps are moving to **3c7eaa8**.
+- **Main**, 10 December 2026: **Restock in the family** (Plenty Connect 0.22.0 is on it). The 0.20.4 apps are moving to 3c7eaa8, and next to this.
+- **Restock in the family:** `PlentyApps.RESTOCK` (in `SYNCING` and `<queries>`); `ConnectTrust`: the door lets in apps signed with this app's key, or Restock with its own key, pinned (the door has no manifest permission now, since Restock can't hold the signature one); the door's `status` adds `lastSync`, `problem`, `can` and `group`; new door methods `sync` and `resync` (`ConnectFamily.syncThrough`, `ConnectPull.resetAll`, `ConnectPush.resendAll`); `joinThroughDoor` and joins hand over the phone's group.
 - **3c7eaa8:** `PlentyBackups`, shared scheduled backups (daily or weekly to a folder, locked with the backup password, the newest 8 kept, an optional locked copy on Plenty Connect at 8 MB or less).
 - **5f724da:** big files stream over 8 MB (`PlentyFiles.BIG`); every app's settings kept on Plenty Connect (`ConnectSettingsCopy`, needs server 0.21.3); Sync now says how it went; one Privacy row on every About page (`AboutInfo.privacyUrl`); the tablet screens check lifts rows from under the taskbar.
 - **3257678:** Price Tracker in the family; plain words for `app-off`.
@@ -18,6 +19,7 @@
 
 ## Next
 
+- Every app: move to this main for Sync now and Resync on the Plenty Connect app's page for it, and to talk to Restock through the door.
 - Little Joey (`org.plentysoftware.littlejoey`): add it to `PlentyApps.kt` and `SYNCING` once its chat sends the list.
 - Mail: move to the newest main, set `systemProp.plenty.commons.prebuiltRoom=true`, and turn isolated projects on again.
 
