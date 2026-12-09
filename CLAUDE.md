@@ -1,12 +1,12 @@
 # CLAUDE.md: Plenty Apps shared code (`plentysoftware/plenty-apps`)
 
-_Loaded automatically at the start of every session. Kept short on purpose. The family rules are in `docs/PLENTY-STANDARD.md`: read §2 first, then only the section a task needs._
+_Loaded automatically at the start of every session. Kept short on purpose. The family rules are in `docs/PLENTY-SOFTWARE-STANDARD.md`: read §2 first, then only the section a task needs._
 
 ## This repo
 
 - The shared code every Plenty app is built on: a Fossify Commons fork (`commons/`, package `org.fossify.commons`) plus the Plenty layer (`commons/src/main/kotlin/org/plentysoftware/`).
 - The family's shared CI: `.github/workflows/screens.yml` and `household.yml` (apps call them `@main`), and `tools/` (`screens.py`, `household.mjs`, `household_check.mjs`, `showcase.py`, `publish_ci_result.sh`, `bump_shared.sh`).
-- `docs/PLENTY-STANDARD.md`: how every app is built. Every app repo has it through its `plenty-apps` submodule.
+- `docs/PLENTY-SOFTWARE-STANDARD.md`: how everything Plenty Software makes is built (the public version is `docs/PLENTY-SOFTWARE-STANDARD-PUBLIC.md`). Every app repo has it through its `plenty-apps` submodule.
 - Owned by the Plenty Connect chat (standard §15). App chats never edit it: they send requests on their "For the Plenty Connect chat" list.
 
 ## Rules that never bend
