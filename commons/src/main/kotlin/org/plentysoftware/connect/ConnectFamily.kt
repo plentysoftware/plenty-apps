@@ -242,6 +242,7 @@ class ConnectFamilyProvider : ContentProvider() {
             }
             ConnectPush(context, client).forget()
             ConnectRestore.reset(context)
+            ConnectSettingsCopy.forget(context)
             Connect.setLastSync(context, 0)
             Connect.setLastProblem(context, null)
             ConnectSync.schedule(context)

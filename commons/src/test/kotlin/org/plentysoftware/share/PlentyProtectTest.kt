@@ -52,4 +52,23 @@ class PlentyProtectTest {
         val b = PlentyProtect.lock(data, "correct horse".toCharArray())
         assertFalse(a.contentEquals(b))
     }
+
+    @Test
+    fun aFileJustOverTheLimitLocksAPieceAtATimeAndOpensAgain() {
+        // 8 MB and a bit: big enough to go the streamed way, which older phones read too (unlock reads both kinds)
+        val big = ByteArray((PlentyFiles.BIG + 12_345).toInt()) { (it * 31 + 7).toByte() }
+        val locked = java.io.ByteArrayOutputStream()
+        PlentyProtect.lockTo(java.io.ByteArrayInputStream(big), locked, "correct horse".toCharArray())
+        assertTrue(PlentyProtect.isLocked(locked.toByteArray()))
+        val back = java.io.ByteArrayOutputStream()
+        PlentyProtect.unlockTo(java.io.ByteArrayInputStream(locked.toByteArray()), back, "correct horse".toCharArray())
+        assertArrayEquals(big, back.toByteArray())
+        assertArrayEquals(big, PlentyProtect.unlock(locked.toByteArray(), "correct horse".toCharArray()))
+    }
+
+    @Test
+    fun theLimitKeepsLockingSmallOnAPhone() {
+        // locking in memory holds about three copies: the limit must stay small next to a phone's app memory
+        assertTrue(PlentyFiles.BIG <= 16L * 1024 * 1024)
+    }
 }

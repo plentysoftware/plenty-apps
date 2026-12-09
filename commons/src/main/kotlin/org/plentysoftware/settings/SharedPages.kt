@@ -1072,16 +1072,18 @@ object SharedPages {
         val licenceUrl: String = "https://www.gnu.org/licenses/gpl-3.0.html",
         /** Name and link (or null) of each credit, after Fossify. */
         val credits: List<Pair<String, String?>> = emptyList(),
-        /** Rows of the app's own, before the shared ones (a privacy policy, a donation link). */
+        /** Rows of the app's own, before the shared ones (a donation link). Privacy is a shared row: don't add one. */
         val extra: List<SettingsRow> = emptyList(),
+        /** Where the Privacy row goes: the family's privacy page, unless the app has its own page there. */
+        val privacyUrl: String = "https://apps.plentysoftware.org/privacy/",
     )
 
     /** The app's source: [AboutInfo.sourceUrl], or its GitHub page from [issuesUrl]. */
     fun sourceUrl(info: AboutInfo) = info.sourceUrl ?: issuesUrl.removeSuffix("/").removeSuffix("/issues")
 
     /**
-     * The About page, the same in every app: the version (tap to copy), Made by Plenty Software, the licence, the
-     * source code, what's new, and credits.
+     * The About page, the same in every app: the version (tap to copy), Made by Plenty Software, Privacy, the
+     * licence, the source code, what's new, and credits.
      */
     fun about(context: Context, info: AboutInfo = AboutInfo(), id: String = ABOUT): SettingsPage {
         val (version, code) = versionOf(context)
@@ -1102,6 +1104,8 @@ object SharedPages {
                         }
                     },
                     SettingsRow.Action(s(context, R.string.plenty_about_made_by), value = { "Plenty Software" }) { a -> openLink(a, "https://plentysoftware.org") },
+                    // the same in every app: the promise in the ⓘ, the whole privacy page when tapped
+                    SettingsRow.Action(s(context, R.string.plenty_about_privacy), s(context, R.string.plenty_privacy_promise)) { a -> openLink(a, info.privacyUrl) },
                     SettingsRow.Action(s(context, R.string.plenty_about_licence), s(context, R.string.plenty_about_licence_info), value = { info.licence }) { a -> openLink(a, info.licenceUrl) },
                     SettingsRow.Action(s(context, R.string.plenty_about_source)) { a -> openLink(a, source) },
                     SettingsRow.Action(s(context, R.string.plenty_about_whats_new)) { a -> openLink(a, info.whatsNewUrl ?: "$source/releases") },
