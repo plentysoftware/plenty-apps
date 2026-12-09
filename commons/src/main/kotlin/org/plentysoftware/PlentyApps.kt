@@ -37,9 +37,15 @@ object PlentyApps {
     const val WEATHER = "org.plentysoftware.weather"
     /** Plenty Price Tracker: Plenty Connect keeps what you watch, its price history and settings. Its phones look prices up, never the server. */
     const val PRICE_TRACKER = "org.plentysoftware.pricetracker"
+    /**
+     * Restock (its own brand, signed with its own key): joins Plenty Connect with the family and syncs with the Restock
+     * inside it. Trusted through [org.plentysoftware.connect.ConnectTrust]. Not a Plenty Apps family member anywhere
+     * else (no private contacts, no calendar bridge, not on the apps website).
+     */
+    const val RESTOCK = "org.plentysoftware.restock"
 
     /** Every Plenty app that syncs with Plenty Connect, in the order the Connect app lists them. */
-    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, BUDGET, MAPS, CLOCK, RECORDER, WALLET, MUSIC, RECIPES, FILES, WARRANTY, GALLERY, PLANTS, MAIL, WEATHER, PRICE_TRACKER)
+    val SYNCING = listOf(TALK, PHONE, MESSAGES, CONTACTS, CALENDAR, NOTES, TODO, RESTOCK, BUDGET, MAPS, CLOCK, RECORDER, WALLET, MUSIC, RECIPES, FILES, WARRANTY, GALLERY, PLANTS, MAIL, WEATHER, PRICE_TRACKER)
 
     fun id(packageName: String) = packageName.removeSuffix(".debug")
 

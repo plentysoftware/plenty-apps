@@ -72,6 +72,7 @@
     <string name="plenty_connect_syncs_gallery">Only the photos you send your family (nothing is backed up)</string>
     <string name="plenty_connect_syncs_plants">Homes, plants, care journals and their photos</string>
     <string name="plenty_connect_syncs_budget">Accounts, entries, bills, goals</string>
+    <string name="plenty_connect_syncs_restock">The shopping list, pantry and prices your household finds</string>
     <string name="plenty_connect_syncs_weather">Your places and settings (never the weather itself)</string>
     <string name="plenty_connect_syncs_pricetracker">What you watch, price history and settings (the server never looks up prices)</string>
     <string name="plenty_connect_syncs_mail">A locked backup of your mail settings (never your mail or passwords)</string>

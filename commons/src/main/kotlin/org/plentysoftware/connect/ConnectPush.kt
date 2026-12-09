@@ -148,6 +148,17 @@ class ConnectPush(context: Context, private val client: ConnectClient?) {
         return Result(sent, deleted, failed, problems)
     }
 
+    /**
+     * 0.22 (a forced resync): send everything again on the next push. The revisions are kept, so each record goes
+     * to the server as a change to the copy it already has (matched by id): nothing doubles.
+     */
+    fun resendAll() {
+        dir.listFiles { f -> f.name.endsWith(".json") }?.forEach { f ->
+            val state = load(f)
+            if (state.isNotEmpty()) save(f, state.mapValues { (_, k) -> Known(k.rev, "", k.share) })
+        }
+    }
+
     /** Forget what was sent (after leaving a server), so joining another sends everything again. */
     fun forget() {
         dir.listFiles()?.forEach { it.delete() }
