@@ -11,6 +11,8 @@
   - `ConnectProblem.words(code)` (more codes: name-taken, too-long, note-too-long, bad, no-data); `FamilyContacts.problems(context)` (why the server refused a Family change); `remember_sim_*` is this-phone-only.
   - Standard: long `anyKeys` entries are dropped (§8), a phone's own ids never match another phone's (§8), refusals are told in words (§8); Budget, Camera and Gallery rows in §3.
 
+  - **0.21.0 round:** Price Tracker is in the app list (`PlentyApps.PRICE_TRACKER`, last in `SYNCING`), the `<queries>`, its join-screen line and the Household check. `app-off` (an admin turned this app off on the server, Plenty Connect 0.21.0) has plain words in `ConnectProblem`.
+
 ## What 9a9e494 / 807f0c0 brought
 
 - `PlentySettingsFile.phoneOnly`, `ConnectPush.Result.problems` and `ConnectProblem`, `downloadStream` over the encrypted link, sync paging by size, `PlentyRegion` separators, `SharedPages.main(hidePermissionsWhenNone)`, `PlentyDialogs.ask(inputType, onField)`, `ConnectPage.page(waitingFor)`, rows that wrap, readable hints in Fossify fields, the shared picker for Fossify's radio dialogs, and a better `tools/screens.py`.
