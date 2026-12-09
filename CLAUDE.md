@@ -22,13 +22,13 @@ _Loaded automatically at the start of every session. Kept short on purpose. The 
 
 | Task | Where |
 |---|---|
-| Settings pages, order, Your data, About | `settings/SharedPages.kt`, `PlentySettingsScreen.kt`, standard §7 |
-| Settings files, phoneOnly, protect | `settings/PlentySettingsFile.kt`, `PlentySettingsRules.kt`, standard §8 |
+| Settings pages, order, Your data, About | `settings/SharedPages.kt`, `PlentySettingsScreen.kt`, standard §8 |
+| Settings files, phoneOnly, protect | `settings/PlentySettingsFile.kt`, `PlentySettingsRules.kt`, standard §8 and §9 |
 | Plenty Connect client, push, pull, problems | `connect/` (`ConnectClient`, `ConnectPush`, `ConnectProblem`), standard §9 |
-| Phone-to-phone and folder sync | `sync/` (`PlentySync`, `SyncWire`), standard §10 |
-| Dialogs, pickers, menus, text boxes | `ui/` (`PlentyDialogs`, `PlentyMenu`, `PlentyUi`), standard §6 |
+| Phone-to-phone and folder sync | `sync/` (`PlentySync`, `SyncWire`), standard §11 |
+| Dialogs, pickers, menus, text boxes | `ui/` (`PlentyDialogs`, `PlentyMenu`, `PlentyUi`), standard §7 |
 | Units, dates, currency | `theme/PlentyRegion.kt` |
-| Screen and household checks | `tools/screens.py`, `tools/household.mjs`, standard §13 |
+| Screen and household checks | `tools/screens.py`, `tools/household.mjs`, standard §14 |
 
 ## Build, test, release
 
