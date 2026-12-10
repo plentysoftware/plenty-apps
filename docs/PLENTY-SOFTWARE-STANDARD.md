@@ -1,8 +1,40 @@
 # The Plenty Software Standard
 
-_How everything Plenty Software makes is built, written for the chats that build it. Baseline: December 2026, with apps at 0.20.4 or newer, Plenty Connect at 0.21.3 and shared code at `plenty-apps` main. It lives at `plenty-apps/docs/PLENTY-SOFTWARE-STANDARD.md`, so every app repo has it through the submodule. The public, plain-words version is on plentysoftware.org/about/ (`docs/PLENTY-SOFTWARE-STANDARD-PUBLIC.md`)._
+**How everything Plenty Software makes is built, looks, reads and behaves**
+
+Edition 2 · 10 December 2026 · for the chats and people who build Plenty products
+
+_Baseline: apps at 0.20.4 or newer, Plenty Connect 0.22.0, shared code `plenty-apps` main 9ccc65f, Plenty Core not yet released. This file lives at `plenty-apps/docs/PLENTY-SOFTWARE-STANDARD.md`, so every app repo has it through the submodule. The plain-words version for the public is on plentysoftware.org/standard/ (`docs/PLENTY-SOFTWARE-STANDARD-PUBLIC.md`)._
 
 > **To the chat reading this:** don't read the whole file by default. Your repo's `CLAUDE.md` says which section a task needs. Open only that section. Where this file and Declan's message disagree, Declan's message wins. Where it's unclear, copy the newest released app (Plenty Budget, To Do, Wallet or Clock) instead of guessing.
+
+> **New in edition 2:** a contents page; §5 Look, now a full walk through an app screen by screen; §17 Languages and Plenty Core (Rust); §18 The family at a glance (every app's colours, bars and base); §19 Rules while the move to Rust is under way. Sections 1 to 16 keep their numbers.
+
+---
+
+## Contents
+
+| § | Section | Open it when |
+|---|---|---|
+| 1 | What Plenty Software is | You're new, or unsure what a product is |
+| 2 | Working with Declan | Always, first |
+| 3 | The family (Plenty Apps) | You need an app's repo, id or what it syncs |
+| 4 | Starting a new app | A new app |
+| 5 | Look | Any screen work |
+| 6 | Words | Anything people read |
+| 7 | Shared building blocks | Dialogs, menus, pickers, text boxes, units |
+| 8 | Settings | Anything in Settings |
+| 9 | Data and Plenty Connect | Storage, backups, sync, sharing, server errors |
+| 10 | Privacy promises | Anything that sends data anywhere |
+| 11 | Sharing between phones | Share once, phone to phone, folder sync |
+| 12 | Security | Before a release, after big changes |
+| 13 | Accessibility | Any screen work; before a release |
+| 14 | Testing, releases and websites | Checks, releasing, READMEs, the two websites |
+| 15 | Who does what | Anything outside your own repo |
+| 16 | First-release checklist | Before 0.1.0 |
+| 17 | Languages and Plenty Core | A new app; rewriting an app in Rust |
+| 18 | The family at a glance | Colours, bottom bars and what each app is built on |
+| 19 | Rules while the move to Rust is under way | Until the move is finished |
 
 ---
 
@@ -16,6 +48,7 @@ _How everything Plenty Software makes is built, written for the chats that build
 |---|---|---|---|
 | **Plenty Apps** | The family of everyday Android apps (§3) | Yes, all of it | apps.plentysoftware.org/repo |
 | **Plenty Connect** | The household's own server (Docker) and its phone app | Yes; the server has its own rules (§9) | In the Plenty Apps repo |
+| **Plenty Core** | The Rust library every app and the server are being rewritten on (`plenty-core`). Being built | Yes, and its own guide (§17) | None: apps include it |
 | **Restock** | Grocery prices at Coles, Woolworths and Aldi | No: its own look and rules. It runs inside Plenty Connect (0.21.0) and keeps its own server too | restock.plentysoftware.org/repo |
 | **Price Tracker** | Any price, at any shop (`plenty-price-tracker`, `org.plentysoftware.pricetracker`) | Yes, except Settings is a bottom tab (Declan's call) | pricetracker.plentysoftware.org/repo |
 | **Little Joey** | Baby tracker (`little-joey`, `org.plentysoftware.littlejoey`). In design, being built | Yes, all of it | Its own, coming soon |
@@ -112,28 +145,101 @@ _How everything Plenty Software makes is built, written for the chats that build
 
 **See it drawn:** `docs/look/Plenty-App-Layout.pdf` (also `.html`, and one picture per page) shows the main screen, the bars, Settings in its fixed order, a Settings sub-page, dialogs and first open. Give it to every chat that builds or updates an app.
 
+Every Plenty app should feel like the same hand made it. Someone who has used one should find their way around any other without thinking. This section walks through an app from the top of the screen to the bottom, then through the screens every app has.
+
+**Never hard-code a size, colour or corner.** They come from the shared code (`PlentyTheme`, `PlentyUi`, the shared layouts and dimensions). If you need one that isn't there, it goes on the Plenty Connect chat list.
+
+### 5.1 The frame of every screen
+
+```
+┌─────────────────────────────────────────┐
+│  Title                      ⌕  ⏷  ⋮  ⚙ │  top bar: app colour, curved bottom corners
+│  [ Search…                           ]  │  search bar, where there is something to search
+│  ( All ) ( Starred ) ( Archived )       │  filter chips, when the app has them
+╰─────────────────────────────────────────╯
+   pinned things on the plain background
+
+   ┌───────────────────────────────────┐
+   │  a rounded card                   │    the content: cards and lists
+   └───────────────────────────────────┘
+                                   ( + )    the main action, in the accent
+╭─────────────────────────────────────────╮
+│   ◉ Today     ○ Lists     ○ Shopping    │  bottom bar: app colour, curved top corners
+└─────────────────────────────────────────┘
+```
+
 **Top bar**
-- In the app colour, with curved bottom corners. Holds the title, plus a search bar where there's something to search.
-- **Settings cog** at the top right, always a gear. Beside it, only icons that act on the screen: filter (funnel), sort, options (⋮).
-- **Never a light/dark toggle.** Filter chips can sit in the top bar. Pinned items sit on a plain background below it.
+- In the app colour, edge to edge, with curved bottom corners.
+- The title on the left is the screen's name in plain words. On the main screen it's the tab's name, not the app's.
+- **Settings cog** at the top right, always a gear, always last. Beside it, only icons that act on this screen, in this order when present: search, filter (funnel), sort, options (⋮).
+- A search bar sits in the top bar wherever there is something to search.
+- **Never a light/dark toggle** on any bar. Themes are in Make it yours.
+- Filter chips can sit in the top bar. Pinned items sit on the plain background just below it.
+- On a sub-screen, a back arrow replaces nothing else: it goes at the far left.
 
 **Bottom bar**
-- In the app colour, touching the screen edges, with the same curve as the top bar.
-- 3–5 tabs, each with an icon and a label. Labels wrap rather than cut off. Settings is never a tab (Price Tracker is the one exception).
-- Name tabs after what people do there (Today / Lists / Shopping).
+- In the app colour, touching the screen's edges, with the same curve as the top bar (top corners).
+- 3 to 5 tabs, each with an icon **and** a label. Labels wrap onto a second line rather than being cut off.
+- The tab you're on is marked by shape as well as colour (a filled pill behind the icon), so it reads without colour.
+- Name tabs after what people do there (Today / Lists / Shopping), never after how the app is built.
+- **Settings is never a tab** (Price Tracker is the one exception, by Declan's call). Mail keeps the bottom Settings tab it inherited from Thunderbird.
+- Apps that are one list (Wallet, Voice Recorder) or one tool (Calculator) have **no bottom bar**: chips or the title do the switching (§18).
+- The bar hides when the keyboard is up, and never covers the last row of a list (`PlentyUi.padForBottomBar`).
 
-**Overall**
-- Modern and curvy: rounded cards, clear spacing.
-- **Buttons use the accent**; the app colour is for the icon and the bars.
-- Light, dark and true black themes, with true black on by default.
-- Every colour is changeable in Make it yours, with a colour wheel, and an option to use the same colours across every Plenty app.
+**The content between the bars**
+- Rounded cards on a plain background, with clear space between them. Lists are cards too.
+- One main action per screen. It's a button in the **accent colour**: a round + at the bottom right above the bar, or a full-width button at the foot of a form.
+- **The accent is for things you press. The app colour is for the bars and the icon.** Don't use the app colour on buttons, or the accent on bars.
+- Text on the accent and on the app colour must pass the contrast rule (§13). The shared code picks dark or light text for you.
+- Destructive actions (Delete, Reset, Leave) are red text, never a red filled button, and always behind a Plenty dialog.
 
-**Screens and messages**
-- **First open:** the privacy promise, then **Start fresh** as the main button. Bring in a backup and Join Plenty Connect are second. If the phone has already joined, ask "Use Plenty Connect?".
-- **Empty screens** say what goes there and offer one button to add it.
-- **Recycle bin:** deleted things wait 30 days. The first delete explains this once. The bin has Empty bin and Put back.
-- **Messages:** a short confirmation when something worked. A Plenty dialog for problems, saying what happened and what to do. Never a raw error code.
-- **ⓘ buttons** explain a setting, or a limit outside our control ("Home Assistant calendars are one-way").
+### 5.2 Themes and colours
+
+- Three themes: light, dark and **true black**. True black is the default.
+- Every app has one **app colour** and one **accent** (§18). People can change both in Make it yours with a colour wheel, and can turn on "Same colours in every Plenty app".
+- Colours that mean something (overdue, on special, low stock) must differ in lightness as well as hue, and come with a word or an icon.
+- The app's icon is a simple white or light mark on the app colour, with the rounded shape and even line weights the family shares. A themed (one-colour) icon is provided too.
+
+### 5.3 The screens every app has
+
+**First open**
+1. The app's icon, its name, and the privacy promise in two or three lines.
+2. **Start fresh** as the main button. **Bring in a backup** and **Join Plenty Connect** are second.
+3. If this phone has already joined Plenty Connect through another Plenty app, ask **"Use Plenty Connect?"** with the household's name. One tap, no QR code.
+4. Then only the choices that can't wait (To Do's look; Budget's way of keeping track). Everything else has a sensible default.
+5. Permissions are asked for at the moment they're needed, with a plain reason, never all at once on first open.
+
+**Empty screens** say what goes there in one line and offer one button to add it. No sad faces, no jokes.
+
+**Lists**
+- Tap opens. Long-press selects, and the top bar turns into the selection's actions with a count.
+- Swiping is optional and can be turned off in Accessibility. Anything a swipe does can also be done another way.
+- Sorting and filtering live behind the sort and funnel icons and are remembered.
+
+**A thing's own screen** (a note, a recipe, a warranty)
+- The title at the top, the most-used actions as icons, the rest under ⋮.
+- Editing saves by itself, or with one clear Save. Leaving with changes unsaved asks once.
+
+**Dialogs, menus and pickers** are always the shared ones (§7): the main button filled in the accent, Cancel outlined, at the bottom right.
+
+**Messages**
+- A short line when something worked ("Moved to the bin · Undo").
+- A Plenty dialog when something went wrong, saying **what happened** and **what to do**, in plain words. Never a raw error code.
+- Prefer **Undo** to "Are you sure?" wherever the thing can be put back.
+
+**Recycle bin.** Deleted things wait 30 days. The first delete explains this once. The bin has Put back and Empty bin.
+
+**ⓘ buttons** explain a setting, or a limit outside our control ("Home Assistant calendars are one-way"). They are 48dp like any other button.
+
+**Settings** opens from the cog and is identical in every app (§8).
+
+**Notifications** have a plain title, say what to do, and offer the one or two actions that make sense there. Each kind can be turned off in Settings › Notifications.
+
+**Widgets and shortcuts** follow the app's colours and live under Make it yours.
+
+### 5.4 Sizes of screen
+
+Every screen must work on a small phone, a normal phone, a tablet, sideways, at the largest text size and in dim dark. The screens check runs all six (§14). On tablets and sideways, lists become two columns or a list beside its detail. Nothing is ever cut off: text wraps and screens scroll.
 
 ---
 
@@ -351,6 +457,7 @@ Every app with Plenty Connect has these where they make sense.
 - **If a feature needs a server change:** say so plainly, build the app side with feature detection so it lights up by itself, and until then show "Your Plenty Connect server needs an update".
 - **The Plenty Connect chat** owns the server, the Plenty Connect app, the shared code, F-Droid, both websites and the organisation profile. It gathers every list and releases them together.
 - **Restock, Price Tracker, Maps and Little Joey** have their own chats. They get handover documents from the Plenty Connect chat.
+- **Where the work happens:** plans and designs in a normal Claude chat; the building in Claude Code on Declan's Fedora computer. Declan puts every handover and design into **`/srv/plenty-inbox`**: the Standard in `1-Standards/`, Plenty Core in `2-Plenty-Core/`, each app in `3-Apps/<App>/` (its card, `Handovers/` and `Designs/`), and Claude Code takes them from there into the repo (Plenty Core guide §25).
 
 **Wrap-up after every piece of work:**
 - what was released (version and what changed)
@@ -378,3 +485,95 @@ Every app with Plenty Connect has these where they make sense.
 - [ ] README, SECURITY.md, release note, credits; `VERSION_NAME` 0.1.0.
 - [ ] `apps.py` entry and server registration on the Plenty Connect chat list.
 - [ ] Wrap-up to Declan.
+
+---
+
+## 17. Languages and Plenty Core
+
+**The direction: everything Plenty Software writes is Rust, screens included.** Existing apps are rewritten one by one. Until an app's turn comes it stays on Kotlin and the shared code (`plenty-apps`), and sections 1 to 16 apply to it exactly as written. They apply to Rust apps too: the look, words, Settings order, data rules, privacy, security and accessibility are the same whatever the language.
+
+**Which language for what**
+
+| Part | Language |
+|---|---|
+| Every new app, and every rewritten app: its engine, storage, logic **and screens** | **Rust**, built on **Plenty Core** (`plentysoftware/plenty-core`) |
+| The Plenty Connect server | **Rust** |
+| The shell: what the phone's system will only take in its own language (list below) | Kotlin on Android, Swift on iPhone, shared and as small as possible |
+| The map engine in Plenty Maps | C++ (CoMaps), kept and called from Rust |
+| The server's web page and the websites | HTML, CSS and JavaScript in the browser |
+| Apps not yet rewritten | Kotlin, on `plenty-apps`, fixes only |
+
+**The shell: the only non-Rust code allowed**
+- The entry points Android starts (activity, services, receivers, content providers), each handing straight to Rust.
+- The Android Keystore and iPhone Keychain (the private key never leaves them).
+- Home-screen widgets and Quick Settings tiles (their layouts).
+- Notifications, alarms, background scheduling and permissions, through one shared bridge.
+- System roles: default phone, messaging and camera app; Android Auto.
+- The system's pickers and share sheet.
+
+Anything else needs Declan's yes before it's written in another language.
+
+**The rules**
+
+1. **A new app never writes its own sync, encryption, backup, Move, Settings pages or dialogs.** They come from Plenty Core (`plenty-sync`, `plenty-backup`, `plenty-ui`).
+2. **Every screen is built from `plenty-ui`,** which is the Standard's §5 to §8 and §13 in code. If the look needs something `plenty-ui` lacks, it goes on the "For the Plenty Core chat" list. Never draw your own.
+3. **The phone's private key never leaves the Keystore.** Rust asks the shell to sign.
+4. **Records keep fields they don't understand.** `null` clears; a missing field is left alone.
+5. **A rewritten app takes over in place:** same app ID and signing key; it brings across the old version's data on first open and checks it; nobody reinstalls or rejoins. It does everything the old app did.
+6. **Rust code follows the Plenty Core guide** (`plenty-core/docs/PLENTY-CORE.md` §6): no `unsafe`, no `unwrap` outside tests, nothing personal in logs, tests and vectors for everything that must match.
+7. **Each rewrite starts with an outline** listing every screen and feature of the old app, and waits for Declan's go.
+
+**Where to read more:** the plan (`plenty-core/docs/PLAN.md`), the guide (`PLENTY-CORE.md`), and the plain-words version (`PLENTY-CORE-PLAIN.md`).
+
+---
+
+## 18. The family at a glance
+
+Colours are the defaults; people can change them. "Bars" means the bottom bar's tabs.
+
+| App | App colour | Accent | Bars | Built on |
+|---|---|---|---|---|
+| Talk | #13233F | from `res/values` | see the repo's `CLAUDE.md` | Fossify Phone, Messages and Contacts |
+| Phone | #0E4A4A | from `res/values` | see the repo's `CLAUDE.md` | The Talk codebase |
+| Messages | #1E4FB3 | from `res/values` | see the repo's `CLAUDE.md` | The Talk codebase |
+| Contacts | #C0265E | from `res/values` | see the repo's `CLAUDE.md` | The Talk codebase |
+| Calendar | #2E2A6B | #FF6B5B | Calendars / the view (Day, Week, Month, Agenda, Year) / + / Today / Menu | Fossify Calendar |
+| Notes | #3D1F5C | #F2B705 | Notes / Folders / Tags | New code; ideas from Joplin and FUTO Notes |
+| To Do | #2A2823 | #F5C842 | Today / Lists / Shopping (when there's a shopping list) | New code |
+| Budget | #6E1F33 | #F2B33D | Home / Activity / Scan / Budget / Insights | New code; ideas from Actual Budget, Ivy Wallet, Cashew |
+| Clock | #3B4A57 | #FFC23D | Alarms / World / Timer / Stopwatch | New code |
+| Calculator | #B3471D | #FF8A4C | None: tap the name to switch Basic, Scientific, Converter, tools | New code |
+| Voice Recorder | #8C1D2C | #FF5A4E | None: one list, All and Starred chips, a big Record button | New code; whisper.cpp |
+| Wallet | #5C3A21 | #F5B841 | None: group chips under the search | New code; formats from Catima, FossWallet, ZXing |
+| Files | #8A5A14 | #1E6B47 | Clean / Browse / Scan / Share | Fossify File Manager |
+| Music | #1D4ED8 | #FACC15 | Home / Search / Library / Discover | New code on Media3 ExoPlayer |
+| Recipes | #2E4A2A | #C2401F | Recipes / Find / Plan / Books / Shop | New code; Tesseract |
+| Maps | #37653F | #588157 | Explore / Saved / Menu | CoMaps and Organic Maps |
+| Weather | #1D5FA6 | #F5B82E | Today / Hourly / Week / Radar / Alerts | New code; Bureau of Meteorology, Open-Meteo |
+| Warranty | #A9481F | #2F5D50 | Warranties / Claims / Receipts / Stats | New code; after Warracker |
+| Gallery | #2A2F36 | #E0603F | Photos / Albums / Favourites | Fossify Gallery |
+| Mail | #0B6E99 | #F5B82E | Thunderbird's list and folders in the Plenty bars | Thunderbird for Android, K-9 Mail |
+| Plants | #2D6A45 | #B04F2C | Today / Plants / Scan / Tools | New code; Pl@ntNet, Open-Meteo |
+| Camera | #000000 | #F5B33A | Photo / Video / Scan / Pro (Pro only where the phone allows) | CameraX; zxing-cpp, Tesseract |
+| Plenty Connect | #0F1F3A | from `res/values` | Home / Apps / People / Server | New code |
+| Price Tracker | see its repo | see its repo | includes a Settings tab (the one exception) | New code |
+| Little Joey | #B95B3F | #F2A779 | Today / Timeline / Trends / Health / Moments | New code (in design) |
+
+Where a row says "from `res/values`", read `plenty_default_accent` in that app. Each app's `CLAUDE.md` is the last word on its own bars and colours. When picking a colour for a new app, check it against this table: it must be easy to tell from every neighbour on a home screen.
+
+**The websites** use navy `#08142A` and mint `#3DDC97`, with each product's own colours on its own page (§14).
+
+---
+
+## 19. Rules while the move to Rust is under way
+
+These hold until the old code is retired. The full plan is `plenty-core/docs/PLAN.md`.
+
+1. **Protocol v1 does not change because of the rewrite.** New features still arrive through `hello.features`, and are added to the old and new code together.
+2. **Nothing on disk changes shape:** the server's data folder, backups, Move files, parcels, folder-sync files.
+3. **Every pairing keeps working:** old app with new server, new app with old server, Kotlin app with Rust app.
+4. **One app is rewritten at a time,** in the plan's order, and is released and quiet before the next starts.
+5. **The Kotlin shared code gets fixes only.** New shared features are written once, in Plenty Core.
+6. **A rewrite is not a feature release.** Its note says "Rewritten in Rust on Plenty Core. Everything is where it was." New features wait for the release after.
+7. **Tests decide:** the shared test vectors, the black-box server tests, the takeover test, the mixed household check, and the usual build, screens and household checks.
+8. **Little Joey is built on the Kotlin shared code now** and rewritten in its turn. Other new apps start in Rust once the first Rust app has been released.
