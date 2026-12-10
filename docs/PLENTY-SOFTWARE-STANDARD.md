@@ -110,6 +110,8 @@ _How everything Plenty Software makes is built, written for the chats that build
 
 ## 5. Look
 
+**See it drawn:** `docs/look/Plenty-App-Layout.pdf` (also `.html`, and one picture per page) shows the main screen, the bars, Settings in its fixed order, a Settings sub-page, dialogs and first open. Give it to every chat that builds or updates an app.
+
 **Top bar**
 - In the app colour, with curved bottom corners. Holds the title, plus a search bar where there's something to search.
 - **Settings cog** at the top right, always a gear. Beside it, only icons that act on the screen: filter (funnel), sort, options (⋮).
