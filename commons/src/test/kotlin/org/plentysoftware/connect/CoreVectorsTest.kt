@@ -302,6 +302,53 @@ class CoreVectorsTest {
         writeJson("errors/kotlin.json", out)
     }
 
+    /** Share strings, as the phone reads and writes them (org.plentysoftware.share.Sharing). */
+    @Test
+    fun share() {
+        assumeTrue("PLENTY_CORE_VECTORS isn't set", dir != null)
+        val v = read("share/node.json")
+        val persons = v.getValue("people").jsonObject.values.map { it.jsonPrimitive.content }
+        val differ = mutableListOf<String>()
+        var checks = 0
+        val mine = buildJsonArray {
+            for (c in v.getValue("cases").jsonArray) {
+                val share = (c.jsonObject["share"] as? JsonPrimitive)?.contentOrNull
+                val spec = org.plentysoftware.share.Sharing.parse(share)
+                val formatted = org.plentysoftware.share.Sharing.format(spec)
+                if (formatted != c.str("formatted")) differ += "format ${Json.encodeToString(JsonElement.serializer(), JsonPrimitive(share))}: Kotlin ${'"'}$formatted${'"'}, Node ${'"'}${c.str("formatted")}${'"'}"
+                checks++
+                val rights = c.jsonObject.getValue("right_of").jsonObject
+                for (who in persons) {
+                    val node = (rights[who] as? JsonPrimitive)?.contentOrNull
+                    val kt = spec.rightOf(who)
+                    if (node != kt) differ += "right of $who in ${Json.encodeToString(JsonElement.serializer(), JsonPrimitive(share))}: Kotlin $kt, Node $node"
+                    checks++
+                }
+                add(
+                    buildJsonObject {
+                        put("share", share?.let(::JsonPrimitive) ?: JsonNull)
+                        put("formatted", formatted)
+                        put("is_shared", spec.isShared)
+                        put("right_of", buildJsonObject { for (who in persons) put(who, spec.rightOf(who)?.let(::JsonPrimitive) ?: JsonNull) })
+                    },
+                )
+            }
+        }
+        if (write) {
+            writeJson(
+                "share/kotlin.json",
+                buildJsonObject {
+                    put("about", "Share strings as the Kotlin shared code reads and writes them (Sharing.parse, format, rightOf). Same cases and people as node.json.")
+                    put("source", source())
+                    put("people", v.getValue("people"))
+                    put("cases", mine)
+                },
+            )
+        }
+        println("share/node.json: ${checks - differ.size} of $checks checks agree with Kotlin")
+        assertTrue("Kotlin and Node disagree on share strings:\n" + differ.joinToString("\n"), differ.isEmpty())
+    }
+
     private fun writeJson(path: String, value: JsonObject) {
         val pretty = Json { prettyPrint = true }
         File(dir, path).writeText(pretty.encodeToString(JsonObject.serializer(), value) + "\n")
