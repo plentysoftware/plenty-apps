@@ -380,7 +380,9 @@ class CoreVectorsTest {
             val back = java.io.ByteArrayOutputStream()
             org.plentysoftware.share.PlentyProtect.unlockTo(java.io.ByteArrayInputStream(out.toByteArray()), back, password.toCharArray())
             assertArrayEquals("pieces", big, back.toByteArray())
-            add(buildJsonObject { put("name", "1.2 MB, a piece at a time"); put("format", "PLNTYLK2"); put("password", password); put("plain_is", "bytes(1200000, start 7): byte i is (i + 7) mod 251"); put("file", b64(out.toByteArray())) })
+            // kept as its own binary file: 1.6 MB of base64 trips secret scanners by chance
+            File(dir, "sealing/kotlin-pieces.locked").writeBytes(out.toByteArray())
+            add(buildJsonObject { put("name", "1.2 MB, a piece at a time"); put("format", "PLNTYLK2"); put("password", password); put("plain_is", "bytes(1200000, start 7): byte i is (i + 7) mod 251"); put("file_path", "kotlin-pieces.locked") })
         }
         val wrong = org.plentysoftware.share.PlentyProtect.lock("x".toByteArray(), password.toCharArray())
         val wrongFails = try {
