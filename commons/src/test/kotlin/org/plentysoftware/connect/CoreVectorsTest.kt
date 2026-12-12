@@ -349,6 +349,181 @@ class CoreVectorsTest {
         assertTrue("Kotlin and Node disagree on share strings:\n" + differ.joinToString("\n"), differ.isEmpty())
     }
 
+    /** Fixed, made-up bytes: 0, 1, 2, … (mod 251) from [start]. */
+    private fun bytes(n: Int, start: Int = 0) = ByteArray(n) { ((it + start) % 251).toByte() }
+
+    /**
+     * Phone-only formats (the server never opens them): password-locked files (PlentyProtect "PLNTYLK1" and, a piece
+     * at a time, "PLNTYLK2") and folder-sync files (SyncFolderFile "PLSF", locked and not). Kotlin is the only old code
+     * that writes them, so its files are the vectors; each is opened again here as a check.
+     */
+    @Test
+    fun sealing() {
+        assumeTrue("PLENTY_CORE_VECTORS isn't set", dir != null && write)
+        val password = "bin night kettle reef"
+        val b64 = ConnectProtocol::b64u
+        val locked = buildJsonArray {
+            for ((name, plain) in listOf(
+                "a short note" to "Pick up the bread on the way home.".toByteArray(),
+                "words and emoji" to "Arvo footy at the oval 🏉 — bring the esky".toByteArray(),
+                "one byte" to byteArrayOf(42),
+                "64 kB of bytes" to bytes(65_536),
+            )) {
+                val file = org.plentysoftware.share.PlentyProtect.lock(plain, password.toCharArray())
+                assertArrayEquals(name, plain, org.plentysoftware.share.PlentyProtect.unlock(file, password.toCharArray()))
+                add(buildJsonObject { put("name", name); put("format", "PLNTYLK1"); put("password", password); put("plain", b64(plain)); put("file", b64(file)) })
+            }
+            // a piece at a time (what big files use): 1.2 MB, so two pieces
+            val big = bytes(1_200_000, 7)
+            val out = java.io.ByteArrayOutputStream()
+            org.plentysoftware.share.PlentyProtect.lockTo(java.io.ByteArrayInputStream(big), out, password.toCharArray())
+            val back = java.io.ByteArrayOutputStream()
+            org.plentysoftware.share.PlentyProtect.unlockTo(java.io.ByteArrayInputStream(out.toByteArray()), back, password.toCharArray())
+            assertArrayEquals("pieces", big, back.toByteArray())
+            add(buildJsonObject { put("name", "1.2 MB, a piece at a time"); put("format", "PLNTYLK2"); put("password", password); put("plain_is", "bytes(1200000, start 7): byte i is (i + 7) mod 251"); put("file", b64(out.toByteArray())) })
+        }
+        val wrong = org.plentysoftware.share.PlentyProtect.lock("x".toByteArray(), password.toCharArray())
+        val wrongFails = try {
+            org.plentysoftware.share.PlentyProtect.unlock(wrong, "not the password".toCharArray())
+            false
+        } catch (e: Exception) {
+            true
+        }
+        assertTrue("a wrong password must not open it", wrongFails)
+
+        val keys = buildJsonArray {
+            for ((pw, salt, rounds) in listOf(Triple(password, bytes(16), 1), Triple(password, bytes(16), 1000), Triple("correct horse", bytes(16, 3), 600_000), Triple("", bytes(16, 9), 1000))) {
+                add(buildJsonObject { put("password", pw); put("salt", b64(salt)); put("rounds", rounds); put("key", b64(org.plentysoftware.sync.SyncCrypto.passwordKey(pw.toCharArray(), salt, rounds))) })
+            }
+        }
+        val items = listOf(
+            org.plentysoftware.sync.SyncLedger.Item("notes", "n_1", 1797052555000, false, Json.parseToJsonElement("""{"title":"Shopping","body":"Bread, milk"}""").jsonObject),
+            org.plentysoftware.sync.SyncLedger.Item("notes", "n_2", 1797052556000, true, null),
+            org.plentysoftware.sync.SyncLedger.Item("todo", "t_1", 1797052557000, false, Json.parseToJsonElement("""{"title":"Zoë’s café ☕","done":false}""").jsonObject),
+        )
+        val content = org.plentysoftware.sync.SyncFolderFile.Content("notes", "TestPhone001", "Alice's phone", 1797052558000, items)
+        val salt = bytes(16, 5)
+        val rounds = org.plentysoftware.sync.SyncCrypto.FOLDER_ROUNDS
+        val folderKey = org.plentysoftware.sync.SyncCrypto.passwordKey(password.toCharArray(), salt, rounds)
+        val lockedFile = org.plentysoftware.sync.SyncFolderFile.encode(content, folderKey, salt, rounds)
+        val plainFile = org.plentysoftware.sync.SyncFolderFile.encode(content, null, null)
+        val opened = org.plentysoftware.sync.SyncFolderFile.decode(lockedFile, { s, r -> org.plentysoftware.sync.SyncCrypto.passwordKey(password.toCharArray(), s, r) }, false)
+        assertEquals("folder file opens", 3, opened.items.size)
+        val folder = buildJsonObject {
+            put("about", "A folder-sync file. The JSON inside is gzipped: open it and compare the JSON, don't expect the same gzip bytes.")
+            put("password", password)
+            put("salt", b64(salt))
+            put("rounds", rounds)
+            put("key", b64(folderKey))
+            put("file_name", org.plentysoftware.sync.SyncFolderFile.fileName("notes", "TestPhone001"))
+            put("locked_file", b64(lockedFile))
+            put("plain_file", b64(plainFile))
+            put("json", Json.parseToJsonElement(java.util.zip.GZIPInputStream(java.io.ByteArrayInputStream(plainFile.copyOfRange(6, plainFile.size))).readBytes().decodeToString()))
+            put(
+                "file_names",
+                buildJsonArray {
+                    for (n in listOf("notes-TestPhone001.plentysync", "notes-short.plentysync", "todo-TestPhone001.plentysync", "notes-TestPhone001.plentysync.tmp", "notes-Test Phone 01.plentysync", "notes-${"x".repeat(41)}.plentysync")) {
+                        add(buildJsonObject { put("name", n); put("phone_for_notes", org.plentysoftware.sync.SyncFolderFile.phoneOf("notes", n)?.let(::JsonPrimitive) ?: JsonNull) })
+                    }
+                },
+            )
+        }
+        writeJson(
+            "sealing/kotlin.json",
+            buildJsonObject {
+                put("about", "Phone-only formats from the Kotlin shared code: password-locked files (PlentyProtect: PLNTYLK1, and PLNTYLK2 a piece at a time; PBKDF2-HMAC-SHA256 then AES-256-GCM) and folder-sync files (SyncFolderFile: PLSF). Rust must open every file, and with the same salt, IV and rounds produce the same PLNTYLK bytes. Parcels (Plenty Files) and the Mail settings box (Plenty Mail) are sealed in those apps, not here.")
+                put("source", source())
+                put("locked_files", locked)
+                put("wrong_password_opens", false)
+                put("password_keys", keys)
+                put("folder_file", folder)
+            },
+        )
+    }
+
+    /** Phone-to-phone sync (SyncCrypto): pairing, the six-digit check code, each round's keys, and sealed frames. */
+    @Test
+    fun phoneSync() {
+        assumeTrue("PLENTY_CORE_VECTORS isn't set", dir != null && write)
+        val k = read("keys.json")
+        val sc = org.plentysoftware.sync.SyncCrypto
+        val b64 = ConnectProtocol::b64u
+        val shower = k.getValue("phone_box").jsonObject
+        val scanner = k.getValue("phone_box_2").jsonObject
+        val showerPub = unb64u(shower.str("spki"))
+        val scannerPub = unb64u(scanner.str("spki"))
+        val secret = bytes(16, 1)
+        val app = "notes"
+        val shared = sc.ecdh(privateKey(scanner.str("pkcs8")), publicKey(shower.str("spki")))
+        assertArrayEquals("both sides get the same secret", shared, sc.ecdh(privateKey(shower.str("pkcs8")), publicKey(scanner.str("spki"))))
+        val th = sc.pairTranscript(secret, app, showerPub, scannerPub)
+        val root = sc.pairRoot(shared, th)
+        val appKey = sc.appKey(root, app)
+        val hello1 = bytes(64, 11)
+        val nonceR = bytes(32, 13)
+        val ephR = unb64u(k.getValue("device").jsonObject.str("spki"))
+        val dh = sc.ecdh(privateKey(k.getValue("device").jsonObject.str("pkcs8")), publicKey(k.getValue("other_device").jsonObject.str("spki")))
+        val s = sc.session(appKey, dh, hello1, nonceR, ephR)
+        fun frames(key: ByteArray, label: String) = buildJsonArray {
+            val ch = org.plentysoftware.sync.SyncCrypto.Channel(key, label)
+            for (msg in listOf("""{"hello":1}""", "", "third frame")) add(buildJsonObject { put("plain", msg); put("sealed", b64(ch.seal(msg.toByteArray()))) })
+        }
+        writeJson(
+            "phone-sync/kotlin.json",
+            buildJsonObject {
+                put("about", "Phone-to-phone sync from the Kotlin shared code (SyncCrypto; sync-engine.md). Pairing: transcript, root key, the six-digit check code, message keys, app key, pair id. Each round: session keys from the app key, a fresh ECDH secret and the hello. Frames: AES-256-GCM, IV = 4 zero bytes then the frame number (8 bytes), AAD = label|number. Keys are vectors/keys.json's.")
+                put("source", source())
+                put("app", app)
+                put("shower_spki", shower.str("spki"))
+                put("shower_pkcs8", shower.str("pkcs8"))
+                put("scanner_spki", scanner.str("spki"))
+                put("scanner_pkcs8", scanner.str("pkcs8"))
+                put("pairing_secret", b64(secret))
+                put("ecdh_secret", b64(shared))
+                put("transcript", b64(th))
+                put("proof", b64(sc.pairProof(secret, app, showerPub, scannerPub, "TestPhone002", "Bob's phone")))
+                put("proof_scanner_id", "TestPhone002")
+                put("proof_scanner_name", "Bob's phone")
+                put("root", b64(root))
+                put("short_code", sc.shortCode(root, th))
+                put("pair_key_shower", b64(sc.pairMessageKey(root, th, true)))
+                put("pair_key_scanner", b64(sc.pairMessageKey(root, th, false)))
+                put("app_key", b64(appKey))
+                put("pair_id", sc.pairId(root))
+                put("discovery_day", 20434)
+                put("discovery_phone", "TestPhone001")
+                put("discovery_name", sc.discoveryName(appKey, 20434, "TestPhone001"))
+                put("hint_nonce", b64(nonceR))
+                put("hint", b64(sc.hint(appKey, nonceR)))
+                put(
+                    "session",
+                    buildJsonObject {
+                        put("dh_device_pkcs8", k.getValue("device").jsonObject.str("pkcs8"))
+                        put("dh_other_spki", k.getValue("other_device").jsonObject.str("spki"))
+                        put("dh", b64(dh))
+                        put("hello1", b64(hello1))
+                        put("nonce_r", b64(nonceR))
+                        put("eph_r", b64(ephR))
+                        put("transcript", b64(s.transcript))
+                        put("i2r", b64(s.i2r))
+                        put("r2i", b64(s.r2i))
+                        put("mac_i", b64(s.macI))
+                        put("mac_r", b64(s.macR))
+                    },
+                )
+                put(
+                    "frames",
+                    buildJsonObject {
+                        put("i2r", frames(s.i2r, "i2r"))
+                        put("r2i", frames(s.r2i, "r2i"))
+                        put("pair-s", frames(sc.pairMessageKey(root, th, true), "pair-s"))
+                        put("pair-c", frames(sc.pairMessageKey(root, th, false), "pair-c"))
+                    },
+                )
+            },
+        )
+    }
+
     private fun writeJson(path: String, value: JsonObject) {
         val pretty = Json { prettyPrint = true }
         File(dir, path).writeText(pretty.encodeToString(JsonObject.serializer(), value) + "\n")
