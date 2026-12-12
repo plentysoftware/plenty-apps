@@ -345,8 +345,13 @@ class CoreVectorsTest {
                 },
             )
         }
-        println("share/node.json: ${checks - differ.size} of $checks checks agree with Kotlin")
-        assertTrue("Kotlin and Node disagree on share strings:\n" + differ.joinToString("\n"), differ.isEmpty())
+        // Differences Declan has decided (Rust follows Node, 12 December 2026) are recorded, not fixed: no app changes.
+        val known = File(dir, "share/known-differences.json").takeIf { it.exists() }?.let { f ->
+            Json.parseToJsonElement(f.readText()).jsonObject.getValue("cases").jsonArray.map { (it.jsonObject["share"] as? JsonPrimitive)?.contentOrNull }.toSet()
+        } ?: emptySet()
+        val unknown = differ.filter { d -> known.none { s -> d.startsWith("format ${Json.encodeToString(JsonElement.serializer(), JsonPrimitive(s))}:") } }
+        println("share/node.json: ${checks - differ.size} of $checks checks agree with Kotlin; ${differ.size - unknown.size} known differences (decided)")
+        assertTrue("Kotlin and Node disagree on share strings:\n" + unknown.joinToString("\n"), unknown.isEmpty())
     }
 
     /** Fixed, made-up bytes: 0, 1, 2, … (mod 251) from [start]. */
