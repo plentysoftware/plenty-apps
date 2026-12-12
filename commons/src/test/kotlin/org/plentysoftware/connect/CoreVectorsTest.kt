@@ -230,9 +230,95 @@ class CoreVectorsTest {
         writeJson("signing/kotlin.json", out)
     }
 
+    /** What a phone shows for each problem code the server writes: plain words, never the bare code (ConnectProblem). */
+    @Test
+    fun errors() {
+        assumeTrue("PLENTY_CORE_VECTORS isn't set", dir != null)
+        val v = read("errors/node.json")
+        val codes = v.getValue("written_codes").jsonArray.map { it.jsonPrimitive.content }
+        var checks = 0
+        for (code in codes) {
+            val words = ConnectProblem.wordsFor(code)
+            assertTrue("plain words for $code", words.isNotBlank() && words != code && words.contains(' '))
+            checks++
+        }
+        // How one per-record result of POST /api/v1/sync is read (the same inputs are written to kotlin.json)
+        for ((name, result) in OF_CASES) {
+            val p = ConnectProblem.of(Json.parseToJsonElement(result).jsonObject, "dev_TestPhone001.n_1", "notes", "dev_TestPhone001.")
+            when (name) {
+                "kept", "conflict" -> assertEquals(name, null, p)
+                else -> assertTrue(name, p != null && p.words.isNotBlank())
+            }
+            checks++
+        }
+        println("errors/node.json: $checks checks agree with Kotlin")
+        if (write) writeErrors(codes)
+    }
+
+    private fun writeErrors(serverCodes: List<String>) {
+        val known = listOf("private-only", "too-big", "full", "taken", "view-only", "not-owner", "name-taken", "too-long", "note-too-long", "app-off", "bad", "no-data")
+        val out = buildJsonObject {
+            put("about", "What the Kotlin shared code shows people for a server problem (ConnectProblem). The server's own words win when it sends some; otherwise these. A code it doesn't know gets the fallback, never the code itself. Rust apps must show the same.")
+            put("source", source())
+            put(
+                "words",
+                buildJsonObject { for (code in (known + serverCodes).distinct().sorted()) put(code, ConnectProblem.wordsFor(code)) },
+            )
+            put("fallback", ConnectProblem.wordsFor("a-code-from-a-newer-server"))
+            put("server_words_win", true)
+            put(
+                "of_cases",
+                buildJsonArray {
+                    for ((name, result) in OF_CASES) {
+                        val p = ConnectProblem.of(Json.parseToJsonElement(result).jsonObject, "dev_TestPhone001.n_1", "notes", "dev_TestPhone001.")
+                        add(
+                            buildJsonObject {
+                                put("name", name)
+                                put("sent_id", "dev_TestPhone001.n_1")
+                                put("collection", "notes")
+                                put("prefix", "dev_TestPhone001.")
+                                put("result", Json.parseToJsonElement(result))
+                                put(
+                                    "problem",
+                                    if (p == null) {
+                                        JsonNull
+                                    } else {
+                                        buildJsonObject {
+                                            put("collection", p.collection)
+                                            put("id", p.id)
+                                            put("local_id", p.localId)
+                                            put("code", p.code)
+                                            put("message", p.message?.let(::JsonPrimitive) ?: JsonNull)
+                                            put("words", p.words)
+                                        }
+                                    },
+                                )
+                            },
+                        )
+                    }
+                },
+            )
+        }
+        writeJson("errors/kotlin.json", out)
+    }
+
     private fun writeJson(path: String, value: JsonObject) {
         val pretty = Json { prettyPrint = true }
         File(dir, path).writeText(pretty.encodeToString(JsonObject.serializer(), value) + "\n")
         println("wrote $path")
+    }
+
+    private companion object {
+        /** Per-record results of POST /api/v1/sync, as the server writes them. */
+        val OF_CASES = listOf(
+            "kept" to """{"id":"dev_TestPhone001.n_1","ok":true,"rev":3}""",
+            "conflict" to """{"id":"dev_TestPhone001.n_1","conflict":true,"rev":4}""",
+            "with the server's words" to """{"c":"notes","id":"dev_TestPhone001.n_1","error":"too-big","message":"That note is too big to keep."}""",
+            "code only" to """{"c":"notes","id":"dev_TestPhone001.n_1","error":"view-only"}""",
+            "blank words" to """{"c":"notes","id":"dev_TestPhone001.n_1","error":"full","message":"  "}""",
+            "a code this phone doesn't know" to """{"c":"notes","id":"dev_TestPhone001.n_1","error":"a-code-from-a-newer-server"}""",
+            "no code at all" to """{"id":"dev_TestPhone001.n_1"}""",
+            "no id or collection" to """{"error":"taken"}""",
+        )
     }
 }
