@@ -874,8 +874,15 @@ def join_connect_app():
         tap(n)
     shell(f"am start -a android.intent.action.VIEW -d '{HOUSEHOLD}' -p {CONNECT_PKG}")
     time.sleep(4)
-    root = dump()
-    n = next((c for c in nodes(root) if c.get("package") == CONNECT_PKG and label(c) == "Join"), None)
+    # The Join button can be below the fold: on a phone with other Plenty apps, "Connect the other Plenty apps on
+    # this phone too" lists them all above it. Scroll to the button whose own label is "Join", as the rejoin does.
+    n = None
+    for _ in range(8):
+        root = dump()
+        n = next((c for c in nodes(root) if c.get("package") == CONNECT_PKG and label(c) == "Join"), None)
+        if n is not None:
+            break
+        scroll_down(root)
     if n is None:
         shot("Plenty Connect app: no Join button")
         problems.append("The Plenty Connect app's join screen had no Join button")
