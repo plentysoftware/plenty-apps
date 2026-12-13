@@ -971,7 +971,7 @@ def scenarios():
             # would return a clickable container labelled "Join your Plenty Connect server" whose centre is
             # "Check this server". Scroll to the button whose own label is exactly "Join".
             j = None
-            for _ in range(8):
+            for _ in range(24):  # a phone with every Plenty app on it has a long list above the button
                 root_ = dump()
                 j = next((c for c in nodes(root_) if c.get("package") == PKG and c.get("clickable") == "true"
                           and label(c).strip().lower() == "join"), None)
