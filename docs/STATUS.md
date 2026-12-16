@@ -2,6 +2,7 @@
 
 ## Where it is
 
+- **aacd31a (17 Dec):** the Household check allows screenshots before each first start (the app, its reinstall, the Plenty Connect app): `tools/screens.py` writes `shared_prefs/Prefs.xml` with `plenty_screenshots_asked` true and `plenty_secure_screen` false through /data/local/tmp (run-as for debug, su for release), reads it back, and the workflow fails if one didn't take (`PLENTY_ALLOW_SCREENSHOTS=1`, set by `household.yml`). Until that's answered the apps hide themselves, so its pictures were black. Plenty Recipes `rust` (run 49920661523): debug and release both allowed, the pictures show the app.
 - **Main**, 10 December 2026: **Restock in the family** (Plenty Connect 0.22.0 is on it). The 0.20.4 apps are moving to 3c7eaa8, and next to this.
 - **Restock in the family:** `PlentyApps.RESTOCK` (in `SYNCING` and `<queries>`); `ConnectTrust`: the door lets in apps signed with this app's key, or Restock with its own key, pinned (the door has no manifest permission now, since Restock can't hold the signature one); the door's `status` adds `lastSync`, `problem`, `can` and `group`; new door methods `sync` and `resync` (`ConnectFamily.syncThrough`, `ConnectPull.resetAll`, `ConnectPush.resendAll`); `joinThroughDoor` and joins hand over the phone's group.
 - **3c7eaa8:** `PlentyBackups`, shared scheduled backups (daily or weekly to a folder, locked with the backup password, the newest 8 kept, an optional locked copy on Plenty Connect at 8 MB or less).
