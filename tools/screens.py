@@ -859,6 +859,7 @@ def join_connect_app():
     """The Plenty Connect app first, joined to the household, as most people set up."""
     note("\n## Plenty Connect app first\n")
     adb("install", "-r", "-g", CONNECT_APK, timeout=300)
+    allow_screenshots(CONNECT_PKG)
     shell(f"monkey -p {CONNECT_PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
     time.sleep(4)
     # its own first-time setup: the plain choice each time
@@ -916,6 +917,7 @@ def scenarios():
     # uninstall and install again
     adb("uninstall", PKG, timeout=120)
     adb("install", "-r", "-g", APK, timeout=300)
+    allow_screenshots(PKG)
     roles()
     adb("logcat", "-c", "-b", "crash")
     launch()
@@ -1093,6 +1095,49 @@ def set_variant():
     note(f"Screen: {VARIANT}, {W}x{H}, text {scale:g}x" + ("" if VARIANT_GIVEN else " (set up by the workflow)"))
 
 
+# PLENTY_ALLOW_SCREENSHOTS=1 (the Household check): before each first start, the made-up person has already answered
+# "Allow screenshots in this app?" with Allow. Until it's answered the app hides itself from screenshots, so every
+# picture came out black. Each try is noted in <out>/screenshots-allowed.txt; the workflow fails if one didn't take.
+ALLOW_SCREENSHOTS = os.environ.get("PLENTY_ALLOW_SCREENSHOTS", "").strip() == "1"
+PREFS = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+         "    <boolean name=\"plenty_screenshots_asked\" value=\"true\" />\n"
+         "    <boolean name=\"plenty_secure_screen\" value=\"false\" />\n</map>\n")
+
+
+def allow_screenshots(pkg):
+    """Writes the app's shared_prefs/Prefs.xml (taken over by the Rust apps at their first start) with screenshots
+    allowed, through /data/local/tmp (adb exec-in doesn't run a quoted shell line, so it wrote nothing): with run-as
+    for a debug build, with su for a release build (not debuggable; the google_apis emulator has su). Then reads it
+    back."""
+    if not ALLOW_SCREENSHOTS:
+        return
+    shell(f"am force-stop {pkg}")
+    tmp = os.path.join(OUT, "plenty-prefs.xml")
+    with open(tmp, "w") as f:
+        f.write(PREFS)
+    adb("push", tmp, "/data/local/tmp/plenty-prefs.xml")
+    os.remove(tmp)
+    shell("chmod 644 /data/local/tmp/plenty-prefs.xml")
+    shell(f"run-as {pkg} sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/plenty-prefs.xml shared_prefs/Prefs.xml'")
+    back = shell(f"run-as {pkg} cat shared_prefs/Prefs.xml")
+    how = "run-as"
+    if 'plenty_secure_screen" value="false"' not in back:
+        how = "su"
+        d = f"/data/data/{pkg}"
+        shell(f"su 0 sh -c 'mkdir -p {d}/shared_prefs && cp /data/local/tmp/plenty-prefs.xml {d}/shared_prefs/Prefs.xml"
+              f" && chown -R $(stat -c %u:%g {d}) {d}/shared_prefs && chmod 771 {d}/shared_prefs"
+              f" && chmod 660 {d}/shared_prefs/Prefs.xml && restorecon -R {d}/shared_prefs'")
+        back = shell(f"su 0 cat {d}/shared_prefs/Prefs.xml")
+    shell("rm -f /data/local/tmp/plenty-prefs.xml")
+    ok = 'plenty_secure_screen" value="false"' in back and 'plenty_screenshots_asked" value="true"' in back
+    with open(os.path.join(OUT, "screenshots-allowed.txt"), "a") as f:
+        f.write(f"{pkg}: {'allowed' if ok else 'FAILED'} ({how})\n")
+    if ok:
+        note(f"- screenshots allowed in {pkg} before its first start ({how})")
+    else:
+        problems.append(f"Couldn't allow screenshots in {pkg} before its first start: its pictures will be black")
+
+
 def roles():
     """An app that can be the phone's texting or calling app (Talk, Messages, Phone) is made it, as people set it up:
     without that, Android won't let it put texts back (and its restore of them can't be checked). Apps that can't hold
@@ -1103,6 +1148,7 @@ def roles():
 
 def main():
     adb("install", "-r", "-g", APK, timeout=300)
+    allow_screenshots(PKG)
     roles()
     adb("logcat", "-c", "-b", "all")
     shell("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
@@ -1130,6 +1176,7 @@ def main():
         return
     shell(f"pm clear {PKG}")
     adb("install", "-r", "-g", APK, timeout=300)
+    allow_screenshots(PKG)
     roles()
     shell(f"appops set {PKG} MANAGE_EXTERNAL_STORAGE allow")
     shell("cmd uimode night yes")
