@@ -8,13 +8,17 @@
 // PLENTY_SHOWCASE=1 sets up a lived-in household instead, for the pictures on the website and in F-Droid
 // (tools/showcase.py): realistic names and things, all from Alex's old phone so they come back as Alex's own.
 //
+// The server: the Node server in the checkout's src/ while it has one; otherwise (Plenty Connect 0.35.0 takes the old Node
+// code off main) the released image, ghcr.io/plentysoftware/plenty-connect:latest, through Docker. PLENTY_CONNECT_IMAGE
+// names another image (a branch's build, or :0.35.0) and uses it even when src/ is there.
+//
 // Writes <out>/join.txt (a plentyconnect://join link for Declan, the admin) and leaves the server running on port
 // 8787 (the emulator reaches it at 10.0.2.2). Also serves a small .ics on port 8788 for the household's
 // calendar link.
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { generateKeyPairSync, sign, randomBytes, randomUUID, createHash, diffieHellman, hkdfSync, createPublicKey, createCipheriv, createDecipheriv } from 'node:crypto';
-import { mkdtempSync, mkdirSync, writeFileSync, openSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, openSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -29,8 +33,13 @@ mkdirSync(OUT, { recursive: true });
 const BASE = 'http://127.0.0.1:8787';
 const SETUP = 'TEST-HOUS-EHLD';
 const PASS = 'bin night kettle reef';
-const auth = await import(pathToFileURL(join(CONNECT, 'src', 'auth.mjs')).href);
-const { signingString } = auth;
+const NODE_SERVER = join(CONNECT, 'src', 'server.mjs');
+const IMAGE = process.env.PLENTY_CONNECT_IMAGE || (existsSync(NODE_SERVER) ? '' : 'ghcr.io/plentysoftware/plenty-connect:latest');
+const authFile = join(CONNECT, 'src', 'auth.mjs');
+const auth = !IMAGE && existsSync(authFile) ? await import(pathToFileURL(authFile).href) : {};
+// version 1 signatures, as docs/protocol.md gives them: the server's own function when its checkout has one
+const signingString = auth.signingString ?? ((method, path, t, n, body, bodyHash) =>
+  `plenty-connect-v1\n${method.toUpperCase()}\n${path}\n${t}\n${n}\n${bodyHash ?? createHash('sha256').update(body ?? Buffer.alloc(0)).digest('base64url')}`);
 // version 2 signatures (Plenty Connect 0.20.0): version 1's lines with "v2", plus the X-Plenty-Box header as sent ("-"
 // when not boxed). The server's own function when its checkout has one, else the same text made here.
 const signingStringV2 = auth.signingStringV2 ?? ((method, path, t, n, body, bodyHash, box) =>
@@ -118,13 +127,28 @@ createServer((req, res) => {
 
 // ---- the server
 const data = mkdtempSync(join(tmpdir(), 'household-'));
-const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(CONNECT, 'src', 'server.mjs')], {
-  env: { ...process.env, PORT: '8787', DATA_DIR: data, PLENTY_SETUP_CODE: SETUP, TZ: 'Australia/Brisbane' },
-  // its own log file, so this script's output closes when it's done (the server keeps running)
-  stdio: ['ignore', openSync(join(OUT, 'server.log'), 'a'), openSync(join(OUT, 'server.log'), 'a')],
-  detached: true,
-});
-server.unref();
+if (IMAGE) {
+  // the image on all addresses (the emulator reaches it at 10.0.2.2), as the runner's own user (who owns [data]);
+  // its log goes to server.log, followed in the background so this script's output still closes
+  const uid = execFileSync('id', ['-u']).toString().trim();
+  const gid = execFileSync('id', ['-g']).toString().trim();
+  execFileSync('docker', ['run', '-d', '--name', 'household-connect', '--user', `${uid}:${gid}`, '-p', '8787:8787', '-v', `${data}:/data`,
+    '-e', `PLENTY_SETUP_CODE=${SETUP}`, '-e', 'TZ=Australia/Brisbane', IMAGE], { stdio: ['ignore', 'ignore', 'inherit'] });
+  const logs = spawn('docker', ['logs', '-f', 'household-connect'], {
+    stdio: ['ignore', openSync(join(OUT, 'server.log'), 'a'), openSync(join(OUT, 'server.log'), 'a')],
+    detached: true,
+  });
+  logs.unref();
+  console.log(`Plenty Connect: the image ${IMAGE}`);
+} else {
+  const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', NODE_SERVER], {
+    env: { ...process.env, PORT: '8787', DATA_DIR: data, PLENTY_SETUP_CODE: SETUP, TZ: 'Australia/Brisbane' },
+    // its own log file, so this script's output closes when it's done (the server keeps running)
+    stdio: ['ignore', openSync(join(OUT, 'server.log'), 'a'), openSync(join(OUT, 'server.log'), 'a')],
+    detached: true,
+  });
+  server.unref();
+}
 for (let i = 0; i < 60; i++) {
   try {
     if ((await fetch(`${BASE}/api/v1/health`)).ok) break;
