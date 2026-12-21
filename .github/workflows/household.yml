@@ -57,6 +57,10 @@ on:
         description: "The plenty-connect branch, tag or commit whose Plenty Connect app (and test server) the check uses; main when empty"
         type: string
         default: ''
+      tools-ref:
+        description: "The plenty-apps branch, tag or commit whose tools (household.mjs, screens.py) the check runs; main when empty. A trial of a plenty-apps branch sets it to that branch, so the tools match this workflow"
+        type: string
+        default: ''
 jobs:
   household:
     name: ${{ inputs.name }} (${{ matrix.variant }})
@@ -81,6 +85,7 @@ jobs:
         with:
           repository: plentysoftware/plenty-apps
           path: .household/plenty-apps
+          ref: ${{ inputs.tools-ref }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
