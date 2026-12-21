@@ -119,7 +119,8 @@ jobs:
           if [ -x app/android/gradlew ]; then
             # the Rust app (0.35.0 and later): its library for the emulator, then its APK
             bash app/plenty-core/tools/slint.sh 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+            # (yes from a process substitution: under pipefail, yes's broken pipe failed the step)
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" < <(yes) > /dev/null
             rustup toolchain install stable --profile minimal
             rustup target add x86_64-linux-android
             command -v cargo-ndk > /dev/null || cargo install cargo-ndk --locked
