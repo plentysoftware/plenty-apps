@@ -128,11 +128,13 @@ createServer((req, res) => {
 // ---- the server
 const data = mkdtempSync(join(tmpdir(), 'household-'));
 if (IMAGE) {
-  // the image on all addresses (the emulator reaches it at 10.0.2.2), as the runner's own user (who owns [data]);
-  // its log goes to server.log, followed in the background so this script's output still closes
+  // the image on the runner's own network (the emulator reaches it at 10.0.2.2), so it reaches the calendar link's
+  // .ics at 127.0.0.1:8788 as the Node server did (with its own network, 127.0.0.1 was the container itself:
+  // "Couldn't reach that calendar link", Notes' Household run 50738849348); as the runner's own user (who owns
+  // [data]); its log goes to server.log, followed in the background so this script's output still closes
   const uid = execFileSync('id', ['-u']).toString().trim();
   const gid = execFileSync('id', ['-g']).toString().trim();
-  execFileSync('docker', ['run', '-d', '--name', 'household-connect', '--user', `${uid}:${gid}`, '-p', '8787:8787', '-v', `${data}:/data`,
+  execFileSync('docker', ['run', '-d', '--name', 'household-connect', '--user', `${uid}:${gid}`, '--network', 'host', '-e', 'PORT=8787', '-v', `${data}:/data`,
     '-e', `PLENTY_SETUP_CODE=${SETUP}`, '-e', 'TZ=Australia/Brisbane', IMAGE], { stdio: ['ignore', 'ignore', 'inherit'] });
   const logs = spawn('docker', ['logs', '-f', 'household-connect'], {
     stdio: ['ignore', openSync(join(OUT, 'server.log'), 'a'), openSync(join(OUT, 'server.log'), 'a')],
