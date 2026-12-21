@@ -887,9 +887,10 @@ def join_connect_app():
         time.sleep(2)
         root = dump()
         s = " ".join((c.get("text") or "") for c in nodes(root) if c.get("package") == CONNECT_PKG)
-        if "Joined" in s or "joined" in s:
+        # the Kotlin app said "Joined"; the Rust app (0.35.0) says "You're on <household>" with Got it
+        if "Joined" in s or "joined" in s or "You're on" in s or "Got it" in s:
             shot("Plenty Connect app: joined")
-            b = next((c for c in nodes(root) if c.get("package") == CONNECT_PKG and label(c) in ("OK", "Done", "Close")), None)
+            b = next((c for c in nodes(root) if c.get("package") == CONNECT_PKG and label(c) in ("OK", "Done", "Close", "Got it")), None)
             if b is not None:
                 tap(b)
             note("- the Plenty Connect app joined the test household")

@@ -53,6 +53,10 @@ on:
         description: "Where the app's plenty-apps checkout is, from the repo's top (not used now, the check brings its own tools)"
         type: string
         default: 'plenty-apps'
+      connect-ref:
+        description: "The plenty-connect branch, tag or commit whose Plenty Connect app (and test server) the check uses; main when empty"
+        type: string
+        default: ''
 jobs:
   household:
     name: ${{ inputs.name }} (${{ matrix.variant }})
@@ -69,6 +73,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: plentysoftware/plenty-connect
+          ref: ${{ inputs.connect-ref }}
           path: .household/plenty-connect
           submodules: recursive
       # the check's own tools, from the same commit as this workflow (not the app's copy of the shared code)
@@ -84,6 +89,14 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      # Plenty Connect 0.35.0's app is the Rust one (app/ in plenty-connect): its debug build is signed with the
+      # family's debug key kept there, so the app's debug build is signed with the same key (as this runner's debug
+      # key), and the two trust each other the way the real ones do
+      - name: The family's debug key, for both debug builds
+        if: matrix.variant == 'debug' && inputs.with-connect
+        run: |
+          k=.household/plenty-connect/app/android/app/debug.keystore
+          if [ -f "$k" ]; then mkdir -p ~/.android && cp "$k" ~/.android/debug.keystore; fi
       # release builds aren't signed here (the real key is only in the release workflow): both apps get the same
       # throwaway key, so they trust each other the way the real ones do
       - name: A key for this run
@@ -99,12 +112,26 @@ jobs:
           cp "$(ls "$GITHUB_WORKSPACE/$dir"/*.apk | head -1)" "$GITHUB_WORKSPACE/household.apk"
       - name: Build the Plenty Connect app
         if: inputs.with-connect
-        working-directory: .household/plenty-connect/android
+        working-directory: .household/plenty-connect
         run: |
           set -o pipefail
           v='${{ matrix.variant == 'release' && 'Release' || 'Debug' }}'
-          ./gradlew --no-daemon ":app:assembleFoss$v" 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
-          cp "$(ls app/build/outputs/apk/foss/${v,,}/*.apk | head -1)" "$GITHUB_WORKSPACE/connect.apk"
+          if [ -x app/android/gradlew ]; then
+            # the Rust app (0.35.0 and later): its library for the emulator, then its APK
+            bash app/plenty-core/tools/slint.sh 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+            rustup toolchain install stable --profile minimal
+            rustup target add x86_64-linux-android
+            command -v cargo-ndk > /dev/null || cargo install cargo-ndk --locked
+            (cd app/crates/app && ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar" ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk --platform 26 -t x86_64 -o jniLibs build --release) 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
+            (cd app/android && ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx4g --max-workers=2 "assemble$v") 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
+            cp "$(ls app/android/app/build/outputs/apk/${v,,}/*x86_64*.apk | head -1)" "$GITHUB_WORKSPACE/connect.apk"
+          else
+            # the Kotlin app (until 0.35.0)
+            cd android
+            ./gradlew --no-daemon ":app:assembleFoss$v" 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
+            cp "$(ls app/build/outputs/apk/foss/${v,,}/*.apk | head -1)" "$GITHUB_WORKSPACE/connect.apk"
+          fi
       - name: Sign the release builds
         if: matrix.variant == 'release'
         run: |
